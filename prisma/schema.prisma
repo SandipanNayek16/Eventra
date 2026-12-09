@@ -51,9 +51,12 @@ model Event {
   themeColor          String           @default("#b8fc68")
   pageConfig          Json
   formConfig          Json
+  revision            Int              @default(1)
+  publishedRevision   Int?
   formVersion         Int              @default(1)
   publishedPageConfig Json?
   publishedFormConfig Json?
+  publishedEventConfig Json?
   capacity            Int              @default(100)
   registrationsCount  Int              @default(0)
   isPublished         Boolean          @default(false)
@@ -99,6 +102,8 @@ model Registration {
   emailLastAttemptAt     DateTime?
   emailLastError         String?
   emailProviderMessageId String?
+  emailNextRetryAt       DateTime?
+  emailLeaseExpiresAt    DateTime?
   createdAt              DateTime             @default(now())
   answers                RegistrationAnswer[]
 
@@ -106,6 +111,7 @@ model Registration {
   @@unique([eventId, idempotencyKeyHash])
   @@index([eventId, createdAt])
   @@index([eventId, fullName])
+  @@index([emailStatus, emailNextRetryAt])
 }
 
 model RegistrationAnswer {

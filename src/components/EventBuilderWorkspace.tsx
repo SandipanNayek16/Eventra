@@ -30,6 +30,10 @@ export type BuilderPageConfig = {
   highlights: string[];
   sections: string[];
   content: Record<string, string>;
+  headingFont?: string;
+  bodyFont?: string;
+  headingWeight?: string;
+  bodyWeight?: string;
 };
 export type BuilderField = {
   id: string;
@@ -106,6 +110,13 @@ const templates: Array<{
     description: "Quiet, spacious, content first",
   },
 ];
+const fontChoices = [
+  "Space Grotesk Variable",
+  "Manrope Variable",
+  "DM Sans Variable",
+  "Plus Jakarta Sans Variable",
+  "Playfair Display",
+];
 const reduced = (
   value: BuilderPageConfig,
   fields: BuilderField[],
@@ -135,6 +146,11 @@ function FieldPreview({
           {field.label || "Untitled question"}
           {field.required && <i aria-label="Required">*</i>}
         </span>
+        {field.identityRole && field.identityRole !== "none" && (
+          <small className="builder-identity-badge">
+            System · attendee {field.identityRole}
+          </small>
+        )}
         <small>
           {fieldTypes.find((entry) => entry.type === field.type)?.label}
         </small>
@@ -226,12 +242,25 @@ export default function EventBuilderWorkspace({
       errors.push("Remove duplicate page sections.");
     if (state.form.length < 2)
       errors.push("Add at least two registration fields.");
-    if (!state.form.some((field) => field.type === "text"))
-      errors.push("Include a short-text field for the attendee name.");
-    if (!state.form.some((field) => field.type === "email" && field.required))
-      errors.push(
-        "Include one required email field so attendees can receive their confirmation.",
-      );
+    const names = state.form.filter((field) => field.identityRole === "name");
+    const emails = state.form.filter((field) => field.identityRole === "email");
+    const phones = state.form.filter((field) => field.identityRole === "phone");
+    if (names.length !== 1)
+      errors.push("Assign exactly one field as the attendee name.");
+    if (names[0] && !["text", "textarea"].includes(names[0].type))
+      errors.push("Attendee name must use a short-text or long-text field.");
+    if (names[0] && !names[0].required)
+      errors.push("Attendee name is a required system field.");
+    if (emails.length !== 1)
+      errors.push("Assign exactly one field as the attendee email.");
+    if (emails[0] && emails[0].type !== "email")
+      errors.push("Attendee email must use the email response type.");
+    if (emails[0] && !emails[0].required)
+      errors.push("Attendee email is a required system field.");
+    if (phones.length > 1)
+      errors.push("Assign no more than one field as the attendee phone.");
+    if (phones[0] && phones[0].type !== "phone")
+      errors.push("Attendee phone must use the phone response type.");
     if (state.form.some((field) => !field.label.trim()))
       errors.push("Every field needs a label.");
     if (
@@ -249,6 +278,16 @@ export default function EventBuilderWorkspace({
       )
     )
       errors.push("Add at least one option to each choice field.");
+    if (
+      state.form.some(
+        (field) =>
+          new Set(field.options.map((option) => option.trim().toLowerCase()))
+            .size !== field.options.length,
+      )
+    )
+      errors.push("Choice options must not repeat.");
+    if (new Set(state.form.map((field) => field.id)).size !== state.form.length)
+      errors.push("Question IDs must be unique. Reload the builder to repair this form.");
     return errors;
   }, [state.form, state.page.headline, state.page.sections]);
 
@@ -801,6 +840,24 @@ export default function EventBuilderWorkspace({
                           setMobilePanel("properties");
                         }}
                       />
+                      <div className="builder-form-order-controls">
+                        <button
+                          type="button"
+                          aria-label={`Move ${field.label || "question"} up`}
+                          disabled={index === 0}
+                          onClick={() => moveItem(index, index - 1)}
+                        >
+                          <ArrowUp size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Move ${field.label || "question"} down`}
+                          disabled={index === state.form.length - 1}
+                          onClick={() => moveItem(index, index + 1)}
+                        >
+                          <ArrowDown size={14} />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -966,6 +1023,35 @@ export default function EventBuilderWorkspace({
                     />
                     <code>{themeColor.toUpperCase()}</code>
                   </div>
+                  <div className="builder-inspector-divider" />
+                  <span className="builder-label">Typography</span>
+                  <label className="builder-label" htmlFor="heading-font">Heading font</label>
+                  <select id="heading-font" className="builder-control" value={state.page.headingFont ?? "Playfair Display"} onChange={(event) => changePage({ headingFont: event.target.value })}>
+                    {fontChoices.map((font) => <option key={font} value={font}>{font.replace(" Variable", "")}</option>)}
+                  </select>
+                  <label className="builder-label" htmlFor="body-font">Body font</label>
+                  <select id="body-font" className="builder-control" value={state.page.bodyFont ?? "Manrope Variable"} onChange={(event) => changePage({ bodyFont: event.target.value })}>
+                    {fontChoices.map((font) => <option key={font} value={font}>{font.replace(" Variable", "")}</option>)}
+                  </select>
+                  <div className="builder-font-weight-grid">
+                    <div>
+                      <label className="builder-label" htmlFor="heading-weight">Heading weight</label>
+                      <select id="heading-weight" className="builder-control" value={state.page.headingWeight ?? "500"} onChange={(event) => changePage({ headingWeight: event.target.value })}>
+                        {["400", "500", "600", "700"].map((weight) => <option key={weight} value={weight}>{weight}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="builder-label" htmlFor="body-weight">Body weight</label>
+                      <select id="body-weight" className="builder-control" value={state.page.bodyWeight ?? "400"} onChange={(event) => changePage({ bodyWeight: event.target.value })}>
+                        {["400", "500", "600"].map((weight) => <option key={weight} value={weight}>{weight}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="builder-font-sample" style={{ fontFamily: `"${state.page.headingFont ?? "Playfair Display"}", Georgia, serif`, fontWeight: state.page.headingWeight ?? "500" }}>
+                    A gathering worth remembering.
+                    <small style={{ fontFamily: `"${state.page.bodyFont ?? "Manrope Variable"}", Arial, sans-serif`, fontWeight: state.page.bodyWeight ?? "400" }}>Live type preview · Headings and body are chosen independently.</small>
+                  </div>
+                  <button type="button" className="builder-quiet-action" onClick={() => changePage({ headingFont: "Playfair Display", bodyFont: "Manrope Variable", headingWeight: "500", bodyWeight: "400" })}>Reset typography</button>
                   {sectionIndex >= 0 && (
                     <button
                       type="button"
@@ -1030,18 +1116,31 @@ export default function EventBuilderWorkspace({
                     id="field-type"
                     className="builder-control"
                     value={currentField.type}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const type = event.target.value as BuilderField["type"];
+                      const role =
+                        (currentField.identityRole ?? "none") === "name" &&
+                        !["text", "textarea"].includes(type)
+                          ? "none"
+                          : currentField.identityRole === "email" &&
+                              type !== "email"
+                            ? "none"
+                            : currentField.identityRole === "phone" &&
+                                type !== "phone"
+                              ? "none"
+                              : (currentField.identityRole ?? "none");
                       updateField({
-                        type: event.target.value as BuilderField["type"],
+                        type,
+                        identityRole: role,
                         options: ["select", "radio", "checkbox"].includes(
-                          event.target.value,
+                          type,
                         )
                           ? currentField.options.length
                             ? currentField.options
                             : ["First option", "Second option"]
                           : [],
-                      })
-                    }
+                      });
+                    }}
                   >
                     {fieldTypes.map((item) => (
                       <option key={item.type} value={item.type}>
@@ -1056,19 +1155,41 @@ export default function EventBuilderWorkspace({
                     id="field-role"
                     className="builder-control"
                     value={currentField.identityRole ?? "none"}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const role = event.target.value as NonNullable<
+                        BuilderField["identityRole"]
+                      >;
                       updateField({
-                        identityRole: event.target.value as NonNullable<
-                          BuilderField["identityRole"]
-                        >,
-                      })
-                    }
+                        identityRole: role,
+                        type:
+                          role === "name" &&
+                          !["text", "textarea"].includes(currentField.type)
+                            ? "text"
+                            : role === "email"
+                              ? "email"
+                              : role === "phone"
+                                ? "phone"
+                                : currentField.type,
+                        required:
+                          role === "name" || role === "email"
+                            ? true
+                            : currentField.required,
+                        options:
+                          role === "email" || role === "phone"
+                            ? []
+                            : currentField.options,
+                      });
+                    }}
                   >
                     <option value="none">Additional response</option>
                     <option value="name">Attendee name</option>
                     <option value="email">Attendee email</option>
                     <option value="phone">Attendee phone</option>
                   </select>
+                  <p className="builder-tip">
+                    Name and email are required system fields used for attendee
+                    identity and confirmation.
+                  </p>
                   {["select", "radio", "checkbox"].includes(
                     currentField.type,
                   ) && (

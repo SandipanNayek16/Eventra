@@ -33,6 +33,9 @@ test("page and form builders preserve drafts, history, templates, and shared pre
     await page.getByRole("radio", { name: new RegExp(template, "i") }).click();
     await expect(page.locator(".builder-preview-well [data-landing-template]")).toHaveAttribute("data-landing-template", template);
   }
+  await page.getByLabel("Heading font").selectOption("Space Grotesk Variable");
+  await page.getByLabel("Body font").selectOption("DM Sans Variable");
+  await expect(page.locator(".builder-preview-well [data-landing-template]")).toHaveCSS("--display", /Space Grotesk Variable/);
   await page.locator(".event-builder").screenshot({ path: `${output}/desktop-page-builder.png`, animations: "disabled", style: ".app-nav,.builder-toast,nextjs-portal { visibility:hidden!important }" });
 
   await page.getByRole("button", { name: "Tablet viewport" }).click();
@@ -67,6 +70,7 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await expect(page.locator(".builder-save-state")).toContainText("Local draft saved", { timeout: 5000 });
   await page.reload();
   await expect(page.getByRole("heading", { name: "The Field Notes Assembly" })).toBeVisible();
+  await expect(page.getByLabel("Heading font")).toHaveValue("Space Grotesk Variable");
   await page.locator(".builder-section-select").filter({ hasText: "Schedule" }).click();
   await expect(page.getByLabel("Content")).toHaveValue("Doors at six. First conversation at seven.");
 
@@ -76,7 +80,7 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   for (const label of palette) await expect(page.locator(".builder-form-canvas")).toContainText(label);
   await expect(page.locator(".builder-form-canvas .builder-field-preview")).toHaveCount(12);
   const fieldOrder = await page.locator(".builder-form-list .builder-field-preview").allTextContents();
-  await page.locator(".builder-form-list > div").first().dragTo(page.locator(".builder-form-list > div").last());
+  await page.getByRole("button", { name: "Move Full name down" }).click();
   expect(await page.locator(".builder-form-list .builder-field-preview").allTextContents()).not.toEqual(fieldOrder);
   await page.getByRole("button", { name: "Undo last change" }).click();
   await expect.poll(() => page.locator(".builder-form-list .builder-field-preview").allTextContents()).toEqual(fieldOrder);
@@ -129,7 +133,7 @@ test("page and form builders preserve drafts, history, templates, and shared pre
 
   await page.goto(`/events/${eventId}`);
   await page.getByRole("tab", { name: /Registration form/ }).click();
-  await page.locator(".builder-form-canvas").getByRole("button", { name: /Which session\?/ }).click();
+  await page.locator(".builder-form-canvas").getByRole("button", { name: /Which session\? Single choice/ }).click();
   await page.getByLabel("Question label").fill("Preferred session (updated)");
   await page.getByRole("button", { name: "Save event" }).click();
   await expect(page).toHaveURL(new RegExp(`/events/${eventId}$`));

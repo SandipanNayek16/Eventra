@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getOrganization, hasValidOrigin } from "@/lib/session";
-import { sendRegistrationConfirmation } from "@/lib/email";
+import { deliverRegistrationEmail } from "@/lib/email-lifecycle";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string; registrationId: string }> },
 ) {
-  const maxAttempts = 5;
   if (!hasValidOrigin(request))
     return NextResponse.json(
       { error: "Request origin is not allowed." },
@@ -22,60 +21,42 @@ export async function POST(
       id: registrationId,
       eventId: id,
       event: { organizationId: organization.id },
-      emailStatus: "failed",
-      emailAttemptCount: { lt: maxAttempts },
     },
-    include: {
-      event: {
-        select: { name: true, startsAt: true, timeZone: true, venue: true },
-      },
-      ticket: { select: { name: true } },
-    },
+    select: { id: true, emailStatus: true, emailAttemptCount: true },
   });
   if (!registration)
     return NextResponse.json(
-      { error: "A failed confirmation email was not found." },
+      { error: "Registration not found." },
       { status: 404 },
     );
-  const claimed = await db.registration.updateMany({
-    where: {
-      id: registration.id,
-      emailStatus: "failed",
-      emailAttemptCount: { lt: maxAttempts },
-    },
-    data: {
-      emailStatus: "sending",
-      emailAttemptCount: { increment: 1 },
-      emailLastAttemptAt: new Date(),
-      emailLastError: null,
-    },
-  });
-  if (!claimed.count)
+  if (["accepted", "delivered"].includes(registration.emailStatus))
     return NextResponse.json(
-      { error: "This email is already being retried or has been sent." },
+      { error: "The confirmation email has already been accepted." },
       { status: 409 },
     );
-  const sent = await sendRegistrationConfirmation({
-    to: registration.email,
-    name: registration.fullName,
-    eventName: registration.event.name,
-    startsAt: registration.event.startsAt,
-    timeZone: registration.event.timeZone,
-    venue: registration.event.venue,
-    ticket: registration.ticket.name,
-    publicId: registration.publicId,
+  if (registration.emailAttemptCount >= 5)
+    return NextResponse.json(
+      { error: "The confirmation email reached its retry limit." },
+      { status: 409 },
+    );
+
+  const delivery = await deliverRegistrationEmail(registration.id, {
+    force: true,
   });
-  await db.registration.update({
-    where: { id: registration.id },
-    data: {
-      emailStatus: sent ? "sent" : "failed",
-      emailLastError: sent ? null : "Email provider delivery failed.",
-    },
-  });
-  return sent
-    ? NextResponse.json({ status: "sent" })
-    : NextResponse.json(
-        { error: "Email delivery failed. You can retry later." },
-        { status: 502 },
-      );
+  if (delivery.status === "accepted")
+    return NextResponse.json({ status: "accepted" });
+  if (delivery.status === "skipped")
+    return NextResponse.json(
+      { error: "Email sending is not configured in this environment." },
+      { status: 503 },
+    );
+  if (delivery.status === "failed")
+    return NextResponse.json(
+      { error: "Email delivery failed. You can retry later." },
+      { status: 502 },
+    );
+  return NextResponse.json(
+    { error: "This confirmation is already being processed." },
+    { status: 409 },
+  );
 }

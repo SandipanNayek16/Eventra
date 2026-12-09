@@ -28,8 +28,7 @@ export function mediaBelongsToOrganization(
   return value.startsWith(`/api/uploads/${organizationId}/`);
 }
 
-export const fieldSchema = z
-  .object({
+const fieldBaseSchema = z.object({
     id: z.string().min(1).max(80),
     label: z.string().trim().min(1).max(80),
     type: z.enum([
@@ -45,6 +44,10 @@ export const fieldSchema = z
     ]),
     required: z.boolean().default(false),
     options: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
+  });
+
+export const fieldSchema = fieldBaseSchema
+  .extend({
     identityRole: z.enum(["name", "email", "phone", "none"]).default("none"),
   })
   .superRefine((field, context) => {
@@ -90,8 +93,85 @@ export const fieldSchema = z
       });
     }
   });
+
+const legacyFieldSchema = fieldBaseSchema.extend({
+  identityRole: z.enum(["name", "email", "phone", "none"]).optional(),
+});
+
+/** Assign identity roles only while loading pre-role forms already in storage. */
+export function migrateLegacyFormConfig(value: unknown) {
+  const legacy = z.array(legacyFieldSchema).safeParse(value);
+  if (!legacy.success) return value;
+  const fields = legacy.data;
+  const hasName = fields.some((field) => field.identityRole === "name");
+  const hasEmail = fields.some((field) => field.identityRole === "email");
+  const legacyName =
+    fields.find(
+      (field) =>
+        field.id.toLowerCase() === "full-name" ||
+        field.label.toLowerCase() === "full name",
+    ) ?? fields.find((field) => field.type === "text");
+  const legacyEmail = fields.find((field) => field.type === "email");
+
+  const migrated = fields.map((field) => {
+    const inferredRole =
+      !hasName && field.id === legacyName?.id
+        ? "name"
+        : !hasEmail && field.id === legacyEmail?.id
+          ? "email"
+          : field.identityRole ?? "none";
+    return {
+      ...field,
+      identityRole: inferredRole as "name" | "email" | "phone" | "none",
+      required:
+        inferredRole === "name" || inferredRole === "email"
+          ? true
+          : field.required,
+    };
+  });
+  return z.array(fieldSchema).safeParse(migrated).success ? migrated : value;
+}
+
+export const registrationFormSchema = z
+  .array(fieldSchema)
+  .min(2)
+  .max(40)
+  .superRefine((fields, context) => {
+    if (new Set(fields.map((field) => field.id)).size !== fields.length)
+      context.addIssue({
+        code: "custom",
+        path: [],
+        message: "Registration field IDs must be unique.",
+      });
+    for (const role of ["name", "email", "phone"] as const) {
+      const matches = fields.filter((field) => field.identityRole === role);
+      if (matches.length > 1)
+        context.addIssue({
+          code: "custom",
+          path: [],
+          message: `Only one field can be assigned as attendee ${role}.`,
+        });
+      if (role !== "phone" && matches.length !== 1)
+        context.addIssue({
+          code: "custom",
+          path: [],
+          message:
+            role === "name"
+              ? "Assign one required text field as the attendee name."
+              : "Assign one required email field as the attendee email.",
+        });
+      if (role !== "phone" && matches[0] && !matches[0].required)
+        context.addIssue({
+          code: "custom",
+          path: [fields.indexOf(matches[0]), "required"],
+          message: `Attendee ${role} must be required.`,
+        });
+    }
+  });
+
 export const eventSchema = z
   .object({
+    expectedRevision: z.number().int().min(1).optional(),
     name: z.string().trim().min(3).max(120),
     description: z.string().max(5000).default(""),
     category: z.string().max(60).default("Community"),
@@ -130,29 +210,16 @@ export const eventSchema = z
       highlights: z.array(z.string().max(160)).max(8),
       sections: z.array(z.string().max(60)).max(12),
       content: z.record(z.string().max(60), z.string().max(5000)).default({}),
+      headingFont: z.enum(["Space Grotesk Variable", "Manrope Variable", "DM Sans Variable", "Plus Jakarta Sans Variable", "Playfair Display"]).default("Playfair Display"),
+      bodyFont: z.enum(["Space Grotesk Variable", "Manrope Variable", "DM Sans Variable", "Plus Jakarta Sans Variable", "Playfair Display"]).default("Manrope Variable"),
+      headingWeight: z.enum(["400", "500", "600", "700"]).default("500"),
+      bodyWeight: z.enum(["400", "500", "600"]).default("400"),
     }),
-    formConfig: z
-      .array(fieldSchema)
-      .min(2)
-      .max(40)
-      .refine(
-        (fields) =>
-          new Set(fields.map((field) => field.id)).size === fields.length,
-        "Registration field IDs must be unique.",
-      )
-      .refine(
-        (fields) => fields.some((field) => field.type === "text"),
-        "Include a short-text field for the attendee name.",
-      )
-      .refine(
-        (fields) =>
-          fields.some((field) => field.type === "email" && field.required),
-        "Add a required email field.",
-      ),
+    formConfig: registrationFormSchema,
     tickets: z
       .array(
         z.object({
-          id: z.string().optional(),
+          id: z.string().min(1).max(80).optional(),
           name: z.string().trim().min(1).max(80),
           capacity: z.number().int().min(1).max(100000),
         }),
@@ -161,6 +228,19 @@ export const eventSchema = z
       .max(20),
   })
   .superRefine((event, context) => {
+    const ids = event.tickets.flatMap((ticket) => (ticket.id ? [ticket.id] : []));
+    if (new Set(ids).size !== ids.length)
+      context.addIssue({
+        code: "custom",
+        path: ["tickets"],
+        message: "Ticket IDs must be unique.",
+      });
+    if (new TextEncoder().encode(JSON.stringify(event)).byteLength > 128 * 1024)
+      context.addIssue({
+        code: "custom",
+        path: [],
+        message: "Event configuration must be smaller than 128 KB.",
+      });
     if (new Date(event.endsAt) <= new Date(event.startsAt))
       context.addIssue({
         code: "custom",
@@ -194,28 +274,5 @@ export const eventSchema = z
         code: "custom",
         path: ["registrationCloses"],
         message: "Registration must close after it opens.",
-      });
-    for (const role of ["name", "email", "phone"] as const) {
-      if (
-        event.formConfig.filter((field) => field.identityRole === role).length >
-        1
-      )
-        context.addIssue({
-          code: "custom",
-          path: ["formConfig"],
-          message: `Only one field can be assigned as attendee ${role}.`,
-        });
-    }
-    const nameField =
-      event.formConfig.find((field) => field.identityRole === "name") ??
-      event.formConfig.find(
-        (field) => field.label.trim().toLowerCase() === "full name",
-      ) ??
-      event.formConfig.find((field) => field.type === "text");
-    if (!nameField?.required)
-      context.addIssue({
-        code: "custom",
-        path: ["formConfig"],
-        message: "The attendee name field must be required.",
       });
   });

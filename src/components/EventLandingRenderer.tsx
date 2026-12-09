@@ -25,6 +25,10 @@ export type LandingEvent = {
     highlights: string[];
     sections: string[];
     content?: Record<string, string>;
+    headingFont?: string;
+    bodyFont?: string;
+    headingWeight?: string;
+    bodyWeight?: string;
   };
   formConfig: Array<{
     id: string;
@@ -110,6 +114,12 @@ export default function EventLandingRenderer({
     <main
       className={`event-public landing-template-${template}`}
       data-landing-template={template}
+      style={{
+        "--display": `\"${event.pageConfig.headingFont ?? "Playfair Display"}\", Georgia, serif`,
+        "--ui": `\"${event.pageConfig.bodyFont ?? "Manrope Variable"}\", Arial, sans-serif`,
+        "--heading-weight": event.pageConfig.headingWeight ?? "500",
+        "--body-weight": event.pageConfig.bodyWeight ?? "400",
+      } as React.CSSProperties}
     >
       {preview && (
         <div className="preview-ribbon">

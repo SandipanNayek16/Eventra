@@ -15,7 +15,7 @@ Eventra is a full-stack event management and free registration platform. It give
 Requires Node.js 22.12+ and npm.
 
 ```powershell
-npm install
+npm ci
 Copy-Item .env.example .env
 # Set AUTH_SECRET to at least 32 random characters in .env.
 npm run db:prepare
@@ -35,6 +35,8 @@ Open http://localhost:3000, create an organization account, then create an event
 | `NEXT_PUBLIC_APP_URL`          | Recommended | Canonical app URL                                    |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional    | Send registration confirmation emails through Resend |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional | Store event banners and logos; required for uploads in production |
+| `CRON_SECRET`                  | Optional    | Protect the pending registration-email recovery endpoint |
+| `TRUSTED_PROXY_IP_HEADER`      | Optional    | Trust a single `x-real-ip` or `x-vercel-forwarded-for` only when the configured ingress overwrites it |
 
 Do not commit `.env`. The repository includes `.env.example` only.
 
@@ -53,13 +55,14 @@ Events store structured page and form configuration as JSON. Ticket categories h
 
 ## Security and tenant model
 
-Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, SameSite=Lax cookie and is revoked on logout. All organizer APIs resolve the session on the server, then include `organizationId` in database lookups. Public event reads require `isPublished`; publish actions snapshot the public page and form, while registrations validate against that published form. Registration rechecks publish/close state and dates, validates typed answers, atomically reserves live capacity, and accepts idempotency keys for safe retries. CSV output streams pages, identifies dynamic columns by stable field IDs, quotes cells, and neutralizes spreadsheet formula prefixes. See [docs/SECURITY.md](docs/SECURITY.md).
+Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, SameSite=Lax cookie and is revoked on logout. All organizer APIs resolve the session on the server, then include `organizationId` in database lookups. Public event reads require `isPublished`; publish actions atomically snapshot public event presentation, typography, organizer identity, page, form and ticket labels while registration availability and capacity remain live. Editor saves use optimistic revision checks. Registrations validate against the published form, atomically reserve live capacity, and accept idempotency keys for safe retries. CSV output streams pages, identifies dynamic columns by stable field IDs, quotes cells, and neutralizes spreadsheet formula prefixes. See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Included workflows
 
 - Organization registration, login and logout.
 - Dashboard totals, upcoming events and recent registrations.
 - Event details, editable banner/logo uploads, public headline, highlights, editable page section copy and order, color theme, dynamic registration fields and ticket categories.
+- Curated, self-hosted typography choices with independent heading/body fonts and weight controls; builder preview and public event share the same renderer.
 - Publish/unpublish and close registration; readable unique public slugs.
 - Event cancellation, private page preview, safe deletion for events with no registrations, dashboard past/upcoming groups.
 - Public event registration and registration ID confirmation.
@@ -72,9 +75,10 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - Confirmation email delivery uses Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured. Without those values, the registration still succeeds, confirmation is shown in the browser, and the local server logs that email was skipped. Provider delivery has not been verified because no credentials were supplied.
 - In development, verified JPEG/PNG/WebP files are stored locally under `var/uploads`; production uploads require Cloudinary configuration. SVG is intentionally rejected.
 - The page/form builder supports drag-and-drop and accessible keyboard reorder controls.
+- Content sections are editable plain-text blocks; structured schedule sessions, speaker profiles, sponsor entries, FAQ records, and section image sets are not implemented.
 - No organization email verification/password reset or platform admin is included.
 - No QR ticket, analytics chart, or registration-over-time visualization is included.
-- Rate limits use hashed buckets in the configured database and are shared across app instances using that database. Forwarded client IP headers must only come from a trusted ingress.
+- Rate limits use hashed database buckets and per-email/account limits. Forwarded client IP headers are ignored unless `TRUSTED_PROXY_IP_HEADER` is configured for an ingress that overwrites the chosen single-address header.
 - Production deployment is not configured or claimed. A PostgreSQL schema/migration, data transfer, provider verification, and concurrency validation are still required before multi-instance hosting.
 
 See [docs/INDEPENDENT_AUDIT_REMEDIATION.md](docs/INDEPENDENT_AUDIT_REMEDIATION.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for evidence and remaining work.

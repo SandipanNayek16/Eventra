@@ -37,7 +37,7 @@ async function captureRoute(page: Page, path: string, label: string, viewport: {
   }
   else if (label === "private-preview" || label === "public-event") await expect(page.locator("[data-landing-template] .public-hero h1")).toBeVisible();
   else if (label === "participants") await expect(page.locator(".participant-table tbody tr")).toHaveCount(1);
-  else if (label === "confirmation") await expect(page.getByRole("heading", { name: "See you there, Audit." })).toBeVisible();
+  else if (label === "confirmation") await expect(page.getByRole("heading", { name: "Your place is confirmed." })).toBeVisible();
   const overflow = await page.evaluate(() => ({
     viewportWidth: document.documentElement.clientWidth,
     contentWidth: document.documentElement.scrollWidth,
@@ -122,8 +122,8 @@ test("audit every major route at all assignment viewport sizes", async ({ page }
       themeColor: "#b8fc68",
       pageConfig: { template: "editorial", headline: "A gathering worth remembering.", highlights: ["Good people"], sections: ["About the event", "Venue details", "FAQs"], content: { "About the event": "A place to meet.", "Venue details": "North Hall", FAQs: "Doors open at six." } },
       formConfig: [
-        { id: "full-name", label: "Full name", type: "text", required: true, options: [] },
-        { id: "email", label: "Email address", type: "email", required: true, options: [] },
+        { id: "full-name", label: "Full name", type: "text", required: true, options: [], identityRole: "name" },
+        { id: "email", label: "Email address", type: "email", required: true, options: [], identityRole: "email" },
       ],
       tickets: [{ name: "General admission", capacity: 5 }],
     },

@@ -1,38 +1,25 @@
 # EVENTRA hiring assignment compliance
 
-**Source:** `C:\Users\ASUS\Downloads\Event Platform Hiring Assignment.pdf`. Modules 1–9 are core; Module 10 and items labeled Bonus are optional; Module 11 applies to every screen.
+**Source:** `Event Platform Hiring Assignment.pdf`. This status separates implemented code from locally tested behavior and external production verification.
 
 | Module | Status | Evidence / remaining gap |
 |---|---|---|
-| 1. Organization registration and authentication | **Implemented and verified** | Organization signup includes name/email/phone/password/logo/description, login/logout, password hashing, session checks. Duplicate signup 409, wrong password 401, logout invalidates the cookie. Server ownership checks are tested. |
-| 2. Organization dashboard | **Implemented and verified** | Event/active/registration metrics, upcoming/past, recent signups, create action. Production build smoke confirmed authenticated dashboard 200 after fixing database schema drift. |
-| 3. Event creation | **Implemented and verified** | Name, description, category, schedule, mode/location, organizer/contact, event capacity, banner/logo, ticket setup. End-before-start is rejected. JPEG/PNG/WebP upload flow is locally tested. No explicit event timezone selector. |
-| 4. Landing page builder (highest priority) | **Implemented with a font-control gap** | Three distinct templates (bonus), headline/description/highlights, all required content sections, media/theme appearance, preview, public shared renderer, section insert/delete/reorder, drag/keyboard controls, undo/redo/draft recovery. Font-family selection is not available; the customizer changes accent color and page configuration but not font choice. |
-| 5. Dynamic registration form builder | **Implemented and verified** | Short/long text, email, phone, number, dropdown, radio, checkbox, date; required flags, custom options, validation, public rendering, historical label/value snapshot. Bonus file-upload registration field is absent. |
-| 6. Ticket categories and capacity | **Implemented and verified** | Multiple free categories, category and event limits, dates, closed state, remaining seats, and transactional counter updates. Three 20-request concurrency scenarios passed. Capacity reductions below confirmed counts are rejected. |
-| 7. Publishing and public link | **Implemented and verified** | Unique readable slug, public read, publish/unpublish/close/cancel, private preview; unpublished events return 404. |
-| 8. Participant registration | **Implemented; email externally unverified** | Dynamic answers, ticket association, unique UUID-style public ID, confirmation, owner participant data. Resend is wired but not configured; no external email delivery claim. QR ticket download (bonus) absent. |
-| 9. Event management dashboard | **Implemented and verified** | Per-event totals, ticket sold/remaining, participant details, search/filter/date, CSV, edit/close/publish/unpublish/cancel/delete. Registrations-over-time chart (bonus) absent. Participant API caps at 500 without pagination. |
-| 10. Platform admin (bonus) | **Missing** | Not implemented. |
-| 11. UI/UX | **Implemented; automated checks pass, full accessibility audit remains** | Responsive experience checked at all 11 assignment viewports across ten routes. 110 checks, zero overflow, HTTP errors, unexpected failed requests, page errors, or visible unlabeled controls. Six expected lazy hero-chunk aborts occurred while the test advanced between routes. Keyboard builder reorder passes. No full WCAG/screen-reader or real-device review. |
+| 1. Organization registration and authentication | **Implemented; locally tested** | Signup/login/logout, bcrypt password hashing and signed HttpOnly sessions. Cross-organization access checks are included in E2E. No email verification or password reset. |
+| 2. Organization dashboard | **Implemented; locally tested** | Dashboard totals, upcoming/past events and recent activity. |
+| 3. Event creation | **Implemented; locally tested** | Event details, timezone-aware date editing, capacity, tickets, and local image upload. Cloudinary production uploads are unverified. |
+| 4. Landing page builder | **Core implemented; advanced structured content partial** | Distinct templates, three-panel editor, shared preview/public renderer, section order and editing, undo/redo, draft persistence, device preview and typography controls. Heading/body families and weights are configurable from curated self-hosted fonts. Typed schedule/speaker/sponsor/FAQ/venue/contact records and section image collections remain incomplete. |
+| 5. Dynamic registration form | **Implemented; locally tested** | Nine required field types, validation, canonical required attendee name/email roles, form snapshots and historical answers. Bonus file-upload registration field is absent. |
+| 6. Ticket categories and capacity | **Implemented; SQLite concurrency tested** | Multiple categories, live availability, event/category caps and atomic reservations. Parallel requests against a final seat admit only one successful registration in the local E2E scenario. PostgreSQL behavior is unverified. |
+| 7. Publishing and public link | **Implemented; locally tested** | Readable unique slug, publication workflow, private preview and versioned public presentation snapshot. Operational availability remains live. |
+| 8. Participant registration | **Implemented; email provider unverified** | Registration, answers, confirmation, replay/idempotency protections, and email lifecycle state. Resend send/delivery has not been verified. QR ticket download is absent. |
+| 9. Event management | **Core implemented; bonus analytics partial** | Participant search, filtering, paginated answer details, CSV export, event management and protected retry workflow. Registration-over-time charts are not implemented. |
+| 10. Platform admin (bonus) | **Not implemented** | No separate platform administration role or interface. |
+| 11. UI/UX | **Locally checked; accessibility audit incomplete** | Ten major routes were observed across 11 assignment viewport sizes (110 observations). Builder keyboard reorder and reduced-motion paths exist. Full WCAG/screen-reader and real-device evaluation remain. |
 
-## Deliverables and bonus
+## Submission readiness
 
-README, `.env.example`, setup, schema/ER diagram, feature/limitation notes, and local tests are present. GitHub `main` now contains the app in one initial import commit; a meaningful progressive history, hosted deployment, seeded test credential artifact, and 3–5-minute demo video remain absent. The PDF says a live deployment is recommended, not mandatory.
+Setup and compliance documentation are present. Local verification results and screenshot evidence are linked in [test results](TEST_RESULTS.md). A demo seed/credential set, demo video, PostgreSQL migration, provider verification and hosted deployment are not supplied. The PDF's deployment recommendation is not treated as completed without a live environment.
 
-## Estimated rubric score
+## Estimated score
 
-| Area | Weight | Estimate | Basis |
-|---|---:|---:|---|
-| Core functionality | 40 | 35 | Core flows work end-to-end; email provider delivery remains unverified. |
-| Landing page and form builder | 20 | 17 | Strong sections/templates/custom fields/history/preview; no font selector. |
-| Security and data handling | 10 | 8 | Tenant checks, hashing, validation, transactional seats, safe CSV; rate-limit/identity lifecycle gaps remain. |
-| Code quality | 10 | 8 | Structure and reusable renderer are sound; SQLite deployment limits and library warning remain. |
-| Database design | 10 | 8 | Relational constraints/indexes/snapshots; SQLite and no PostgreSQL migration path yet. |
-| UI/UX | 5 | 4 | Responsive, distinctive presentation; full accessibility review incomplete. |
-| Documentation and Git | 5 | 2 | Useful setup/docs and a populated GitHub repository, but only one import commit, no hosted link, and no demo video. |
-| **Estimated core** | **100** | **82** | Independent estimate, not reviewer score |
-| **Bonus** | **+10** | **+6** | Extra templates, drag/drop, event media upload, and tests; admin/QR/chart/form upload absent |
-| **Total including estimated bonus** | **110** | **88** | Conservative estimate |
-
-Related evidence: [test results](TEST_RESULTS.md), [security](SECURITY_AUDIT.md), and [production readiness](PRODUCTION_READINESS.md).
+An independent score is intentionally not stated here: this pass did not re-evaluate every point of the PDF rubric against a reviewer environment, and several partial/bonus items remain. The table above provides evidence-based completion status rather than a fabricated score.

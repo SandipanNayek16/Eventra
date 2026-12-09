@@ -57,23 +57,33 @@ export async function PATCH(request: Request, { params }: Ctx) {
   });
   if (!event)
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
+  if (!Number.isInteger(data.expectedRevision))
+    return NextResponse.json(
+      { error: "Reload this event before saving your changes." },
+      { status: 409 },
+    );
   try {
     const updated = await db.$transaction(async (tx) => {
       const eventCapacity = await tx.event.updateMany({
         where: {
           id,
           organizationId: org.id,
+          revision: data.expectedRevision,
           formVersion: event.formVersion,
           registrationsCount: { lte: data.capacity },
         },
-        data: { capacity: data.capacity },
+        data: { capacity: data.capacity, revision: { increment: 1 } },
       });
       if (!eventCapacity.count) {
         const latest = await tx.event.findFirst({
           where: { id, organizationId: org.id },
-          select: { formVersion: true },
+          select: { formVersion: true, revision: true },
         });
-        if (latest && latest.formVersion !== event.formVersion)
+        if (
+          latest &&
+          (latest.formVersion !== event.formVersion ||
+            latest.revision !== data.expectedRevision)
+        )
           throw new Error("Event changed while being saved. Reload and try again.");
         throw new Error(
           "Event capacity cannot be less than existing registrations.",
@@ -176,7 +186,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     }
     return NextResponse.json(
       { error: message },
-      { status: 400 },
+      { status: message === "Event changed while being saved. Reload and try again." ? 409 : 400 },
     );
   }
 }

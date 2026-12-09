@@ -1,27 +1,29 @@
 # EVENTRA production readiness
 
-**Decision:** Local evaluation ready. A public production release is not certified.
+**Decision:** Ready for local assignment review. A public production release is not certified.
 
-The current evidence, scope table, remaining requirements and exact local test results live in [INDEPENDENT_AUDIT_REMEDIATION.md](INDEPENDENT_AUDIT_REMEDIATION.md). This page is the short status entry point.
-
-## Current status
+## Verified locally
 
 | Area | Status |
 |---|---|
-| Lint, typecheck, unit tests, production build | Pass. |
-| Playwright E2E | 6 tests passed, including cross-organization access, builder desktop/mobile, registration, concurrency and screenshots. |
-| Route screenshots | 110 route/viewport checks, 0 app failures, 0 app page errors. |
-| SQLite migrations | 4 additive migrations; local development DB is up to date. |
+| Clean install, lint, typecheck | Passed; run `npm run db:generate` after `npm ci`. |
+| Unit tests | 23 tests passed across 5 files. |
+| Production build | Passed. |
+| Playwright E2E | 6 tests passed, including builder, public registration, tenant checks and final-seat concurrency. |
+| Responsive browser sweep | 110 observations across 10 routes and 11 viewport sizes; no recorded app errors or visible unlabeled controls. |
+| SQLite migrations | 7 tracked migrations; local database up to date. |
 | Dependency audit | `npm audit --audit-level=moderate`: 0 vulnerabilities. |
-| PostgreSQL/Neon | Not provisioned or tested. SQLite schema/migrations are not a PostgreSQL migration plan. |
-| Email and image providers | Local code paths exist; production credentials/delivery are not configured or verified. |
-| Deployment | No live hosting deployment is claimed. |
-| Accessibility and performance | Limited local browser checks only; full WCAG and hosted/field performance audits remain. |
 
-## Release blockers
+## Not production-verified
 
-1. Create a reviewed PostgreSQL migration and data transfer plan; exercise pooling, constraints and concurrent registration on the target database.
-2. Configure HTTPS, trusted forwarded-host/IP behavior, email, durable media storage, backups and monitoring in the selected host.
-3. Add automatic pending-email recovery and provider lifecycle handling.
-4. Finish draft/published content isolation for event fields outside page/form JSON, then run the complete hosted regression suite.
-5. Complete WCAG 2.2 AA and target-device performance assessments.
+- PostgreSQL/Neon schema migration, data transfer, pooling and concurrency behavior.
+- Vercel or other hosted deployment, HTTPS/proxy configuration, backups, monitoring and restore procedures.
+- Resend email delivery, bounce/webhook handling and provider-side idempotency behavior.
+- Cloudinary upload and durable media delivery.
+- Full WCAG 2.2 AA, screen-reader and real-device review; Lighthouse/Core Web Vitals and production load testing.
+
+## Incomplete scope
+
+The builder has curated independent heading/body font controls and shared preview/public rendering. Landing page copy sections remain mostly text-based; full typed schedule, speaker, sponsor, FAQ, venue and contact editors plus multi-image gallery/video are still incomplete. QR ticket download, real analytics charts, reviewer seed credentials and platform administrator are also not implemented. The assignment's core event creation, builder, form, publishing and registration paths are locally exercised; bonus scope is not complete.
+
+See [the full remediation audit](INDEPENDENT_AUDIT_REMEDIATION.md) and [actual test results](TEST_RESULTS.md).

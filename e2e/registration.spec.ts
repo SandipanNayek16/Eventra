@@ -36,8 +36,8 @@ test("organizer publishes an event and attendees can register", async ({ page })
       content: { "About the event": "An evening together." },
     },
     formConfig: [
-      { id: "full-name", label: "Full name", type: "text", required: true, options: [] },
-      { id: "email", label: "Email address", type: "email", required: true, options: [] },
+      { id: "full-name", label: "Full name", type: "text", required: true, options: [], identityRole: "name" },
+      { id: "email", label: "Email address", type: "email", required: true, options: [], identityRole: "email" },
     ],
     tickets: [{ name: "General admission", capacity: 2 }],
   };
@@ -60,7 +60,7 @@ test("organizer publishes an event and attendees can register", async ({ page })
   await page.locator('.public-form input[type="email"]').fill(`ada-${suffix}@example.test`);
   await page.getByRole("button", { name: "Complete free registration" }).click();
   await expect(page).toHaveURL(/\/confirmation\/EV-/);
-  await expect(page.getByRole("heading", { name: "See you there, Ada." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your place is confirmed." })).toBeVisible();
 
   const duplicate = await page.request.post(`/api/public/events/${event.slug}/register`, {
     data: {

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { NextResponse } from "next/server";
-import { clientAddress, consumeRateLimit } from "@/lib/rate-limit";
+import { consumeTrustedAddressLimit, consumeRateLimit } from "@/lib/rate-limit";
 import { getOrganization, hasValidOrigin } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -38,11 +38,11 @@ export async function POST(request: Request) {
   const organization = await getOrganization();
   if (!organization)
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  const rate = await consumeRateLimit(
-    `upload:${organization.id}:${clientAddress(request)}`,
-    20,
-    60 * 60 * 1000,
-  );
+  const [addressRate, organizationRate] = await Promise.all([
+    consumeTrustedAddressLimit(`upload:${organization.id}`, request, 20, 60 * 60 * 1000),
+    consumeRateLimit(`upload-organization:${organization.id}`, 60, 60 * 60 * 1000),
+  ]);
+  const rate = !addressRate.allowed ? addressRate : organizationRate;
   if (!rate.allowed)
     return NextResponse.json(
       { error: "Upload limit reached. Try again later." },

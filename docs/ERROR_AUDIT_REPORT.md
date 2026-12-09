@@ -11,7 +11,7 @@
 - **Low (P3) code defects found and fixed:** 1.
 - **Tracked findings fixed:** 10 of 10 (3 P1, 6 P2, 1 P3); one test-harness finding is not an application defect.
 - **Known external/scale/accessibility limitations:** listed in [Production readiness](PRODUCTION_READINESS.md).
-- **Residual warnings:** Three.js emits a `THREE.Clock` deprecation warning from the R3F/Three integration; the application code does not instantiate `THREE.Clock`. npm reports ESLint peer-range overrides for plugins bundled by `eslint-config-next`; `npm ci`, ESLint 10, and lint all complete. No browser runtime errors accompanied these warnings.
+- **Residual limitations:** No hosted services were configured; see [Production readiness](PRODUCTION_READINESS.md). The repository pins ESLint 9 to remain within the installed plugin peer range. The latest E2E run completed without the earlier Three.js Clock warning.
 
 ## Findings and fixes
 
@@ -34,13 +34,13 @@ Duplicate account email conflicts also logged as `console.error` before returnin
 
 - `npm run lint`: passed.
 - `npm run typecheck`: passed.
-- `npm run test`: passed, 7 tests.
-- `npm run test:e2e`: passed, 6 tests (final run 1.8 minutes).
+- `npm run test`: passed, 23 tests across 5 files.
+- `npm run test:e2e`: passed, 6 tests.
 - `npm run build`: passed.
-- `npm ci`: passed with zero vulnerabilities; three plugin peer-range warnings are recorded in [test results](TEST_RESULTS.md).
+- `npm ci`: passed; Prisma Client was generated afterward with `npm run db:generate`.
 - `npm audit --audit-level=moderate`: 0 vulnerabilities.
 - `npx prisma validate`: passed.
-- `npx prisma migrate deploy`: passed on a fresh disposable SQLite database; `migrate status` up to date.
+- `npm run db:migrate:status`: passed; all 7 tracked SQLite migrations are applied to the local development DB.
 - Browser sweep: 110 route/viewport checks, no app 4xx/5xx responses, unexpected failed app requests, page errors, overflow, or visible unlabeled controls. Six lazy JavaScript chunk requests were canceled during immediate test navigation and are recorded as expected aborts.
 - Capacity: category limit, event-wide limit, and two categories were each exercised with 20 simultaneous requests; counters matched committed registrations and no oversell occurred.
 

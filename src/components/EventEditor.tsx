@@ -5,9 +5,17 @@ import Link from "next/link";
 import AppNav from "@/components/AppNav";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { motionEase, motionTiming } from "@/lib/motion";
+import {
+  eventLocalToInstant,
+  instantToEventLocal,
+  localEventTimeProblem,
+  LocalEventTimeError,
+  type AmbiguousTimeChoice,
+} from "@/lib/event-time";
 import { ArrowLeft, Eye, Plus, Save, Trash2 } from "lucide-react";
 import EventBuilderWorkspace from "@/components/EventBuilderWorkspace";
 import type { LandingEvent } from "@/components/EventLandingRenderer";
+import { migrateLegacyFormConfig } from "@/lib/validation";
 type Field = {
   id: string;
   label: string;
@@ -26,7 +34,14 @@ type Field = {
   identityRole?: "name" | "email" | "phone" | "none";
 };
 type Ticket = { id?: string; name: string; capacity: number; sold?: number };
+type DateTimeKey =
+  | "startsAt"
+  | "endsAt"
+  | "registrationOpens"
+  | "registrationCloses";
+type DateTimeChoices = Partial<Record<DateTimeKey, AmbiguousTimeChoice>>;
 type Data = {
+  revision: number;
   name: string;
   description: string;
   category: string;
@@ -50,6 +65,10 @@ type Data = {
     highlights: string[];
     sections: string[];
     content: Record<string, string>;
+    headingFont?: string;
+    bodyFont?: string;
+    headingWeight?: string;
+    bodyWeight?: string;
   };
   formConfig: Field[];
   tickets: Ticket[];
@@ -73,11 +92,13 @@ const sectionCopy: Record<string, string> = {
   "Contact information": "Tell attendees how to reach the event team.",
 };
 function defaultData(): Data {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const start = new Date(Date.now() + 7 * 864e5);
   start.setHours(18, 0, 0, 0);
   const end = new Date(start);
   end.setHours(21);
   return {
+    revision: 1,
     name: "",
     description: "",
     category: "Community",
@@ -86,9 +107,9 @@ function defaultData(): Data {
     organizerName: "",
     organizerEmail: "",
     organizerPhone: "",
-    startsAt: toLocal(start.toISOString()),
-    endsAt: toLocal(end.toISOString()),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    startsAt: instantToEventLocal(start, timeZone),
+    endsAt: instantToEventLocal(end, timeZone),
+    timeZone,
     registrationOpens: null,
     registrationCloses: null,
     capacity: 100,
@@ -101,6 +122,10 @@ function defaultData(): Data {
       highlights: ["Good people, good ideas, one room."],
       sections: [...sectionsDefault],
       content: { ...sectionCopy },
+      headingFont: "Playfair Display",
+      bodyFont: "Manrope Variable",
+      headingWeight: "500",
+      bodyWeight: "400",
     },
     formConfig: [
       {
@@ -131,15 +156,92 @@ function defaultData(): Data {
     tickets: [{ name: "General admission", capacity: 100 }],
   };
 }
-function toLocal(s: string | null | undefined) {
-  if (!s) return "";
-  const d = new Date(s);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 16);
+function toEventPayload(data: Data, choices: DateTimeChoices) {
+  return {
+    ...data,
+    expectedRevision: data.revision,
+    startsAt: eventLocalToInstant(data.startsAt, data.timeZone, choices.startsAt),
+    endsAt: eventLocalToInstant(data.endsAt, data.timeZone, choices.endsAt),
+    registrationOpens: data.registrationOpens
+      ? eventLocalToInstant(
+          data.registrationOpens,
+          data.timeZone,
+          choices.registrationOpens,
+        )
+      : null,
+    registrationCloses: data.registrationCloses
+      ? eventLocalToInstant(
+          data.registrationCloses,
+          data.timeZone,
+          choices.registrationCloses,
+        )
+      : null,
+  };
 }
-const dateValue = (s: string) =>
-  s ? new Date(s).toISOString() : new Date(Date.now() + 864e5).toISOString();
+
+function EventDateTimeField({
+  id,
+  label,
+  value,
+  timeZone,
+  required = false,
+  choice,
+  onChange,
+  onChoiceChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  timeZone: string;
+  required?: boolean;
+  choice?: AmbiguousTimeChoice;
+  onChange: (value: string) => void;
+  onChoiceChange: (choice: AmbiguousTimeChoice | undefined) => void;
+}) {
+  const problem = localEventTimeProblem(value, timeZone);
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="datetime-local"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        required={required}
+        aria-invalid={problem === "invalid" || problem === "nonexistent"}
+      />
+      {problem === "ambiguous" ? (
+        <div className="field">
+          <label htmlFor={`${id}-ambiguity`}>This time occurs twice</label>
+          <select
+            id={`${id}-ambiguity`}
+            value={choice ?? ""}
+            onChange={(event) =>
+              onChoiceChange(
+                (event.target.value || undefined) as
+                  | AmbiguousTimeChoice
+                  | undefined,
+              )
+            }
+            required
+          >
+            <option value="" disabled>
+              Choose which occurrence
+            </option>
+            <option value="earlier">Earlier occurrence</option>
+            <option value="later">Later occurrence</option>
+          </select>
+        </div>
+      ) : problem ? (
+        <span className="error" role="alert">
+          {problem === "nonexistent"
+            ? "This clock time does not exist because daylight saving time starts. Choose another time."
+            : "Enter a valid date and time for the selected time zone."}
+        </span>
+      ) : null}
+    </div>
+  );
+}
 export default function EventEditor({ eventId }: { eventId?: string }) {
   const router = useRouter();
   const [d, setD] = useState<Data>(defaultData);
@@ -159,6 +261,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
     "saving" | "saved" | "restored"
   >("saved");
   const [builderValidation, setBuilderValidation] = useState<string[]>([]);
+  const [dateTimeChoices, setDateTimeChoices] = useState<DateTimeChoices>({});
   const [stats, setStats] = useState<{
     registrations: number;
     remaining: number;
@@ -199,6 +302,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
             cancelled: e.isCancelled,
           });
           setD({
+            revision: e.revision ?? 1,
             name: e.name,
             description: e.description,
             category: e.category,
@@ -207,11 +311,15 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
             organizerName: e.organizerName,
             organizerEmail: e.organizerEmail,
             organizerPhone: e.organizerPhone,
-            startsAt: toLocal(e.startsAt),
-            endsAt: toLocal(e.endsAt),
             timeZone: e.timeZone || "UTC",
-            registrationOpens: toLocal(e.registrationOpens) || null,
-            registrationCloses: toLocal(e.registrationCloses) || null,
+            startsAt: instantToEventLocal(e.startsAt, e.timeZone || "UTC"),
+            endsAt: instantToEventLocal(e.endsAt, e.timeZone || "UTC"),
+            registrationOpens:
+              instantToEventLocal(e.registrationOpens, e.timeZone || "UTC") ||
+              null,
+            registrationCloses:
+              instantToEventLocal(e.registrationCloses, e.timeZone || "UTC") ||
+              null,
             capacity: e.capacity,
             bannerUrl: e.bannerUrl ?? "",
             logoUrl: e.logoUrl ?? "",
@@ -220,8 +328,12 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
               ...e.pageConfig,
               template: e.pageConfig.template ?? "editorial",
               content: e.pageConfig.content ?? { ...sectionCopy },
+              headingFont: e.pageConfig.headingFont ?? "Playfair Display",
+              bodyFont: e.pageConfig.bodyFont ?? "Manrope Variable",
+              headingWeight: e.pageConfig.headingWeight ?? "500",
+              bodyWeight: e.pageConfig.bodyWeight ?? "400",
             },
-            formConfig: e.formConfig,
+            formConfig: migrateLegacyFormConfig(e.formConfig) as Field[],
             tickets: e.tickets,
           });
           setLoaded(true);
@@ -253,6 +365,10 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
             pageConfig: {
               ...parsed.data.pageConfig,
               template: parsed.data.pageConfig.template ?? "editorial",
+              headingFont: parsed.data.pageConfig.headingFont ?? "Playfair Display",
+              bodyFont: parsed.data.pageConfig.bodyFont ?? "Manrope Variable",
+              headingWeight: parsed.data.pageConfig.headingWeight ?? "500",
+              bodyWeight: parsed.data.pageConfig.bodyWeight ?? "400",
             },
           });
           setDraftStatus("restored");
@@ -325,18 +441,8 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
     }
     setError("");
     setBusy(true);
-    const payload = {
-      ...d,
-      startsAt: dateValue(d.startsAt),
-      endsAt: dateValue(d.endsAt),
-      registrationOpens: d.registrationOpens
-        ? dateValue(d.registrationOpens)
-        : null,
-      registrationCloses: d.registrationCloses
-        ? dateValue(d.registrationCloses)
-        : null,
-    };
     try {
+      const payload = toEventPayload(d, dateTimeChoices);
       const r = await fetch(
         eventId ? `/api/events/${eventId}` : "/api/events",
         {
@@ -350,15 +456,18 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
         setError(x.error);
         return;
       }
+      setD((current) => ({ ...current, revision: x.event.revision }));
       if (orgId)
         sessionStorage.removeItem(
           `eventra:builder-draft:v1:${orgId}:${eventId ?? "new"}`,
         );
       router.push(`/events/${x.event.id}`);
       router.refresh();
-    } catch {
+    } catch (caught) {
       setError(
-        "We could not save your event. Check your connection and try again.",
+        caught instanceof LocalEventTimeError
+          ? caught.message
+          : "We could not save your event. Check your connection and try again.",
       );
     } finally {
       setBusy(false);
@@ -379,17 +488,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
     setStatusBusy(true);
     try {
       if (patch.published === true) {
-        const payload = {
-          ...d,
-          startsAt: dateValue(d.startsAt),
-          endsAt: dateValue(d.endsAt),
-          registrationOpens: d.registrationOpens
-            ? dateValue(d.registrationOpens)
-            : null,
-          registrationCloses: d.registrationCloses
-            ? dateValue(d.registrationCloses)
-            : null,
-        };
+        const payload = toEventPayload(d, dateTimeChoices);
         const draftResponse = await fetch(`/api/events/${eventId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -402,6 +501,10 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
           );
           return;
         }
+        setD((current) => ({
+          ...current,
+          revision: draftResult.event.revision,
+        }));
         if (orgId)
           sessionStorage.removeItem(
             `eventra:builder-draft:v1:${orgId}:${eventId}`,
@@ -410,7 +513,12 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
       const r = await fetch(`/api/events/${eventId}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
+        body: JSON.stringify({
+          ...patch,
+          expectedRevision: patch.published === true
+            ? d.revision + 1
+            : d.revision,
+        }),
       });
       const x = await r.json();
       if (!r.ok) {
@@ -436,8 +544,12 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                   : "Event status updated.",
       );
       router.refresh();
-    } catch {
-      setError("We could not update this event. Please try again.");
+    } catch (caught) {
+      setError(
+        caught instanceof LocalEventTimeError
+          ? caught.message
+          : "We could not update this event. Please try again.",
+      );
     } finally {
       setStatusBusy(false);
     }
@@ -620,14 +732,18 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     <input
                       id="event-time-zone"
                       value={d.timeZone}
-                      onChange={(e) => set("timeZone", e.target.value)}
+                      onChange={(e) => {
+                        set("timeZone", e.target.value);
+                        setDateTimeChoices({});
+                      }}
                       maxLength={80}
                       placeholder="Asia/Kolkata"
                       aria-describedby="event-time-zone-help"
                     />
                     <span id="event-time-zone-help" className="help">
                       Use an IANA time zone such as Asia/Kolkata or
-                      America/New_York.
+                      America/New_York. Changing it keeps the displayed clock
+                      times and interprets them in the newly selected zone.
                     </span>
                   </div>
                   <div className="field">
@@ -676,26 +792,48 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     />
                   </div>
                   <div className="input-grid">
-                    <div className="field">
-                      <label htmlFor="event-starts">Starts *</label>
-                      <input
-                        id="event-starts"
-                        type="datetime-local"
-                        value={d.startsAt}
-                        onChange={(e) => set("startsAt", e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="event-ends">Ends *</label>
-                      <input
-                        id="event-ends"
-                        type="datetime-local"
-                        value={d.endsAt}
-                        onChange={(e) => set("endsAt", e.target.value)}
-                        required
-                      />
-                    </div>
+                    <EventDateTimeField
+                      id="event-starts"
+                      label="Starts *"
+                      value={d.startsAt}
+                      timeZone={d.timeZone}
+                      required
+                      choice={dateTimeChoices.startsAt}
+                      onChange={(value) => {
+                        set("startsAt", value);
+                        setDateTimeChoices((choices) => ({
+                          ...choices,
+                          startsAt: undefined,
+                        }));
+                      }}
+                      onChoiceChange={(choice) =>
+                        setDateTimeChoices((choices) => ({
+                          ...choices,
+                          startsAt: choice,
+                        }))
+                      }
+                    />
+                    <EventDateTimeField
+                      id="event-ends"
+                      label="Ends *"
+                      value={d.endsAt}
+                      timeZone={d.timeZone}
+                      required
+                      choice={dateTimeChoices.endsAt}
+                      onChange={(value) => {
+                        set("endsAt", value);
+                        setDateTimeChoices((choices) => ({
+                          ...choices,
+                          endsAt: undefined,
+                        }));
+                      }}
+                      onChoiceChange={(choice) =>
+                        setDateTimeChoices((choices) => ({
+                          ...choices,
+                          endsAt: choice,
+                        }))
+                      }
+                    />
                   </div>
                   <div className="field">
                     <label htmlFor="event-banner-url">Event banner URL</label>
@@ -804,32 +942,46 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     />
                   </div>
                   <div className="input-grid">
-                    <div className="field">
-                      <label htmlFor="registration-opens">
-                        Registration opens
-                      </label>
-                      <input
-                        id="registration-opens"
-                        type="datetime-local"
-                        value={toLocal(d.registrationOpens)}
-                        onChange={(e) =>
-                          set("registrationOpens", e.target.value || null)
-                        }
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="registration-closes">
-                        Registration closes
-                      </label>
-                      <input
-                        id="registration-closes"
-                        type="datetime-local"
-                        value={toLocal(d.registrationCloses)}
-                        onChange={(e) =>
-                          set("registrationCloses", e.target.value || null)
-                        }
-                      />
-                    </div>
+                    <EventDateTimeField
+                      id="registration-opens"
+                      label="Registration opens"
+                      value={d.registrationOpens ?? ""}
+                      timeZone={d.timeZone}
+                      choice={dateTimeChoices.registrationOpens}
+                      onChange={(value) => {
+                        set("registrationOpens", value || null);
+                        setDateTimeChoices((choices) => ({
+                          ...choices,
+                          registrationOpens: undefined,
+                        }));
+                      }}
+                      onChoiceChange={(choice) =>
+                        setDateTimeChoices((choices) => ({
+                          ...choices,
+                          registrationOpens: choice,
+                        }))
+                      }
+                    />
+                    <EventDateTimeField
+                      id="registration-closes"
+                      label="Registration closes"
+                      value={d.registrationCloses ?? ""}
+                      timeZone={d.timeZone}
+                      choice={dateTimeChoices.registrationCloses}
+                      onChange={(value) => {
+                        set("registrationCloses", value || null);
+                        setDateTimeChoices((choices) => ({
+                          ...choices,
+                          registrationCloses: undefined,
+                        }));
+                      }}
+                      onChoiceChange={(choice) =>
+                        setDateTimeChoices((choices) => ({
+                          ...choices,
+                          registrationCloses: choice,
+                        }))
+                      }
+                    />
                   </div>
                   {d.tickets.map((t, i) => (
                     <div className="input-grid" key={t.id ?? i}>

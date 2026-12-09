@@ -33,6 +33,7 @@ const eventBody = (name: string, email: string) => ({
       type: "text",
       required: true,
       options: [],
+      identityRole: "name",
     },
     {
       id: "email",
@@ -40,6 +41,7 @@ const eventBody = (name: string, email: string) => ({
       type: "email",
       required: true,
       options: [],
+      identityRole: "email",
     },
     {
       id: "phone",
@@ -47,6 +49,7 @@ const eventBody = (name: string, email: string) => ({
       type: "phone",
       required: false,
       options: [],
+      identityRole: "phone",
     },
     {
       id: "count",
@@ -110,6 +113,19 @@ const validAnswers = (
   extras: ["Talk", "Workshop"],
   notes: "Please reserve a seat near the aisle.",
 });
+
+async function patchOwnedEvent(
+  context: APIRequestContext,
+  eventId: string,
+  data: Record<string, unknown>,
+) {
+  const current = await context.get(`/api/events/${eventId}`);
+  if (!current.ok()) return context.patch(`/api/events/${eventId}`, { data });
+  const { event } = await current.json();
+  return context.patch(`/api/events/${eventId}`, {
+    data: { ...data, expectedRevision: event.revision },
+  });
+}
 
 async function createOrganization(
   context: APIRequestContext,
@@ -235,13 +251,14 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     expect((await other.get(assetUrl)).status()).toBe(404);
     const eventWithOwnedImage = {
       ...eventBody("Final Seat Gathering", "host@example.test"),
+      expectedRevision: event.revision,
       bannerUrl: assetUrl,
       tickets: event.tickets.map((ticket: { id: string; name: string; capacity: number }) => ({ id: ticket.id, name: ticket.name, capacity: ticket.capacity })),
     };
     expect(
       (
-        await owner.patch(`/api/events/${eventId}`, {
-          data: eventWithOwnedImage,
+        await patchOwnedEvent(owner, eventId, {
+          ...eventWithOwnedImage,
         })
       ).status(),
     ).toBe(200);
@@ -322,6 +339,30 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
         })
       ).status(),
     ).toBe(200);
+    const publishedRevision = await owner.get(`/api/events/${eventId}`);
+    const publishedEventData = (await publishedRevision.json()).event;
+    const draftEdit = {
+      ...eventBody("Changed Draft Name", "host@example.test"),
+      expectedRevision: publishedEventData.revision,
+      tickets: publishedEventData.tickets.map((ticket: { id: string; name: string; capacity: number }) => ({
+        id: ticket.id,
+        name: ticket.name,
+        capacity: ticket.capacity,
+      })),
+      pageConfig: {
+        ...publishedEventData.pageConfig,
+        headline: "A draft headline only.",
+      },
+    };
+    expect((await owner.patch(`/api/events/${eventId}`, { data: draftEdit })).status()).toBe(200);
+    const publishedView = await anonymous.get(`/api/public/events/${slug}`);
+    const publishedPayloadAfterDraft = await publishedView.json();
+    expect(publishedPayloadAfterDraft.event.name).toBe("Final Seat Gathering");
+    expect(publishedPayloadAfterDraft.event.pageConfig.headline).toBe("A gathering.");
+    const staleSave = await owner.patch(`/api/events/${eventId}`, {
+      data: { ...draftEdit, name: "Stale overwrite" },
+    });
+    expect(staleSave.status()).toBe(409);
     const publicPayload = await (
       await anonymous.get(`/api/public/events/${slug}`)
     ).json();
@@ -394,9 +435,7 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
       tickets: ticketDefinitions,
       registrationOpens: new Date(Date.now() + 3600000).toISOString(),
     };
-    const openWindowUpdate = await owner.patch(`/api/events/${eventId}`, {
-      data: futureOpen,
-    });
+    const openWindowUpdate = await patchOwnedEvent(owner, eventId, futureOpen);
     expect(openWindowUpdate.status(), JSON.stringify(await openWindowUpdate.json())).toBe(200);
     const beforeOpen = await owner.post(`/api/public/events/${slug}/register`, {
       headers: { "x-real-ip": "198.51.100.32" },
@@ -414,7 +453,7 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     };
     expect(
       (
-        await owner.patch(`/api/events/${eventId}`, { data: pastClose })
+        await patchOwnedEvent(owner, eventId, pastClose)
       ).status(),
     ).toBe(200);
     const afterClose = await owner.post(`/api/public/events/${slug}/register`, {
@@ -432,7 +471,7 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     };
     expect(
       (
-        await owner.patch(`/api/events/${eventId}`, { data: resetWindow })
+        await patchOwnedEvent(owner, eventId, resetWindow)
       ).status(),
     ).toBe(200);
 
@@ -503,8 +542,10 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     const searched = await owner.get(
       `/api/events/${eventId}/registrations?q=Ada`,
     );
-    const { registrations } = await searched.json();
-    expect(registrations).toHaveLength(2);
+    const searchedData = await searched.json();
+    expect(searched.status(), JSON.stringify(searchedData)).toBe(200);
+    const registrations = searchedData.registrations;
+    expect(registrations, JSON.stringify(searchedData)).toHaveLength(2);
     const firstPage = await owner.get(
       `/api/events/${eventId}/registrations?q=Ada&page=1&pageSize=1`,
     );
@@ -555,12 +596,10 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     expect((await full.json()).event.registrationsCount).toBe(2);
     expect(
       (
-        await owner.patch(`/api/events/${eventId}`, {
-          data: {
+        await patchOwnedEvent(owner, eventId, {
             ...eventBody("Final Seat Gathering", "host@example.test"),
             capacity: 1,
             tickets: ticketDefinitions,
-          },
         })
       ).status(),
     ).toBe(400);
@@ -646,14 +685,104 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
       { headers: { "Idempotency-Key": requestKey }, data: registrationInput },
     );
     expect(firstAttempt.status()).toBe(201);
+    const firstRegistrationResponse = await firstAttempt.json();
+    expect(firstRegistrationResponse.registration.email).toBeUndefined();
+    expect(firstRegistrationResponse.registration.fullName).toBeUndefined();
     expect(retryAttempt.status()).toBe(200);
     expect((await retryAttempt.json()).registration.publicId).toBe(
-      (await firstAttempt.json()).registration.publicId,
+      firstRegistrationResponse.registration.publicId,
     );
+    const concurrentInput = {
+      ...registrationInput,
+      answers: {
+        ...registrationInput.answers,
+        email: "ida-concurrent@example.test",
+      },
+    };
+    const concurrentKey = crypto.randomUUID();
+    const concurrentIdempotent = await Promise.all(
+      Array.from({ length: 2 }, () =>
+        owner.post(`/api/public/events/${idempotentEvent.slug}/register`, {
+          headers: { "Idempotency-Key": concurrentKey },
+          data: concurrentInput,
+        }),
+      ),
+    );
+    expect(
+      concurrentIdempotent.map((response) => response.status()).sort(),
+    ).toEqual([200, 201]);
+    expect(
+      (await concurrentIdempotent[0].json()).registration.publicId,
+    ).toBe((await concurrentIdempotent[1].json()).registration.publicId);
+    expect(
+      (
+        await owner.post(`/api/events/${idempotentEvent.id}/publish`, {
+          data: { closed: true },
+        })
+      ).status(),
+    ).toBe(200);
+    const closedReplay = await owner.post(
+      `/api/public/events/${idempotentEvent.slug}/register`,
+      { headers: { "Idempotency-Key": requestKey }, data: registrationInput },
+    );
+    expect(closedReplay.status()).toBe(200);
+    const updatedForm = idempotentData.formConfig.map((field) =>
+      field.id === "full-name" ? { ...field, label: "Attendee name" } : field,
+    );
+    expect(
+      (
+        await patchOwnedEvent(owner, idempotentEvent.id, {
+            ...idempotentData,
+            formConfig: updatedForm,
+            tickets: [
+              {
+                id: idempotentWithTickets.tickets[0].id,
+                name: "One pass",
+                capacity: 2,
+              },
+            ],
+        })
+      ).status(),
+    ).toBe(200);
+    expect(
+      (
+        await owner.post(`/api/events/${idempotentEvent.id}/publish`, {
+          data: { published: true, closed: false },
+        })
+      ).status(),
+    ).toBe(200);
+    const changedFormReplay = await owner.post(
+      `/api/public/events/${idempotentEvent.slug}/register`,
+      { headers: { "Idempotency-Key": requestKey }, data: registrationInput },
+    );
+    expect(changedFormReplay.status()).toBe(200);
+    expect(
+      (
+        await owner.post(`/api/events/${idempotentEvent.id}/publish`, {
+          data: { published: false },
+        })
+      ).status(),
+    ).toBe(200);
+    const unpublishedReplay = await owner.post(
+      `/api/public/events/${idempotentEvent.slug}/register`,
+      { headers: { "Idempotency-Key": requestKey }, data: registrationInput },
+    );
+    expect(unpublishedReplay.status()).toBe(200);
+    expect(
+      (
+        await owner.post(`/api/public/events/${idempotentEvent.slug}/register`, {
+          headers: { "Idempotency-Key": requestKey },
+          data: {
+            ...registrationInput,
+            answers: { ...registrationInput.answers, email: "other@example.test" },
+          },
+        })
+      ).status(),
+    ).toBe(409);
     expect(
       (await (await owner.get(`/api/events/${idempotentEvent.id}`)).json())
         .event.registrationsCount,
-    ).toBe(1);
+    ).toBe(2);
 
     const multiCategoryData = {
       ...eventBody("Multi Category Race", "host@example.test"),

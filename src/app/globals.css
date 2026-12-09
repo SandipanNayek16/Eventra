@@ -1,4 +1,9 @@
 @import "tailwindcss";
+@import "@fontsource-variable/space-grotesk/wght.css";
+@import "@fontsource-variable/manrope/wght.css";
+@import "@fontsource-variable/dm-sans/wght.css";
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+@import "@fontsource/playfair-display/latin.css";
 :root {
   --canvas: #09090b;
   --surface: #111113;
@@ -3148,4 +3153,55 @@ body {
   .story-frame:not(.is-active) {
     display: none;
   }
+}
+.event-public {
+  font-family: var(--ui, Arial, sans-serif);
+  font-weight: var(--body-weight, 400);
+}
+.event-public :is(h1, h2, h3, h4) {
+  font-family: var(--display, Georgia, serif);
+  font-weight: var(--heading-weight, 500);
+}
+.builder-font-weight-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.builder-font-sample {
+  margin: 14px 0 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: #f5f5f0;
+  font-size: 20px;
+  line-height: 1.2;
+  background: #111113;
+}
+.builder-font-sample small {
+  display: block;
+  margin-top: 8px;
+  color: #a1a1aa;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.builder-form-order-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+}
+.builder-form-order-controls button {
+  width: 30px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+.builder-form-order-controls button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
 }

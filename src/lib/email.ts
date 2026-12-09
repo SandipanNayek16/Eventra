@@ -24,12 +24,7 @@ const escapeHtml = (value: string) =>
 export async function sendRegistrationConfirmation(input: Confirmation) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
-  if (!apiKey || !from) {
-    console.info(
-      `[email:dev] confirmation not sent for ${input.publicId}; configure RESEND_API_KEY and EMAIL_FROM.`,
-    );
-    return false;
-  }
+  if (!apiKey || !from) return { status: "skipped" as const };
 
   const date = new Intl.DateTimeFormat("en", {
     weekday: "long",
@@ -58,6 +53,7 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
+        "Idempotency-Key": `eventra-registration-${input.publicId}`,
       },
       body: JSON.stringify({
         from,
@@ -65,17 +61,26 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
         subject: `You're registered for ${input.eventName}`,
         html: message,
       }),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) {
-      console.warn(
-        `[email] confirmation delivery failed with status ${response.status}.`,
-      );
-      return false;
+      return {
+        status: "failed" as const,
+        safeError: `Email provider returned HTTP ${response.status}.`,
+      };
     }
-    return true;
+    const payload: unknown = await response.json().catch(() => null);
+    const messageId =
+      payload && typeof payload === "object" && "id" in payload
+        ? payload.id
+        : null;
+    if (typeof messageId !== "string" || !messageId)
+      return {
+        status: "failed" as const,
+        safeError: "Email provider accepted no message reference.",
+      };
+    return { status: "accepted" as const, providerMessageId: messageId };
   } catch {
-    console.warn("[email] confirmation delivery could not be reached.");
-    return false;
+    return { status: "failed" as const, safeError: "Email provider timed out or was unreachable." };
   }
 }

@@ -1,5 +1,25 @@
 # Deployment
 
-The local build uses SQLite and is suitable for evaluation on one machine. Run `npm run db:prepare`, `npm run db:generate`, then `npm run db:push` for local schema setup. For a clean SQLite database, `npm run db:migrate:deploy` applies the tracked baseline migration. Existing databases created with `db push` are not automatically baselined; compare the schema with `npx prisma migrate diff`, back up the file, then mark the baseline applied with `npx prisma migrate resolve --applied 20261209000000_initial` before using `migrate deploy`. Do not run the baseline as new on a database with existing tables.
+No hosted deployment is configured or claimed. The verified environment uses SQLite for local evaluation.
 
-For production, provision PostgreSQL, change the Prisma datasource provider to `postgresql`, generate and review provider-specific migrations from a clean schema, and apply them in CI. The checked-in baseline targets SQLite and is not a PostgreSQL migration. Then set `DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, Cloudinary credentials, and optional `RESEND_API_KEY` / `EMAIL_FROM` values in the host's secret manager. Configure a shared rate-limit store when running multiple app instances. Build with `npm run build`, then run `npm start`. No live deployment is claimed.
+## Local setup
+
+```powershell
+npm ci
+Copy-Item .env.example .env
+# Set AUTH_SECRET to at least 32 random characters.
+npm run db:prepare
+npm run db:generate
+npm run db:push
+npm run dev
+```
+
+`npm ci` does not generate Prisma Client in this checkout, so run `npm run db:generate` before typecheck/build. For a clean local database, tracked SQLite migrations are available with `npm run db:migrate:deploy`. Existing databases created with `db push` must be backed up and baseline-reviewed before switching to migrations; do not apply the initial migration as new over existing tables.
+
+## Production decision still required
+
+The checked-in Prisma schema and migrations target SQLite. For a multi-instance deployment, choose PostgreSQL/Neon and prepare provider-specific migrations, a safe SQLite data transfer, pooling configuration and target-database concurrency tests. Changing only the Prisma provider is not a verified migration.
+
+Before deployment, configure `DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, trusted proxy behavior (`TRUSTED_PROXY_IP_HEADER` only when the ingress overwrites it), Cloudinary storage, Resend sender credentials, HTTPS, backups, monitoring and recovery procedures. Set `CRON_SECRET` to protect the email recovery route. No live services or credentials were available during this audit.
+
+Build with `npm run build`; serve with `npm start` after deployment configuration is complete. The local production build passed, but that is not a hosted deployment result.

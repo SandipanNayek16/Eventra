@@ -84,7 +84,9 @@ export default function Participants({
       }
       setData((current) =>
         current.map((item) =>
-          item.id === registration.id ? { ...item, emailStatus: "sent" } : item,
+          item.id === registration.id
+            ? { ...item, emailStatus: result.status ?? "accepted" }
+            : item,
         ),
       );
     } catch {
@@ -219,9 +221,20 @@ export default function Participants({
                         <summary>View</summary>
                         <div className="panel">
                           <p>
-                            <strong>Confirmation email:</strong> {r.emailStatus}
+                            <strong>Confirmation email:</strong>{" "}
+                            {r.emailStatus === "accepted"
+                              ? "Accepted by provider; delivery unconfirmed"
+                              : r.emailStatus === "delivered"
+                                ? "Delivered"
+                                : r.emailStatus === "sending"
+                                  ? "Sending"
+                                  : r.emailStatus === "skipped"
+                                    ? "Skipped in development"
+                                    : r.emailStatus === "pending"
+                                      ? "Pending"
+                                      : "Failed"}
                           </p>
-                          {r.emailStatus === "failed" && (
+                          {["failed", "skipped"].includes(r.emailStatus) && (
                             <button
                               className="button-secondary"
                               type="button"

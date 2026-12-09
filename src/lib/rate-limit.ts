@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
+import { clientAddress } from "./trusted-client-address";
+
+export { clientAddress } from "./trusted-client-address";
 
 let lastCleanup = Date.now();
 
@@ -56,7 +59,14 @@ export async function consumeRateLimit(
   }
 }
 
-export function clientAddress(request: Request) {
-  const address = request.headers.get("x-real-ip")?.trim();
-  return address && address.length <= 80 ? address : "unknown";
+export async function consumeTrustedAddressLimit(
+  key: string,
+  request: Request,
+  limit: number,
+  windowMs: number,
+) {
+  const address = clientAddress(request);
+  return address
+    ? consumeRateLimit(`${key}:${address}`, limit, windowMs)
+    : { allowed: true, retryAfterSeconds: 0 };
 }

@@ -8,7 +8,7 @@ import {
   setSession,
 } from "@/lib/session";
 import { mediaBelongsToOrganization, mediaUrl } from "@/lib/validation";
-import { clientAddress, consumeRateLimit } from "@/lib/rate-limit";
+import { consumeRateLimit, consumeTrustedAddressLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -39,17 +39,18 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
-  const rate = await consumeRateLimit(
-    `signup:${clientAddress(request)}`,
+  const addressRate = await consumeTrustedAddressLimit(
+    "signup",
+    request,
     8,
     60 * 60 * 1000,
   );
-  if (!rate.allowed)
+  if (!addressRate.allowed)
     return NextResponse.json(
       { error: "Too many account creation attempts. Try again later." },
       {
         status: 429,
-        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        headers: { "Retry-After": String(addressRate.retryAfterSeconds) },
       },
     );
   const parsed = schema.safeParse(await request.json().catch(() => null));
@@ -60,6 +61,16 @@ export async function POST(request: Request) {
           "Enter a valid organization name, email, phone, and password (10+ characters).",
       },
       { status: 400 },
+    );
+  const accountRate = await consumeRateLimit(
+    `signup-email:${parsed.data.email.toLowerCase()}`,
+    5,
+    24 * 60 * 60 * 1000,
+  );
+  if (!accountRate.allowed)
+    return NextResponse.json(
+      { error: "Too many account creation attempts for this email. Try again later." },
+      { status: 429 },
     );
   if (!mediaBelongsToOrganization(parsed.data.logoUrl, ""))
     return NextResponse.json(

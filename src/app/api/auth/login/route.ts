@@ -7,7 +7,7 @@ import {
   hasValidOrigin,
   setSession,
 } from "@/lib/session";
-import { clientAddress, consumeRateLimit } from "@/lib/rate-limit";
+import { consumeRateLimit, consumeTrustedAddressLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   if (!hasValidOrigin(request))
@@ -23,17 +23,18 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
-  const rate = await consumeRateLimit(
-    `login:${clientAddress(request)}`,
+  const addressRate = await consumeTrustedAddressLimit(
+    "login",
+    request,
     10,
     15 * 60 * 1000,
   );
-  if (!rate.allowed)
+  if (!addressRate.allowed)
     return NextResponse.json(
       { error: "Too many sign-in attempts. Try again later." },
       {
         status: 429,
-        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        headers: { "Retry-After": String(addressRate.retryAfterSeconds) },
       },
     );
   const parsed = z
@@ -50,6 +51,16 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Enter a valid email and password." },
       { status: 400 },
+    );
+  const accountRate = await consumeRateLimit(
+    `login-email:${parsed.data.email.toLowerCase()}`,
+    10,
+    15 * 60 * 1000,
+  );
+  if (!accountRate.allowed)
+    return NextResponse.json(
+      { error: "Too many sign-in attempts for this email. Try again later." },
+      { status: 429 },
     );
   const organization = await db.organization.findUnique({
     where: { email: parsed.data.email.toLowerCase() },

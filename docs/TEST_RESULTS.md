@@ -1,30 +1,33 @@
 # EVENTRA test results
 
 **Verification date:** 2026-12-09
-**Environment:** Local Windows checkout, SQLite, Playwright Chromium. No hosted provider or deployment was used.
+**Environment:** Local Windows checkout, SQLite, Chromium. No hosted services were used.
 
-| Command/check | Result |
+| Check | Result |
 |---|---|
-| `npm run lint` | Pass, no lint warnings. |
-| `npm run typecheck` | Pass. |
-| `npm run test` | Pass: 2 files, 7 tests. |
-| `npm run build` | Pass: optimized Next.js production build. |
-| `npm run test:e2e` | Pass: 6 tests, including builder desktop/mobile, event publish/registration, tenant isolation, capacity races, idempotency, media, pagination/CSV and screenshots. |
-| Browser route sweep | Pass: 110 observations across 11 widths; 0 application HTTP failures, failed app requests, page errors or visible unlabeled controls. |
-| `npm audit --audit-level=moderate` | Pass: 0 vulnerabilities. |
-| `npx prisma validate` | Pass. |
-| `npm run db:migrate:status` | Pass: four SQLite migrations, DB up to date. |
+| `npm ci` | Passed; clean dependency install. Prisma Client must then be generated explicitly with `npm run db:generate`. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed. |
+| `npm run test` | Passed: 5 files, 23 tests. |
+| `npm run build` | Passed: optimized Next.js production build; all app and API routes compiled. |
+| `npm run test:e2e` | Passed: 6 Playwright tests, including builder workflows, registration, tenant access, idempotency, concurrency and route screenshots. |
+| Browser route sweep | Passed: 110 route/viewport observations; no app HTTP failures, failed app requests, page errors, or visible unlabeled controls. |
+| `npx prisma validate` | Passed. |
+| `npm run db:migrate:status` | Passed: 7 SQLite migrations found; local development DB is up to date. |
+| `npm audit --audit-level=moderate` | Passed: 0 vulnerabilities reported. |
+| `git diff --check` | Passed; Git printed only expected Windows line-ending notices. |
 
-The E2E setup resets only `prisma/test.db`. It does not reset `prisma/dev.db`. The route screenshots are stored under `outputs/eventra-production-audit/screenshots/`; the builder-specific screenshots are in `outputs/eventra-builder-review/`.
+## Browser evidence
 
-## Route audit measurements
+The visual route sweep covers 10 major routes at 11 assignment viewport sizes from 320×568 through 2560×1440. Screenshots and the HTML gallery are in `outputs/eventra-production-audit/`; builder screenshots are in `outputs/eventra-builder-review/`. This is local browser evidence, not a real-device or hosted-browser certification.
 
-The visual audit checks 10 major routes at 11 viewports: 320×568, 375×667, 390×844, 430×932, 768×1024, 1024×768, 1280×720, 1366×768, 1440×900, 1920×1080 and 2560×1440. It records viewport/content width, resource transfer estimates, image load counts and unlabeled visible controls. This is not a Lighthouse/Core Web Vitals or real-device performance measurement.
+The sweep records layout width, image loading and visible control labels. It is not Lighthouse, Core Web Vitals field data, a screen-reader review, or a full WCAG audit. Browser traces may include expected cancellation of lazy hero chunks when navigation moves to the next route.
 
-## Notes
+## Important limits
 
-- The browser console no longer shows the `THREE.Clock` deprecation warning after pinning Three.js to 0.182.0, compatible with the installed React Three Fiber 9 peer range.
-- Playwright logs a signup hydration attribute diff during screenshots because its screenshot routine temporarily makes text carets transparent; the route sweep recorded zero page errors. This is a test-capture artifact, not a tested production browser matrix.
-- Live email send/retry, Cloudinary, PostgreSQL, Neon, hosted Vercel, full screen-reader/WCAG, Lighthouse and real-device GPU behavior were not verified.
+- No PostgreSQL/Neon instance or production deployment was configured or tested.
+- Resend and Cloudinary were not configured; external email delivery and production media storage remain unverified.
+- No Lighthouse, real-user field metrics, sustained load test, or target-device GPU profiling was run.
+- `npm ci` and `npm run db:generate` are both required for a reproducible local setup in this checkout.
 
-See [the full remediation audit](INDEPENDENT_AUDIT_REMEDIATION.md) and [visual gallery](../outputs/eventra-production-audit/index.html).
+See [the remediation audit](INDEPENDENT_AUDIT_REMEDIATION.md) and [the visual gallery](../outputs/eventra-production-audit/index.html).
