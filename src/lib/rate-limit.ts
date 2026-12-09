@@ -1,26 +1,60 @@
-type Bucket = { count: number; resetAt: number };
-const buckets = new Map<string, Bucket>();
+import { createHash } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
 
-export function consumeRateLimit(key: string, limit: number, windowMs: number) {
-  const now = Date.now();
-  const bucket = buckets.get(key);
-  if (!bucket || bucket.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, retryAfterSeconds: 0 };
-  }
-  if (bucket.count >= limit)
+let lastCleanup = 0;
+
+export async function consumeRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+) {
+  const now = new Date();
+  const resetAt = new Date(now.getTime() + windowMs);
+  const keyHash = createHash("sha256").update(key).digest("hex");
+  try {
+    const rows = await db.$queryRaw<
+      Array<{ count: number; resetAt: Date | string }>
+    >(Prisma.sql`
+      INSERT INTO "RateLimitBucket" ("keyHash", "count", "resetAt")
+      VALUES (${keyHash}, 1, ${resetAt})
+      ON CONFLICT ("keyHash") DO UPDATE SET
+        "count" = CASE WHEN "RateLimitBucket"."resetAt" <= ${now} THEN 1 ELSE "RateLimitBucket"."count" + 1 END,
+        "resetAt" = CASE WHEN "RateLimitBucket"."resetAt" <= ${now} THEN ${resetAt} ELSE "RateLimitBucket"."resetAt" END
+      RETURNING "count", "resetAt"
+    `);
+    if (now.getTime() - lastCleanup > 60_000) {
+      lastCleanup = now.getTime();
+      void db.rateLimitBucket
+        .deleteMany({ where: { resetAt: { lte: now } } })
+        .catch(() => {});
+    }
+    const row = rows[0];
+    if (!row)
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil(windowMs / 1000)),
+      };
+    const bucketReset =
+      row.resetAt instanceof Date ? row.resetAt : new Date(row.resetAt);
+    return row.count <= limit
+      ? { allowed: true, retryAfterSeconds: 0 }
+      : {
+          allowed: false,
+          retryAfterSeconds: Math.max(
+            1,
+            Math.ceil((bucketReset.getTime() - now.getTime()) / 1000),
+          ),
+        };
+  } catch {
     return {
       allowed: false,
-      retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+      retryAfterSeconds: Math.max(1, Math.ceil(windowMs / 1000)),
     };
-  bucket.count += 1;
-  if (buckets.size > 10_000) {
-    for (const [bucketKey, value] of buckets)
-      if (value.resetAt <= now) buckets.delete(bucketKey);
   }
-  return { allowed: true, retryAfterSeconds: 0 };
 }
 
 export function clientAddress(request: Request) {
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
+  const address = request.headers.get("x-real-ip")?.trim();
+  return address && address.length <= 80 ? address : "unknown";
 }

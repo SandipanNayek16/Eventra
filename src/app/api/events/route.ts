@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getOrganization } from "@/lib/session";
-import { eventSchema } from "@/lib/validation";
+import { eventSchema, mediaBelongsToOrganization } from "@/lib/validation";
 
 export async function GET() {
   const org = await getOrganization();
@@ -25,6 +25,14 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   const data = input.data;
+  if (
+    !mediaBelongsToOrganization(data.bannerUrl, org.id) ||
+    !mediaBelongsToOrganization(data.logoUrl, org.id)
+  )
+    return NextResponse.json(
+      { error: "Event imagery must belong to your organization." },
+      { status: 400 },
+    );
   if (new Date(data.endsAt) <= new Date(data.startsAt))
     return NextResponse.json(
       { error: "End time must be after the start time." },
@@ -51,6 +59,7 @@ export async function POST(request: Request) {
       organizerPhone: data.organizerPhone,
       startsAt: new Date(data.startsAt),
       endsAt: new Date(data.endsAt),
+      timeZone: data.timeZone,
       registrationOpens: data.registrationOpens
         ? new Date(data.registrationOpens)
         : null,

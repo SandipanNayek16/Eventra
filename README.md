@@ -49,11 +49,11 @@ erDiagram
   Registration ||--o{ RegistrationAnswer : stores
 ```
 
-Events store structured page and form configuration as JSON. Ticket categories hold a capacity and an atomic sold counter. Events also keep an atomic registration counter so both event and category limits can be checked in a single write transaction. A baseline Prisma migration is tracked for clean databases; inspect and baseline any database previously created with `db push` before switching it to migrations.
+Events store structured page and form configuration as JSON. Ticket categories hold a capacity and an atomic sold counter. Events also keep an atomic registration counter so both event and category limits can be checked in a single write transaction. Registration answers retain typed JSON values and a form snapshot so historical responses remain readable. Additive SQLite migrations are tracked; inspect and baseline any database previously created with `db push` before switching it to migrations.
 
 ## Security and tenant model
 
-Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, SameSite=Lax cookie. All organizer APIs resolve the session on the server, then include `organizationId` in database lookups. Public event reads require `isPublished`; registration rechecks publish/close state and dates, validates dynamic answers, conditionally reserves both capacity counters in one transaction, then stores the registration and answers. CSV output quotes cells and neutralizes spreadsheet formula prefixes. See [docs/SECURITY.md](docs/SECURITY.md).
+Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, SameSite=Lax cookie and is revoked on logout. All organizer APIs resolve the session on the server, then include `organizationId` in database lookups. Public event reads require `isPublished`; publish actions snapshot the public page and form, while registrations validate against that published form. Registration rechecks publish/close state and dates, validates typed answers, atomically reserves live capacity, and accepts idempotency keys for safe retries. CSV output streams pages, identifies dynamic columns by stable field IDs, quotes cells, and neutralizes spreadsheet formula prefixes. See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Included workflows
 
@@ -63,7 +63,7 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - Publish/unpublish and close registration; readable unique public slugs.
 - Event cancellation, private page preview, safe deletion for events with no registrations, dashboard past/upcoming groups.
 - Public event registration and registration ID confirmation.
-- Participant search and ticket filter, answer details, and CSV export.
+- Participant search and ticket filter, paginated answer details, protected email retry, and streamed CSV export.
 - Responsive marketing, dashboard and attendee interfaces with reduced-motion support.
 - An original React Three Fiber hero, a GSAP scroll story, and Motion-powered dashboard and registration feedback with reduced-motion and mobile fallbacks.
 
@@ -71,13 +71,13 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 
 - Confirmation email delivery uses Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured. Without those values, the registration still succeeds, confirmation is shown in the browser, and the local server logs that email was skipped. Provider delivery has not been verified because no credentials were supplied.
 - In development, verified JPEG/PNG/WebP files are stored locally under `var/uploads`; production uploads require Cloudinary configuration. SVG is intentionally rejected.
-- Section ordering uses accessible up/down controls, not drag and drop.
+- The page/form builder supports drag-and-drop and accessible keyboard reorder controls.
 - No organization email verification/password reset or platform admin is included.
 - No QR ticket, analytics chart, or registration-over-time visualization is included.
-- Rate limits use process memory; a multi-instance deployment should replace them with a shared store.
-- Production deployment is not configured or claimed. SQLite should be replaced by PostgreSQL for multi-instance hosting.
+- Rate limits use hashed buckets in the configured database and are shared across app instances using that database. Forwarded client IP headers must only come from a trusted ingress.
+- Production deployment is not configured or claimed. A PostgreSQL schema/migration, data transfer, provider verification, and concurrency validation are still required before multi-instance hosting.
 
-These are remaining scope limits; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the acceptance checklist.
+See [docs/INDEPENDENT_AUDIT_REMEDIATION.md](docs/INDEPENDENT_AUDIT_REMEDIATION.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for evidence and remaining work.
 
 ## Quality commands
 

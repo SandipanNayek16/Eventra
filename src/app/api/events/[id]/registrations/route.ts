@@ -20,29 +20,48 @@ export async function GET(
   const ticketId = query.get("ticket") ?? "";
   const from = query.get("from"),
     to = query.get("to");
+  const page = Math.max(
+    1,
+    Math.min(100000, Number.parseInt(query.get("page") ?? "1", 10) || 1),
+  );
+  const pageSize = Math.max(
+    1,
+    Math.min(100, Number.parseInt(query.get("pageSize") ?? "50", 10) || 50),
+  );
   const validDate = (v: string | null) =>
     v && z.string().date().safeParse(v).success ? v : null;
-  const registrations = await db.registration.findMany({
-    where: {
-      eventId: id,
-      ...(ticketId ? { ticketId } : {}),
-      ...(search
-        ? {
-            OR: [
-              { fullName: { contains: search } },
-              { email: { contains: search } },
-              { phone: { contains: search } },
-            ],
-          }
-        : {}),
-      createdAt: {
-        ...(validDate(from) ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
-        ...(validDate(to) ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
-      },
+  const where = {
+    eventId: id,
+    ...(ticketId ? { ticketId } : {}),
+    ...(search
+      ? {
+          OR: [
+            { fullName: { contains: search } },
+            { email: { contains: search } },
+            { phone: { contains: search } },
+          ],
+        }
+      : {}),
+    createdAt: {
+      ...(validDate(from) ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
+      ...(validDate(to) ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
     },
-    include: { ticket: { select: { name: true } }, answers: true },
-    orderBy: { createdAt: "desc" },
-    take: 500,
+  };
+  const [registrations, total] = await Promise.all([
+    db.registration.findMany({
+      where,
+      include: { ticket: { select: { name: true } }, answers: true },
+      orderBy: { createdAt: "desc" },
+      take: pageSize,
+      skip: (page - 1) * pageSize,
+    }),
+    db.registration.count({ where }),
+  ]);
+  return NextResponse.json({
+    registrations,
+    page,
+    pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
   });
-  return NextResponse.json({ registrations });
 }

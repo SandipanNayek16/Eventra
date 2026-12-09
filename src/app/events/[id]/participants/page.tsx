@@ -11,6 +11,7 @@ type Registration = {
   phone: string;
   createdAt: string;
   ticketId: string;
+  emailStatus: string;
   ticket: { name: string };
   answers: Array<{ id: string; label: string; value: string }>;
 };
@@ -28,7 +29,10 @@ export default function Participants({
     [ticket, setTicket] = useState(""),
     [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
+    [page, setPage] = useState(1),
+    [totalPages, setTotalPages] = useState(1),
     [error, setError] = useState("");
+  const [retryingId, setRetryingId] = useState("");
   useEffect(() => {
     params.then((p) => setId(p.id));
   }, [params]);
@@ -56,12 +60,39 @@ export default function Participants({
     if (ticket) p.set("ticket", ticket);
     if (from) p.set("from", from);
     if (to) p.set("to", to);
+    p.set("page", String(page));
     fetch(`/api/events/${id}/registrations?${p}`).then(async (r) => {
       const x = await r.json();
-      if (r.ok) setData(x.registrations);
-      else setError(x.error);
+      if (r.ok) {
+        setData(x.registrations);
+        setTotalPages(x.totalPages);
+      } else setError(x.error);
     });
-  }, [id, q, ticket, from, to]);
+  }, [id, q, ticket, from, to, page]);
+  async function retryConfirmation(registration: Registration) {
+    setError("");
+    setRetryingId(registration.id);
+    try {
+      const response = await fetch(
+        `/api/events/${id}/registrations/${registration.id}/retry-email`,
+        { method: "POST" },
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(result.error ?? "Could not retry this confirmation email.");
+        return;
+      }
+      setData((current) =>
+        current.map((item) =>
+          item.id === registration.id ? { ...item, emailStatus: "sent" } : item,
+        ),
+      );
+    } catch {
+      setError("Email retry could not reach the server. Try again.");
+    } finally {
+      setRetryingId("");
+    }
+  }
   return (
     <div className="app-shell">
       <AppNav name={name} />
@@ -92,12 +123,18 @@ export default function Participants({
               aria-label="Search attendees"
               placeholder="Search name, email, phone"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setPage(1);
+                setQ(e.target.value);
+              }}
             />
             <select
               aria-label="Filter by ticket category"
               value={ticket}
-              onChange={(e) => setTicket(e.target.value)}
+              onChange={(e) => {
+                setPage(1);
+                setTicket(e.target.value);
+              }}
             >
               <option value="">All ticket types</option>
               {tickets.map((t) => (
@@ -110,14 +147,43 @@ export default function Participants({
               aria-label="From registration date"
               type="date"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => {
+                setPage(1);
+                setFrom(e.target.value);
+              }}
             />
             <input
               aria-label="To registration date"
               type="date"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setPage(1);
+                setTo(e.target.value);
+              }}
             />
+          </div>
+          <div className="toolbar" aria-label="Attendee pages">
+            <span className="muted">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={page <= 1}
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={page >= totalPages}
+              onClick={() =>
+                setPage((value) => Math.min(totalPages, value + 1))
+              }
+            >
+              Next
+            </button>
           </div>
           <div className="table-scroll">
             <table className="participant-table">
@@ -152,6 +218,21 @@ export default function Participants({
                       <details>
                         <summary>View</summary>
                         <div className="panel">
+                          <p>
+                            <strong>Confirmation email:</strong> {r.emailStatus}
+                          </p>
+                          {r.emailStatus === "failed" && (
+                            <button
+                              className="button-secondary"
+                              type="button"
+                              disabled={retryingId === r.id}
+                              onClick={() => retryConfirmation(r)}
+                            >
+                              {retryingId === r.id
+                                ? "Retrying…"
+                                : "Retry confirmation email"}
+                            </button>
+                          )}
                           {r.answers.map((a) => (
                             <p key={a.id}>
                               <strong>{a.label}:</strong> {a.value}

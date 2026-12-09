@@ -1,0 +1,14 @@
+ALTER TABLE "Organization" ADD COLUMN "sessionVersion" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "Event" ADD COLUMN "timeZone" TEXT NOT NULL DEFAULT 'UTC';
+ALTER TABLE "Event" ADD COLUMN "formVersion" INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE "Event" ADD COLUMN "publishedPageConfig" JSONB;
+ALTER TABLE "Event" ADD COLUMN "publishedFormConfig" JSONB;
+ALTER TABLE "Registration" ADD COLUMN "idempotencyKeyHash" TEXT;
+ALTER TABLE "Registration" ADD COLUMN "requestHash" TEXT;
+ALTER TABLE "Registration" ADD COLUMN "emailStatus" TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE "Registration" ADD COLUMN "emailAttemptCount" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "Registration" ADD COLUMN "emailLastAttemptAt" DATETIME;
+ALTER TABLE "Registration" ADD COLUMN "emailLastError" TEXT;
+ALTER TABLE "Registration" ADD COLUMN "emailProviderMessageId" TEXT;
+ALTER TABLE "RegistrationAnswer" ADD COLUMN "valueJson" JSONB;
+CREATE UNIQUE INDEX "Registration_eventId_idempotencyKeyHash_key" ON "Registration"("eventId", "idempotencyKeyHash");

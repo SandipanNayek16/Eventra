@@ -47,10 +47,11 @@ export default function PublicEvent() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
   const [event, setEvent] = useState<EventData | null>(null);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [ticket, setTicket] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [requestKey, setRequestKey] = useState("");
   useEffect(() => {
     fetch(`/api/public/events/${slug}`)
       .then(async (r) => {
@@ -69,19 +70,51 @@ export default function PublicEvent() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!event) return;
-    const missing = event.formConfig.find((field) => field.required && !answers[field.id]?.trim());
+    const missing = event.formConfig.find((field) => {
+      const value = answers[field.id];
+      return (
+        field.required &&
+        (!value || (Array.isArray(value) ? value.length === 0 : !value.trim()))
+      );
+    });
     if (missing) {
       setError(`${missing.label} is required.`);
       return;
     }
     setError("");
     setBusy(true);
-    const r = await fetch(`/api/public/events/${slug}/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ticketId: ticket, answers }),
-    });
-    const x = await r.json();
+    const typedAnswers = Object.fromEntries(
+      Object.entries(answers).map(([fieldId, value]) => {
+        const field = event.formConfig.find((item) => item.id === fieldId);
+        if (
+          field?.type === "number" &&
+          typeof value === "string" &&
+          value.trim()
+        )
+          return [fieldId, Number(value)];
+        return [fieldId, value];
+      }),
+    );
+    const activeRequestKey = requestKey || crypto.randomUUID();
+    if (!requestKey) setRequestKey(activeRequestKey);
+    let r: Response;
+    try {
+      r = await fetch(`/api/public/events/${slug}/register`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": activeRequestKey,
+        },
+        body: JSON.stringify({ ticketId: ticket, answers: typedAnswers }),
+      });
+    } catch {
+      setBusy(false);
+      setError(
+        "We could not reach the registration service. Please try again.",
+      );
+      return;
+    }
+    const x = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) {
       setError(x.error);
@@ -117,19 +150,73 @@ export default function PublicEvent() {
       (event.registrationCloses && new Date(event.registrationCloses) < now),
     );
   return (
-    <EventLandingRenderer event={event} registrationClosed={closed} sidePanel={<>
-      <h2>Choose your pass</h2>
-      {event.tickets.map((ticketOption) => <label key={ticketOption.id} className="ticket-option">
-        <input type="radio" name="ticket" checked={ticket === ticketOption.id} disabled={!ticketOption.remaining || closed} onChange={() => setTicket(ticketOption.id)} />
-        <span><strong>{ticketOption.name}</strong><small className="muted">{ticketOption.remaining} remaining · Free</small></span>
-      </label>)}
-      <h2 className="registration-panel-title">Save your seat</h2>
-      {closed ? <div className="error">Registration is closed for this event.</div> : <form onSubmit={submit} className="public-form" style={{ padding: 0, border: 0 }}>
-        {event.formConfig.map((field) => <div className="field" key={field.id}><EventRegistrationFields fields={[field]} values={answers} onValueChange={(id, value) => setAnswers((previous) => ({ ...previous, [id]: value }))} /></div>)}
-        {error && <div className="error" role="alert">{error}</div>}
-        <button className="button-primary" style={{ width: "100%" }} disabled={busy || !ticket} aria-busy={busy}>{busy ? "Saving your seat…" : "Complete free registration"}</button>
-        <p className="help" style={{ textAlign: "center" }}>No payment required. Your details stay with the organizer.</p>
-      </form>}
-    </>} />
+    <EventLandingRenderer
+      event={event}
+      registrationClosed={closed}
+      sidePanel={
+        <>
+          <h2>Choose your pass</h2>
+          {event.tickets.map((ticketOption) => (
+            <label key={ticketOption.id} className="ticket-option">
+              <input
+                type="radio"
+                name="ticket"
+                checked={ticket === ticketOption.id}
+                disabled={!ticketOption.remaining || closed}
+                onChange={() => {
+                  setRequestKey("");
+                  setTicket(ticketOption.id);
+                }}
+              />
+              <span>
+                <strong>{ticketOption.name}</strong>
+                <small className="muted">
+                  {ticketOption.remaining} remaining · Free
+                </small>
+              </span>
+            </label>
+          ))}
+          <h2 className="registration-panel-title">Save your seat</h2>
+          {closed ? (
+            <div className="error">Registration is closed for this event.</div>
+          ) : (
+            <form
+              onSubmit={submit}
+              className="public-form"
+              style={{ padding: 0, border: 0 }}
+            >
+              {event.formConfig.map((field) => (
+                <div className="field" key={field.id}>
+                  <EventRegistrationFields
+                    fields={[field]}
+                    values={answers}
+                    onValueChange={(id, value) => {
+                      setRequestKey("");
+                      setAnswers((previous) => ({ ...previous, [id]: value }));
+                    }}
+                  />
+                </div>
+              ))}
+              {error && (
+                <div className="error" role="alert">
+                  {error}
+                </div>
+              )}
+              <button
+                className="button-primary"
+                style={{ width: "100%" }}
+                disabled={busy || !ticket}
+                aria-busy={busy}
+              >
+                {busy ? "Saving your seat…" : "Complete free registration"}
+              </button>
+              <p className="help" style={{ textAlign: "center" }}>
+                No payment required. Your details stay with the organizer.
+              </p>
+            </form>
+          )}
+        </>
+      }
+    />
   );
 }

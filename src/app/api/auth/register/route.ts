@@ -2,20 +2,44 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
-import { setSession } from "@/lib/session";
-import { httpUrl } from "@/lib/validation";
+import {
+  assertAuthConfiguration,
+  hasValidOrigin,
+  setSession,
+} from "@/lib/session";
+import { mediaBelongsToOrganization, mediaUrl } from "@/lib/validation";
 import { clientAddress, consumeRateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(160),
   phone: z.string().trim().min(7).max(24),
-  password: z.string().min(10).max(128),
+  password: z
+    .string()
+    .min(10)
+    .max(128)
+    .refine(
+      (value) => Buffer.byteLength(value, "utf8") <= 72,
+      "Password must be 72 UTF-8 bytes or fewer.",
+    ),
   description: z.string().max(500).default(""),
-  logoUrl: httpUrl.max(1000).or(z.literal("")).default(""),
+  logoUrl: mediaUrl.or(z.literal("")).default(""),
 });
 export async function POST(request: Request) {
-  const rate = consumeRateLimit(
+  if (!hasValidOrigin(request))
+    return NextResponse.json(
+      { error: "Request origin is not allowed." },
+      { status: 403 },
+    );
+  try {
+    assertAuthConfiguration();
+  } catch {
+    return NextResponse.json(
+      { error: "Authentication is temporarily unavailable." },
+      { status: 503 },
+    );
+  }
+  const rate = await consumeRateLimit(
     `signup:${clientAddress(request)}`,
     8,
     60 * 60 * 1000,
@@ -23,7 +47,10 @@ export async function POST(request: Request) {
   if (!rate.allowed)
     return NextResponse.json(
       { error: "Too many account creation attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
     );
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
@@ -31,6 +58,13 @@ export async function POST(request: Request) {
       {
         error:
           "Enter a valid organization name, email, phone, and password (10+ characters).",
+      },
+      { status: 400 },
+    );
+  if (!mediaBelongsToOrganization(parsed.data.logoUrl, ""))
+    return NextResponse.json(
+      {
+        error: "Organization imagery must be uploaded after account creation.",
       },
       { status: 400 },
     );

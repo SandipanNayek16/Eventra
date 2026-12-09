@@ -1,57 +1,51 @@
 # EVENTRA security audit
 
-**Scope:** source review plus local API/browser tests. This is not a penetration test against a hosted service.
+**Scope:** source review plus local API/browser tests. This is not a penetration test against a hosted service. See [the current remediation report](INDEPENDENT_AUDIT_REMEDIATION.md) for final checks and outstanding items.
 
-## Findings
+## Authentication and session
 
-### Authentication and session
+- Passwords use bcrypt work factor 12; signup/login enforce the 72 UTF-8 byte bcrypt limit.
+- Signed HS256 JWTs are stored in an HttpOnly, SameSite=Lax cookie with a seven-day lifetime; production sets Secure.
+- `AUTH_SECRET` is checked before account creation and must have at least 32 characters. Secret values were not printed or stored in audit artifacts.
+- Logout increments an organization session version. Tokens carrying an older version are rejected on subsequent requests.
+- Two-organization tests covered login/logout, duplicate/wrong credentials, protected APIs, foreign event reads/updates/deletes/publishes/participant lists/exports, and dashboard separation.
+- Email verification and password reset are not implemented. Session revocation invalidates all active sessions for the organization; per-device sessions are not supported.
 
-- Passwords are bcrypt-hashed (work factor 12); API responses select public organization fields and do not return `passwordHash`.
-- Sessions use signed HS256 JWTs in an HttpOnly, SameSite=Lax cookie with a seven-day lifetime; production sets Secure.
-- `AUTH_SECRET` is required and checked for at least 32 characters. Secret values were not printed or stored in audit artifacts.
-- Signup, login, logout, wrong-password, duplicate-email, session persistence, and unauthenticated owner APIs were exercised. Signup was 201; wrong password 401; duplicate email 409; logout invalidated the browser cookie; subsequent session lookup returned 401.
-- There is no server-side token revocation list. A stolen signed token remains valid until expiry unless the signing secret is rotated. Email verification and password reset are absent.
+## Tenant isolation and input validation
 
-### Tenant isolation and IDOR
+- Organizer reads and writes resolve the signed session and scope database queries by `organizationId`.
+- Event and form inputs use Zod validation. Unknown answer IDs, malformed choice fields, invalid email/phone/number/date values, and invalid ticket IDs are rejected.
+- Attendee identity fields have explicit type and uniqueness validation; required attendee name is enforced.
+- Cookie-authenticated mutation routes reject browser Origins that do not match the forwarded browser-facing host and protocol. An E2E forged-Origin request returned 403.
+- Public event responses use an explicit DTO; organization IDs, form versions, private configuration snapshots, registration records and ticket internals are not exposed.
 
-Two organizations were independently registered. The second organization attempted to read, patch, delete, publish, list registrations, and export the first organization’s event. Each owned-resource operation returned 404. Its dashboard did not expose the first event’s slug. An unowned, unpublished local media URL returned 404 to the other organization. Public media is served only after an image is referenced by a published event or organization logo. No cross-organization participant or event disclosure was observed in these tests.
+## Registration integrity and output
 
-Coverage was against the endpoints present in this repository; there are no separate API routes for analytics, organization settings, or ticket CRUD. Ticket edits are mediated by the owner-scoped event PATCH route.
+- Event/ticket capacity is reserved through conditional updates against live database capacities inside the registration transaction. Publish state, close state, event dates and form version are rechecked.
+- Registration idempotency keys are hashed and bound to a request hash. Retries return the original registration and do not increment seat counters twice.
+- Numeric and checkbox answers are stored in typed JSON while legacy string values and form snapshots remain for historical readability.
+- Participant CSV streams batches, uses field IDs in dynamic headers, escapes CSV values and neutralizes spreadsheet formula prefixes.
+- Two-organization and concurrency tests pass on SQLite. No PostgreSQL concurrency test was performed.
 
-### Validation, injection, and output
+## Media and email
 
-- Route-handler input uses Zod. Prisma parameterization is used; React renders user copy as text. No `dangerouslySetInnerHTML` or raw SQL was found in the reviewed project routes.
-- Dynamic registration validates required values, email, phone, number, actual date, and allowed choice values. Unknown top-level payload keys and unknown answer field IDs are rejected.
-- Public registration errors no longer return unexpected raw persistence exception messages. Signup duplicate-email conflicts return a generic 409.
-- CSV cells quote quotes/commas/newlines and neutralize formula prefixes. Unit tests cover formula strings and quotes; CSV was also exercised in E2E and production smoke.
-- Email HTML values are escaped. External delivery was not exercised.
+- Uploads require a session, cap files at 5 MiB, accept JPEG/PNG/WebP signatures and reject SVG. Local URLs can only be attached by their owning organization and use `private, no-store` cache headers.
+- Production Cloudinary storage was not configured or tested. Image signatures are checked, but images are not decoded and re-encoded; add that hardening if uploads become broadly public.
+- Email HTML values are escaped. Send status, attempt count and timestamp are persisted; a protected retry endpoint claims failed sends atomically. No live provider send, provider retry, bounce handling or sender-domain verification was tested. A process crash after registration but before the synchronous send can leave status pending; there is no automatic outbox worker.
 
-### Capacity and transaction controls
+## Rate limits, database and headers
 
-Event and ticket counters use conditional database updates within a transaction; registration rows/answers commit with the seat reservation. The transaction rechecks publish, close, cancel, event time window, and quotas. Twenty requests competed for the last seat in each of three cases (category limit, event-wide limit, and two categories); observed results were one success/19 rejects for each one-seat case and 20 accepted for the two categories with capacity 10 each. No overbooking or counter mismatch was observed.
+- Signup, login, registration and uploads use atomic hashed rate-limit buckets in the configured database, shared by instances using the same database. Expired rows are cleaned periodically.
+- Client IP uses `x-real-ip`; the selected host must overwrite forwarding headers at a trusted ingress. This has not been verified on a hosted deployment.
+- `npm audit --audit-level=moderate` reported zero vulnerabilities. `npx prisma validate` passed and local migration status is up to date.
+- The schema and checked-in migrations target SQLite. PostgreSQL/Neon migration SQL, connection pooling and hosted tenant/capacity checks remain outstanding.
+- Existing production-build responses were previously checked for `nosniff`, frame denial, referrer and permissions headers. A Content Security Policy is not configured.
+- Three.js and its types are pinned at 0.182.0 to avoid React Three Fiber 9's internal deprecated Clock warning; the installed Fiber peer range accepts that version. Re-evaluate this pin when Fiber migrates to `THREE.Timer`.
 
-### Uploads
+## Before public production
 
-The upload endpoint requires an authenticated session, caps files at 5 MiB, accepts JPEG/PNG/WebP signatures, rejects SVG, writes unpredictable UUID filenames under organization-scoped paths, and returns `nosniff`. Tests verified owner read, other-tenant 404 for an unpublished asset, and SVG rejection (415). Cloudinary-backed production storage was not configured or tested. The implementation checks leading file signatures rather than fully decoding/re-encoding every image; use a hardened image decoder and malware/content scanning if uploads become high-risk or broadly public.
-
-### Rate limiting and cross-site requests
-
-- Signup, login, public registration, and uploads use per-process in-memory limits. The address comes from `x-real-ip`; this is safe only behind a trusted proxy that overwrites the header. Direct exposure or untrusted forwarding allows spoofing/bypass, and multiple instances do not share limits. Replace with a shared store and trusted ingress configuration before public multi-instance deployment.
-- Cookies are SameSite=Lax and JSON APIs do not enable permissive CORS. No explicit CSRF token or Origin validation is implemented. A formal cross-site request test was not performed; add origin checks/CSRF tokens if cookie-authenticated mutation routes expand or accept simple cross-origin requests.
-
-### Headers and dependency audit
-
-Production responses were verified to include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a restrictive `Permissions-Policy`. A CSP is not configured; introducing one requires allowing the app’s Next inline scripts, external photography, and WebGL resources safely.
-
-`npm audit --audit-level=moderate` reported zero vulnerabilities. `npm outdated` reports newer versions outside the pinned/current ranges, including major Prisma releases; no blind major upgrade was applied. `npm ls --depth=0` also lists `@emnapi/runtime`, `@img/sharp-wasm32`, and `tslib` as extraneous install-tree packages after `npm ci`. Their presence did not affect lint, typecheck, tests, or build; their origin remains unexplained. These are not reported as known vulnerable packages.
-
-`npm ci` completes, but npm emits peer-range override warnings because ESLint 10 is accepted by `eslint-config-next` while three bundled plugins still declare peer support only through ESLint 9. `npm run lint` passes with ESLint 10. The newest ESLint 9 release line is marked unsupported, so downgrading to it was not selected as the fix.
-
-## Residual security actions before public production
-
-1. Configure and verify email/storage providers, TLS, and trusted reverse-proxy behavior.
-2. Move to PostgreSQL with reviewed provider-specific migrations and a shared rate limiter.
-3. Add email verification, password reset, session revocation, and explicit CSRF/origin protection as the account surface grows.
-4. Add CSP with a tested nonce/hash approach; do not apply a restrictive static policy that breaks Next rendering or the hero.
-5. Decode/re-encode uploaded images and add quotas/retention controls for durable public storage.
-6. Perform a full security assessment against the hosted configuration and actual infrastructure.
+1. Generate and review PostgreSQL migrations, migrate a safe data copy, and rerun cross-tenant and concurrent-capacity tests on the target database.
+2. Configure HTTPS, trusted proxy headers, `AUTH_SECRET`, Cloudinary and Resend in the host's secret manager.
+3. Add an outbox/worker for automatic pending/failed email recovery and persist the provider's message identifier.
+4. Decide retention, backups/restore, monitoring, logging and durable media cleanup policies.
+5. Add a tested CSP and complete hosted security, accessibility and performance audits.

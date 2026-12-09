@@ -2,11 +2,28 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
-import { setSession } from "@/lib/session";
+import {
+  assertAuthConfiguration,
+  hasValidOrigin,
+  setSession,
+} from "@/lib/session";
 import { clientAddress, consumeRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  const rate = consumeRateLimit(
+  if (!hasValidOrigin(request))
+    return NextResponse.json(
+      { error: "Request origin is not allowed." },
+      { status: 403 },
+    );
+  try {
+    assertAuthConfiguration();
+  } catch {
+    return NextResponse.json(
+      { error: "Authentication is temporarily unavailable." },
+      { status: 503 },
+    );
+  }
+  const rate = await consumeRateLimit(
     `login:${clientAddress(request)}`,
     10,
     15 * 60 * 1000,
@@ -14,10 +31,20 @@ export async function POST(request: Request) {
   if (!rate.allowed)
     return NextResponse.json(
       { error: "Too many sign-in attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
     );
   const parsed = z
-    .object({ email: z.string().email(), password: z.string().min(1).max(128) })
+    .object({
+      email: z.string().email(),
+      password: z
+        .string()
+        .min(1)
+        .max(128)
+        .refine((value) => Buffer.byteLength(value, "utf8") <= 72),
+    })
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success)
     return NextResponse.json(

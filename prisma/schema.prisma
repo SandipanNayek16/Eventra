@@ -8,48 +8,61 @@ datasource db {
 }
 
 model Organization {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  phone        String
-  passwordHash String
-  description  String   @default("")
-  logoUrl      String?
-  createdAt    DateTime @default(now())
-  events       Event[]
+  id             String   @id @default(cuid())
+  name           String
+  email          String   @unique
+  phone          String
+  passwordHash   String
+  description    String   @default("")
+  logoUrl        String?
+  sessionVersion Int      @default(0)
+  createdAt      DateTime @default(now())
+  events         Event[]
+}
+
+model RateLimitBucket {
+  keyHash String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }
 
 model Event {
-  id                 String           @id @default(cuid())
-  organizationId     String
-  organization       Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  name               String
-  slug               String           @unique
-  description        String           @default("")
-  category           String           @default("Community")
-  venue              String           @default("")
-  mode               String           @default("In person")
-  organizerName      String           @default("")
-  organizerEmail     String           @default("")
-  organizerPhone     String           @default("")
-  startsAt           DateTime
-  endsAt             DateTime
-  registrationOpens  DateTime?
-  registrationCloses DateTime?
-  bannerUrl          String?
-  logoUrl            String?
-  themeColor         String           @default("#b8fc68")
-  pageConfig         Json
-  formConfig         Json
-  capacity           Int              @default(100)
-  registrationsCount Int              @default(0)
-  isPublished        Boolean          @default(false)
-  isClosed           Boolean          @default(false)
-  isCancelled        Boolean          @default(false)
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
-  tickets            TicketCategory[]
-  registrations      Registration[]
+  id                  String           @id @default(cuid())
+  organizationId      String
+  organization        Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                String
+  slug                String           @unique
+  description         String           @default("")
+  category            String           @default("Community")
+  venue               String           @default("")
+  mode                String           @default("In person")
+  organizerName       String           @default("")
+  organizerEmail      String           @default("")
+  organizerPhone      String           @default("")
+  startsAt            DateTime
+  endsAt              DateTime
+  timeZone            String           @default("UTC")
+  registrationOpens   DateTime?
+  registrationCloses  DateTime?
+  bannerUrl           String?
+  logoUrl             String?
+  themeColor          String           @default("#b8fc68")
+  pageConfig          Json
+  formConfig          Json
+  formVersion         Int              @default(1)
+  publishedPageConfig Json?
+  publishedFormConfig Json?
+  capacity            Int              @default(100)
+  registrationsCount  Int              @default(0)
+  isPublished         Boolean          @default(false)
+  isClosed            Boolean          @default(false)
+  isCancelled         Boolean          @default(false)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  tickets             TicketCategory[]
+  registrations       Registration[]
 
   @@index([organizationId, startsAt])
   @@index([isPublished, slug])
@@ -69,20 +82,28 @@ model TicketCategory {
 }
 
 model Registration {
-  id           String               @id @default(cuid())
-  publicId     String               @unique
-  eventId      String
-  event        Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  ticketId     String
-  ticket       TicketCategory       @relation(fields: [ticketId], references: [id], onDelete: Restrict)
-  fullName     String
-  email        String
-  phone        String               @default("")
-  formSnapshot Json?
-  createdAt    DateTime             @default(now())
-  answers      RegistrationAnswer[]
+  id                     String               @id @default(cuid())
+  publicId               String               @unique
+  eventId                String
+  event                  Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticketId               String
+  ticket                 TicketCategory       @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  fullName               String
+  email                  String
+  phone                  String               @default("")
+  formSnapshot           Json?
+  idempotencyKeyHash     String?
+  requestHash            String?
+  emailStatus            String               @default("pending")
+  emailAttemptCount      Int                  @default(0)
+  emailLastAttemptAt     DateTime?
+  emailLastError         String?
+  emailProviderMessageId String?
+  createdAt              DateTime             @default(now())
+  answers                RegistrationAnswer[]
 
   @@unique([eventId, email])
+  @@unique([eventId, idempotencyKeyHash])
   @@index([eventId, createdAt])
   @@index([eventId, fullName])
 }
@@ -94,6 +115,7 @@ model RegistrationAnswer {
   fieldId        String
   label          String
   value          String
+  valueJson      Json?
 
   @@index([registrationId])
 }

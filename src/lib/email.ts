@@ -3,6 +3,7 @@ type Confirmation = {
   name: string;
   eventName: string;
   startsAt: Date;
+  timeZone?: string;
   venue: string;
   ticket: string;
   publicId: string;
@@ -37,7 +38,7 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    timeZone: "UTC",
+    timeZone: input.timeZone ?? "UTC",
     timeZoneName: "short",
   }).format(input.startsAt);
   const message = `

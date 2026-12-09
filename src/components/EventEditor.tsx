@@ -23,6 +23,7 @@ type Field = {
     | "date";
   required: boolean;
   options: string[];
+  identityRole?: "name" | "email" | "phone" | "none";
 };
 type Ticket = { id?: string; name: string; capacity: number; sold?: number };
 type Data = {
@@ -36,6 +37,7 @@ type Data = {
   organizerPhone: string;
   startsAt: string;
   endsAt: string;
+  timeZone: string;
   registrationOpens: string | null;
   registrationCloses: string | null;
   capacity: number;
@@ -86,6 +88,7 @@ function defaultData(): Data {
     organizerPhone: "",
     startsAt: toLocal(start.toISOString()),
     endsAt: toLocal(end.toISOString()),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     registrationOpens: null,
     registrationCloses: null,
     capacity: 100,
@@ -106,6 +109,7 @@ function defaultData(): Data {
         type: "text",
         required: true,
         options: [],
+        identityRole: "name",
       },
       {
         id: "email",
@@ -113,6 +117,7 @@ function defaultData(): Data {
         type: "email",
         required: true,
         options: [],
+        identityRole: "email",
       },
       {
         id: "phone",
@@ -120,6 +125,7 @@ function defaultData(): Data {
         type: "phone",
         required: false,
         options: [],
+        identityRole: "phone",
       },
     ],
     tickets: [{ name: "General admission", capacity: 100 }],
@@ -149,7 +155,9 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
   const [uploading, setUploading] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
   const [builderRevision, setBuilderRevision] = useState(0);
-  const [draftStatus, setDraftStatus] = useState<"saving" | "saved" | "restored">("saved");
+  const [draftStatus, setDraftStatus] = useState<
+    "saving" | "saved" | "restored"
+  >("saved");
   const [builderValidation, setBuilderValidation] = useState<string[]>([]);
   const [stats, setStats] = useState<{
     registrations: number;
@@ -201,6 +209,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
             organizerPhone: e.organizerPhone,
             startsAt: toLocal(e.startsAt),
             endsAt: toLocal(e.endsAt),
+            timeZone: e.timeZone || "UTC",
             registrationOpens: toLocal(e.registrationOpens) || null,
             registrationCloses: toLocal(e.registrationCloses) || null,
             capacity: e.capacity,
@@ -217,7 +226,10 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
           });
           setLoaded(true);
         })
-        .catch(() => { setLoadError("Could not load the event."); setLoaded(true); });
+        .catch(() => {
+          setLoadError("Could not load the event.");
+          setLoaded(true);
+        });
   }, [eventId, router]);
 
   useEffect(() => {
@@ -227,10 +239,22 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
       const saved = sessionStorage.getItem(key);
       if (saved) {
         const parsed = JSON.parse(saved) as { savedAt: number; data: Data };
-        if (Date.now() - parsed.savedAt < 7 * 864e5 && parsed.data && typeof parsed.data.name === "string" && Array.isArray(parsed.data.formConfig) && Array.isArray(parsed.data.pageConfig?.sections)) {
+        if (
+          Date.now() - parsed.savedAt < 7 * 864e5 &&
+          parsed.data &&
+          typeof parsed.data.name === "string" &&
+          Array.isArray(parsed.data.formConfig) &&
+          Array.isArray(parsed.data.pageConfig?.sections)
+        ) {
           // Restoring local session data is an external-store hydration step.
           // eslint-disable-next-line react-hooks/set-state-in-effect
-          setD({ ...parsed.data, pageConfig: { ...parsed.data.pageConfig, template: parsed.data.pageConfig.template ?? "editorial" } });
+          setD({
+            ...parsed.data,
+            pageConfig: {
+              ...parsed.data.pageConfig,
+              template: parsed.data.pageConfig.template ?? "editorial",
+            },
+          });
           setDraftStatus("restored");
           setBuilderRevision((revision) => revision + 1);
         } else sessionStorage.removeItem(key);
@@ -246,10 +270,15 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
     const key = `eventra:builder-draft:v1:${orgId}:${eventId ?? "new"}`;
     const timer = window.setTimeout(() => {
       try {
-        sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data: d }));
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({ savedAt: Date.now(), data: d }),
+        );
         setDraftStatus("saved");
       } catch {
-        setError("Draft storage is unavailable in this browser. Save your event to keep these changes.");
+        setError(
+          "Draft storage is unavailable in this browser. Save your event to keep these changes.",
+        );
       }
     }, 650);
     return () => window.clearTimeout(timer);
@@ -258,21 +287,35 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
     setDraftStatus("saving");
     setD((prev) => ({ ...prev, [k]: v }));
   };
-  const reportBuilderValidation = useCallback((errors: string[]) => setBuilderValidation(errors), []);
-  async function uploadImage(file: File | undefined, target: "bannerUrl" | "logoUrl") {
+  const reportBuilderValidation = useCallback(
+    (errors: string[]) => setBuilderValidation(errors),
+    [],
+  );
+  async function uploadImage(
+    file: File | undefined,
+    target: "bannerUrl" | "logoUrl",
+  ) {
     if (!file) return;
     setError("");
     setUploading(true);
     const form = new FormData();
     form.set("file", file);
-    const response = await fetch("/api/uploads", { method: "POST", body: form });
-    const result = await response.json();
-    setUploading(false);
-    if (!response.ok) {
-      setError(result.error ?? "Image upload failed.");
-      return;
+    try {
+      const response = await fetch("/api/uploads", {
+        method: "POST",
+        body: form,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(result.error ?? "Image upload failed.");
+        return;
+      }
+      set(target, result.url);
+    } catch {
+      setError("Image upload could not reach the server. Try again.");
+    } finally {
+      setUploading(false);
     }
-    set(target, result.url);
   }
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -294,21 +337,29 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
         : null,
     };
     try {
-      const r = await fetch(eventId ? `/api/events/${eventId}` : "/api/events", {
-        method: eventId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const r = await fetch(
+        eventId ? `/api/events/${eventId}` : "/api/events",
+        {
+          method: eventId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
       const x = await r.json();
       if (!r.ok) {
         setError(x.error);
         return;
       }
-      if (orgId) sessionStorage.removeItem(`eventra:builder-draft:v1:${orgId}:${eventId ?? "new"}`);
+      if (orgId)
+        sessionStorage.removeItem(
+          `eventra:builder-draft:v1:${orgId}:${eventId ?? "new"}`,
+        );
       router.push(`/events/${x.event.id}`);
       router.refresh();
     } catch {
-      setError("We could not save your event. Check your connection and try again.");
+      setError(
+        "We could not save your event. Check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -332,8 +383,12 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
           ...d,
           startsAt: dateValue(d.startsAt),
           endsAt: dateValue(d.endsAt),
-          registrationOpens: d.registrationOpens ? dateValue(d.registrationOpens) : null,
-          registrationCloses: d.registrationCloses ? dateValue(d.registrationCloses) : null,
+          registrationOpens: d.registrationOpens
+            ? dateValue(d.registrationOpens)
+            : null,
+          registrationCloses: d.registrationCloses
+            ? dateValue(d.registrationCloses)
+            : null,
         };
         const draftResponse = await fetch(`/api/events/${eventId}`, {
           method: "PATCH",
@@ -342,10 +397,15 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
         });
         const draftResult = await draftResponse.json();
         if (!draftResponse.ok) {
-          setError(draftResult.error ?? "Save the latest changes before publishing.");
+          setError(
+            draftResult.error ?? "Save the latest changes before publishing.",
+          );
           return;
         }
-        if (orgId) sessionStorage.removeItem(`eventra:builder-draft:v1:${orgId}:${eventId}`);
+        if (orgId)
+          sessionStorage.removeItem(
+            `eventra:builder-draft:v1:${orgId}:${eventId}`,
+          );
       }
       const r = await fetch(`/api/events/${eventId}/publish`, {
         method: "POST",
@@ -369,11 +429,11 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
             ? "Your event has been unpublished."
             : patch.cancelled === true
               ? "Event cancelled. Public registration has been closed."
-            : patch.closed === true
-              ? "Registration is closed. Existing registrations are preserved."
-              : patch.closed === false
-                ? "Registration is open again."
-                : "Event status updated.",
+              : patch.closed === true
+                ? "Registration is closed. Existing registrations are preserved."
+                : patch.closed === false
+                  ? "Registration is open again."
+                  : "Event status updated.",
       );
       router.refresh();
     } catch {
@@ -398,16 +458,29 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
           </div>
           {eventId && (
             <div className="inline">
-              <Link className="button-secondary" href={`/events/${eventId}/preview`} target="_blank">
+              <Link
+                className="button-secondary"
+                href={`/events/${eventId}/preview`}
+                target="_blank"
+              >
                 <Eye size={14} /> Preview public page
               </Link>
               <button
                 className="button-primary"
                 type="button"
-                disabled={!loaded || Boolean(loadError) || eventStatus.cancelled || statusBusy}
+                disabled={
+                  !loaded ||
+                  Boolean(loadError) ||
+                  eventStatus.cancelled ||
+                  statusBusy
+                }
                 onClick={() => status({ published: !eventStatus.published })}
               >
-                {statusBusy ? "Updating…" : eventStatus.published ? "Unpublish event" : "Publish event"}
+                {statusBusy
+                  ? "Updating…"
+                  : eventStatus.published
+                    ? "Unpublish event"
+                    : "Publish event"}
               </button>
               {!eventStatus.cancelled && (
                 <button
@@ -415,14 +488,26 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                   type="button"
                   disabled={!loaded || Boolean(loadError) || statusBusy}
                   onClick={() => {
-                    if (window.confirm("Cancel this event and close public registration?")) status({ cancelled: true });
+                    if (
+                      window.confirm(
+                        "Cancel this event and close public registration?",
+                      )
+                    )
+                      status({ cancelled: true });
                   }}
-                >Cancel event</button>
+                >
+                  Cancel event
+                </button>
               )}
               <button
                 className="button-secondary"
                 type="button"
-                disabled={!loaded || Boolean(loadError) || statusBusy || eventStatus.cancelled}
+                disabled={
+                  !loaded ||
+                  Boolean(loadError) ||
+                  statusBusy ||
+                  eventStatus.cancelled
+                }
                 onClick={() => status({ closed: !eventStatus.closed })}
               >
                 {eventStatus.closed
@@ -440,19 +525,41 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
               aria-live="polite"
               initial={reducedMotion ? false : { opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : -5 }}
-              transition={{ duration: reducedMotion ? 0 : motionTiming.quick, ease: motionEase.out }}
+              exit={{
+                opacity: reducedMotion ? 1 : 0,
+                y: reducedMotion ? 0 : -5,
+              }}
+              transition={{
+                duration: reducedMotion ? 0 : motionTiming.quick,
+                ease: motionEase.out,
+              }}
             >
-              <span className="status-notice-mark" aria-hidden="true">✓</span>
+              <span className="status-notice-mark" aria-hidden="true">
+                ✓
+              </span>
               <span>{statusMessage}</span>
-              <button type="button" onClick={() => setStatusMessage("")} aria-label="Dismiss update">×</button>
+              <button
+                type="button"
+                onClick={() => setStatusMessage("")}
+                aria-label="Dismiss update"
+              >
+                ×
+              </button>
             </motion.div>
           )}
         </AnimatePresence>
         {loadError ? (
-          <div className="error" role="alert">{loadError}</div>
+          <div className="error" role="alert">
+            {loadError}
+          </div>
         ) : !loaded ? (
-          <div className="panel editor-loading" role="status" aria-live="polite">Loading event settings…</div>
+          <div
+            className="panel editor-loading"
+            role="status"
+            aria-live="polite"
+          >
+            Loading event settings…
+          </div>
         ) : (
           <form onSubmit={save}>
             <div className="form-layout">
@@ -472,7 +579,9 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="event-description">Short introduction</label>
+                    <label htmlFor="event-description">
+                      Short introduction
+                    </label>
                     <textarea
                       id="event-description"
                       value={d.description}
@@ -507,6 +616,21 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     </div>
                   </div>
                   <div className="field">
+                    <label htmlFor="event-time-zone">Event time zone</label>
+                    <input
+                      id="event-time-zone"
+                      value={d.timeZone}
+                      onChange={(e) => set("timeZone", e.target.value)}
+                      maxLength={80}
+                      placeholder="Asia/Kolkata"
+                      aria-describedby="event-time-zone-help"
+                    />
+                    <span id="event-time-zone-help" className="help">
+                      Use an IANA time zone such as Asia/Kolkata or
+                      America/New_York.
+                    </span>
+                  </div>
+                  <div className="field">
                     <label htmlFor="event-venue">Venue or link</label>
                     <input
                       id="event-venue"
@@ -517,10 +641,40 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     />
                   </div>
                   <div className="input-grid">
-                    <div className="field"><label htmlFor="event-organizer-name">Event organizer</label><input id="event-organizer-name" value={d.organizerName} maxLength={120} onChange={(e) => set("organizerName", e.target.value)} placeholder="Host or team name" /></div>
-                    <div className="field"><label htmlFor="event-contact-email">Contact email</label><input id="event-contact-email" type="email" value={d.organizerEmail} onChange={(e) => set("organizerEmail", e.target.value)} placeholder="events@example.com" /></div>
+                    <div className="field">
+                      <label htmlFor="event-organizer-name">
+                        Event organizer
+                      </label>
+                      <input
+                        id="event-organizer-name"
+                        value={d.organizerName}
+                        maxLength={120}
+                        onChange={(e) => set("organizerName", e.target.value)}
+                        placeholder="Host or team name"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="event-contact-email">Contact email</label>
+                      <input
+                        id="event-contact-email"
+                        type="email"
+                        value={d.organizerEmail}
+                        onChange={(e) => set("organizerEmail", e.target.value)}
+                        placeholder="events@example.com"
+                      />
+                    </div>
                   </div>
-                  <div className="field"><label htmlFor="event-contact-phone">Contact phone</label><input id="event-contact-phone" type="tel" maxLength={24} value={d.organizerPhone} onChange={(e) => set("organizerPhone", e.target.value)} placeholder="+91 98765 43210" /></div>
+                  <div className="field">
+                    <label htmlFor="event-contact-phone">Contact phone</label>
+                    <input
+                      id="event-contact-phone"
+                      type="tel"
+                      maxLength={24}
+                      value={d.organizerPhone}
+                      onChange={(e) => set("organizerPhone", e.target.value)}
+                      placeholder="+91 98765 43210"
+                    />
+                  </div>
                   <div className="input-grid">
                     <div className="field">
                       <label htmlFor="event-starts">Starts *</label>
@@ -547,18 +701,43 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     <label htmlFor="event-banner-url">Event banner URL</label>
                     <input
                       id="event-banner-url"
-                      type="url"
+                      type="text"
                       value={d.bannerUrl}
                       onChange={(e) => set("bannerUrl", e.target.value)}
                       placeholder="https://..."
                     />
-                    <input className="upload-input" aria-label="Upload event banner" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage(e.target.files?.[0], "bannerUrl")} />
-                    <span className="help">JPEG, PNG or WebP. Maximum 5 MB. {uploading ? "Uploading…" : ""}</span>
+                    <input
+                      className="upload-input"
+                      aria-label="Upload event banner"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) =>
+                        uploadImage(e.target.files?.[0], "bannerUrl")
+                      }
+                    />
+                    <span className="help">
+                      JPEG, PNG or WebP. Maximum 5 MB.{" "}
+                      {uploading ? "Uploading…" : ""}
+                    </span>
                   </div>
                   <div className="field">
                     <label htmlFor="event-logo-url">Event logo URL</label>
-                    <input id="event-logo-url" type="url" value={d.logoUrl} onChange={(e) => set("logoUrl", e.target.value)} placeholder="https://..." />
-                    <input className="upload-input" aria-label="Upload event logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage(e.target.files?.[0], "logoUrl")} />
+                    <input
+                      id="event-logo-url"
+                      type="text"
+                      value={d.logoUrl}
+                      onChange={(e) => set("logoUrl", e.target.value)}
+                      placeholder="https://..."
+                    />
+                    <input
+                      className="upload-input"
+                      aria-label="Upload event logo"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) =>
+                        uploadImage(e.target.files?.[0], "logoUrl")
+                      }
+                    />
                   </div>
                 </section>
                 <EventBuilderWorkspace
@@ -567,37 +746,54 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                   formConfig={d.formConfig}
                   themeColor={d.themeColor}
                   autosaveStatus={draftStatus}
-                  previewHref={eventId ? `/events/${eventId}/preview` : undefined}
+                  previewHref={
+                    eventId ? `/events/${eventId}/preview` : undefined
+                  }
                   onValidationChange={reportBuilderValidation}
                   onThemeChange={(themeColor) => set("themeColor", themeColor)}
                   onChange={(pageConfig, formConfig) => {
                     setDraftStatus("saving");
                     setD((current) => ({ ...current, pageConfig, formConfig }));
                   }}
-                  event={{
-                    name: d.name,
-                    description: d.description,
-                    category: d.category,
-                    mode: d.mode,
-                    venue: d.venue,
-                    organizerName: d.organizerName,
-                    organizerEmail: d.organizerEmail,
-                    organizerPhone: d.organizerPhone,
-                    startsAt: d.startsAt,
-                    bannerUrl: d.bannerUrl || null,
-                    logoUrl: d.logoUrl || null,
-                    themeColor: d.themeColor,
-                    capacity: d.capacity,
-                    registrationsCount: stats?.registrations ?? 0,
-                    pageConfig: d.pageConfig,
-                    formConfig: d.formConfig,
-                    organization: { name: org || "Your organization" },
-                    tickets: d.tickets.map((ticket, index) => ({ id: ticket.id ?? `ticket-${index}`, name: ticket.name, capacity: ticket.capacity, sold: ticket.sold, remaining: Math.max(0, ticket.capacity - (ticket.sold ?? 0)) })),
-                  } satisfies LandingEvent}
-                />                <section className="form-card">
+                  event={
+                    {
+                      name: d.name,
+                      description: d.description,
+                      category: d.category,
+                      mode: d.mode,
+                      venue: d.venue,
+                      organizerName: d.organizerName,
+                      organizerEmail: d.organizerEmail,
+                      organizerPhone: d.organizerPhone,
+                      startsAt: d.startsAt,
+                      timeZone: d.timeZone,
+                      bannerUrl: d.bannerUrl || null,
+                      logoUrl: d.logoUrl || null,
+                      themeColor: d.themeColor,
+                      capacity: d.capacity,
+                      registrationsCount: stats?.registrations ?? 0,
+                      pageConfig: d.pageConfig,
+                      formConfig: d.formConfig,
+                      organization: { name: org || "Your organization" },
+                      tickets: d.tickets.map((ticket, index) => ({
+                        id: ticket.id ?? `ticket-${index}`,
+                        name: ticket.name,
+                        capacity: ticket.capacity,
+                        sold: ticket.sold,
+                        remaining: Math.max(
+                          0,
+                          ticket.capacity - (ticket.sold ?? 0),
+                        ),
+                      })),
+                    } satisfies LandingEvent
+                  }
+                />{" "}
+                <section className="form-card">
                   <h2>04 / Free tickets & capacity</h2>
                   <div className="field">
-                    <label htmlFor="event-capacity">Event-wide registration limit</label>
+                    <label htmlFor="event-capacity">
+                      Event-wide registration limit
+                    </label>
                     <input
                       id="event-capacity"
                       type="number"
@@ -609,7 +805,9 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                   </div>
                   <div className="input-grid">
                     <div className="field">
-                      <label htmlFor="registration-opens">Registration opens</label>
+                      <label htmlFor="registration-opens">
+                        Registration opens
+                      </label>
                       <input
                         id="registration-opens"
                         type="datetime-local"
@@ -620,7 +818,9 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor="registration-closes">Registration closes</label>
+                      <label htmlFor="registration-closes">
+                        Registration closes
+                      </label>
                       <input
                         id="registration-closes"
                         type="datetime-local"
@@ -634,7 +834,9 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                   {d.tickets.map((t, i) => (
                     <div className="input-grid" key={t.id ?? i}>
                       <div className="field">
-                        <label htmlFor={`ticket-name-${i}`}>Ticket category</label>
+                        <label htmlFor={`ticket-name-${i}`}>
+                          Ticket category
+                        </label>
                         <input
                           id={`ticket-name-${i}`}
                           value={t.name}
@@ -714,13 +916,19 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                   <div className="divider" />
                   <button
                     type="submit"
-                    disabled={busy || statusBusy || builderValidation.length > 0}
+                    disabled={
+                      busy || statusBusy || builderValidation.length > 0
+                    }
                     aria-busy={busy || statusBusy}
                     className="button-primary"
                     style={{ width: "100%" }}
                   >
                     <Save size={14} />
-                      {busy ? "Saving…" : statusBusy ? "Publishing…" : "Save event"}
+                    {busy
+                      ? "Saving…"
+                      : statusBusy
+                        ? "Publishing…"
+                        : "Save event"}
                   </button>
                   {eventId && (
                     <p className="help" style={{ marginTop: 12 }}>
@@ -764,14 +972,27 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                 {eventId && (
                   <section className="form-card">
                     <h2>Event actions</h2>
-                    <p className="help">Events without attendees can be deleted. Events with registrations are kept so attendee records remain available.</p>
-                    <button type="button" className="button-danger" onClick={async () => {
-                      if (!window.confirm("Delete this event permanently?")) return;
-                      const response = await fetch(`/api/events/${eventId}`, { method: "DELETE" });
-                      const result = await response.json();
-                      if (!response.ok) setError(result.error);
-                      else router.push("/dashboard");
-                    }}>Delete event</button>
+                    <p className="help">
+                      Events without attendees can be deleted. Events with
+                      registrations are kept so attendee records remain
+                      available.
+                    </p>
+                    <button
+                      type="button"
+                      className="button-danger"
+                      onClick={async () => {
+                        if (!window.confirm("Delete this event permanently?"))
+                          return;
+                        const response = await fetch(`/api/events/${eventId}`, {
+                          method: "DELETE",
+                        });
+                        const result = await response.json();
+                        if (!response.ok) setError(result.error);
+                        else router.push("/dashboard");
+                      }}
+                    >
+                      Delete event
+                    </button>
                   </section>
                 )}
                 {eventId && (

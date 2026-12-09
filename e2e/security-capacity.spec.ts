@@ -1,4 +1,9 @@
-import { expect, request, test, type APIRequestContext } from "@playwright/test";
+import {
+  expect,
+  request,
+  test,
+  type APIRequestContext,
+} from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3100";
 const future = new Date(Date.now() + 14 * 86400000);
@@ -15,34 +20,102 @@ const eventBody = (name: string, email: string) => ({
   endsAt: new Date(future.getTime() + 3600000).toISOString(),
   capacity: 2,
   themeColor: "#b8fc68",
-  pageConfig: { headline: "A gathering.", highlights: [], sections: ["About the event"], content: {} },
+  pageConfig: {
+    headline: "A gathering.",
+    highlights: [],
+    sections: ["About the event"],
+    content: {},
+  },
   formConfig: [
-    { id: "full-name", label: "Full name", type: "text", required: true, options: [] },
-    { id: "email", label: "Email address", type: "email", required: true, options: [] },
-    { id: "phone", label: "Phone", type: "phone", required: false, options: [] },
-    { id: "count", label: "Count", type: "number", required: false, options: [] },
-    { id: "date", label: "Arrival date", type: "date", required: false, options: [] },
-    { id: "meal", label: "Meal", type: "select", required: false, options: ["Vegan", "Standard"] },
-    { id: "session", label: "Session", type: "radio", required: false, options: ["Talk", "Workshop"] },
-    { id: "extras", label: "Extras", type: "checkbox", required: false, options: ["Talk", "Workshop"] },
-    { id: "notes", label: "Notes", type: "textarea", required: false, options: [] },
+    {
+      id: "full-name",
+      label: "Full name",
+      type: "text",
+      required: true,
+      options: [],
+    },
+    {
+      id: "email",
+      label: "Email address",
+      type: "email",
+      required: true,
+      options: [],
+    },
+    {
+      id: "phone",
+      label: "Phone",
+      type: "phone",
+      required: false,
+      options: [],
+    },
+    {
+      id: "count",
+      label: "Count",
+      type: "number",
+      required: false,
+      options: [],
+    },
+    {
+      id: "date",
+      label: "Arrival date",
+      type: "date",
+      required: false,
+      options: [],
+    },
+    {
+      id: "meal",
+      label: "Meal",
+      type: "select",
+      required: false,
+      options: ["Vegan", "Standard"],
+    },
+    {
+      id: "session",
+      label: "Session",
+      type: "radio",
+      required: false,
+      options: ["Talk", "Workshop"],
+    },
+    {
+      id: "extras",
+      label: "Extras",
+      type: "checkbox",
+      required: false,
+      options: ["Talk", "Workshop"],
+    },
+    {
+      id: "notes",
+      label: "Notes",
+      type: "textarea",
+      required: false,
+      options: [],
+    },
   ],
-  tickets: [{ name: "Last seat", capacity: 1 }, { name: "Open category", capacity: 1 }],
+  tickets: [
+    { name: "Last seat", capacity: 1 },
+    { name: "Open category", capacity: 1 },
+  ],
 });
 
-const validAnswers = (email: string) => ({
+const validAnswers = (
+  email: string,
+): Record<string, string | number | string[]> => ({
   "full-name": "Ada Lovelace",
   email,
   phone: "+1 415 555 0100",
-  count: "2",
+  count: 2,
   date: "2027-01-15",
   meal: "Vegan",
   session: "Talk",
-  extras: "Talk, Workshop",
+  extras: ["Talk", "Workshop"],
   notes: "Please reserve a seat near the aisle.",
 });
 
-async function createOrganization(context: APIRequestContext, label: string, ip: string) {
+async function createOrganization(
+  context: APIRequestContext,
+  label: string,
+  ip: string,
+) {
   const email = `${label.toLowerCase().replaceAll(" ", "-")}-${Date.now()}@example.test`;
   const response = await context.post("/api/auth/register", {
     headers: { "x-real-ip": ip },
@@ -67,56 +140,148 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
   const other = await request.newContext({ baseURL });
   const anonymous = await request.newContext({ baseURL });
   try {
-    const ownerAccount = await createOrganization(owner, "North Studio", "198.51.100.10");
+    const ownerAccount = await createOrganization(
+      owner,
+      "North Studio",
+      "198.51.100.10",
+    );
     await createOrganization(other, "South Studio", "198.51.100.11");
-    expect((await owner.post("/api/auth/register", {
-      headers: { "x-real-ip": "198.51.100.10" },
-      data: { name: "Duplicate Studio", email: ownerAccount.email, phone: "+1 415 555 0100", password: "secure-integration-password-2026" },
-    })).status()).toBe(409);
-    expect((await owner.post("/api/auth/login", {
-      headers: { "x-real-ip": "198.51.100.13" },
-      data: { email: ownerAccount.email, password: "incorrect-password" },
-    })).status()).toBe(401);
+    expect(
+      (
+        await owner.post("/api/auth/register", {
+          headers: { "x-real-ip": "198.51.100.10" },
+          data: {
+            name: "Duplicate Studio",
+            email: ownerAccount.email,
+            phone: "+1 415 555 0100",
+            password: "secure-integration-password-2026",
+          },
+        })
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await owner.post("/api/auth/login", {
+          headers: { "x-real-ip": "198.51.100.13" },
+          data: { email: ownerAccount.email, password: "incorrect-password" },
+        })
+      ).status(),
+    ).toBe(401);
     expect((await owner.post("/api/auth/logout")).status()).toBe(200);
     expect((await owner.get("/api/session")).status()).toBe(401);
-    expect((await owner.post("/api/auth/login", {
-      headers: { "x-real-ip": "198.51.100.14" },
-      data: { email: ownerAccount.email, password: "secure-integration-password-2026" },
-    })).status()).toBe(200);
+    expect(
+      (
+        await owner.post("/api/auth/login", {
+          headers: { "x-real-ip": "198.51.100.14" },
+          data: {
+            email: ownerAccount.email,
+            password: "secure-integration-password-2026",
+          },
+        })
+      ).status(),
+    ).toBe(200);
     expect((await owner.get("/api/session")).status()).toBe(200);
     for (const endpoint of ["/api/dashboard", "/api/events"]) {
       expect((await anonymous.get(endpoint)).status(), endpoint).toBe(401);
     }
-    expect((await anonymous.post("/api/uploads", { multipart: { file: { name: "empty.txt", mimeType: "text/plain", buffer: Buffer.from("empty upload") } } })).status()).toBe(401);
+    expect(
+      (
+        await anonymous.post("/api/uploads", {
+          multipart: {
+            file: {
+              name: "empty.txt",
+              mimeType: "text/plain",
+              buffer: Buffer.from("empty upload"),
+            },
+          },
+        })
+      ).status(),
+    ).toBe(401);
 
     const created = await owner.post("/api/events", {
       data: eventBody("Final Seat Gathering", "host@example.test"),
     });
     expect(created.status()).toBe(201);
     const { event: createdEvent } = await created.json();
-    const ownedEventResponse = await owner.get(`/api/events/${createdEvent.id}`);
+    const ownedEventResponse = await owner.get(
+      `/api/events/${createdEvent.id}`,
+    );
     expect(ownedEventResponse.status()).toBe(200);
     const { event } = await ownedEventResponse.json();
-    const ticketId = event.tickets.find((ticket: { name: string }) => ticket.name === "Last seat").id as string;
-    const openTicketId = event.tickets.find((ticket: { name: string }) => ticket.name === "Open category").id as string;
+    const ticketId = event.tickets.find(
+      (ticket: { name: string }) => ticket.name === "Last seat",
+    ).id as string;
+    const openTicketId = event.tickets.find(
+      (ticket: { name: string }) => ticket.name === "Open category",
+    ).id as string;
     const slug = event.slug as string;
     const eventId = event.id as string;
 
-    const imageBytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a2cAAAAASUVORK5CYII=", "base64");
+    const imageBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a2cAAAAASUVORK5CYII=",
+      "base64",
+    );
     const uploaded = await owner.post("/api/uploads", {
-      multipart: { file: { name: "event.png", mimeType: "image/png", buffer: imageBytes } },
+      multipart: {
+        file: { name: "event.png", mimeType: "image/png", buffer: imageBytes },
+      },
     });
     expect(uploaded.status()).toBe(201);
     const { url: assetUrl } = await uploaded.json();
     expect((await owner.get(assetUrl)).status()).toBe(200);
+    expect((await owner.get(assetUrl)).headers()["cache-control"]).toBe(
+      "private, no-store",
+    );
     expect((await other.get(assetUrl)).status()).toBe(404);
-    expect((await owner.post("/api/uploads", {
-      multipart: { file: { name: "active.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'></svg>") } },
-    })).status()).toBe(415);
+    const eventWithOwnedImage = {
+      ...eventBody("Final Seat Gathering", "host@example.test"),
+      bannerUrl: assetUrl,
+      tickets: event.tickets.map((ticket: { id: string; name: string; capacity: number }) => ({ id: ticket.id, name: ticket.name, capacity: ticket.capacity })),
+    };
+    expect(
+      (
+        await owner.patch(`/api/events/${eventId}`, {
+          data: eventWithOwnedImage,
+        })
+      ).status(),
+    ).toBe(200);
+    expect(
+      (
+        await other.post("/api/events", {
+          data: {
+            ...eventBody("Foreign image", "host@example.test"),
+            bannerUrl: assetUrl,
+          },
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await owner.post("/api/uploads", {
+          multipart: {
+            file: {
+              name: "active.svg",
+              mimeType: "image/svg+xml",
+              buffer: Buffer.from(
+                "<svg xmlns='http://www.w3.org/2000/svg'></svg>",
+              ),
+            },
+          },
+        })
+      ).status(),
+    ).toBe(415);
 
     const malformedForm = eventBody("Malformed Form", "host@example.test");
-    malformedForm.formConfig.push({ id: "broken-choice", label: "Broken choice", type: "select", required: false, options: [] });
-    expect((await owner.post("/api/events", { data: malformedForm })).status()).toBe(400);
+    malformedForm.formConfig.push({
+      id: "broken-choice",
+      label: "Broken choice",
+      type: "select",
+      required: false,
+      options: [],
+    });
+    expect(
+      (await owner.post("/api/events", { data: malformedForm })).status(),
+    ).toBe(400);
 
     for (const endpoint of [
       `/api/events/${eventId}`,
@@ -125,21 +290,59 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     ]) {
       expect((await other.get(endpoint)).status(), endpoint).toBe(404);
     }
-    expect((await other.post(`/api/events/${eventId}/publish`, { data: { published: true } })).status()).toBe(404);
-    const foreignPatch = await other.patch(`/api/events/${eventId}`, { data: eventBody("Intrusion attempt", "other@example.test") });
+    expect(
+      (
+        await other.post(`/api/events/${eventId}/publish`, {
+          data: { published: true },
+        })
+      ).status(),
+    ).toBe(404);
+    const foreignPatch = await other.patch(`/api/events/${eventId}`, {
+      data: eventBody("Intrusion attempt", "other@example.test"),
+    });
     expect(foreignPatch.status()).toBe(404);
     expect((await other.delete(`/api/events/${eventId}`)).status()).toBe(404);
     const otherDashboard = await other.get("/api/dashboard");
     expect(JSON.stringify(await otherDashboard.json())).not.toContain(slug);
 
     expect((await owner.get(`/api/public/events/${slug}`)).status()).toBe(404);
-    expect((await owner.post(`/api/public/events/${slug}/register`, {
-      headers: { "x-real-ip": "198.51.100.12" }, data: { ticketId, answers: validAnswers("unpublished@example.test") },
-    })).status()).toBe(404);
+    expect(
+      (
+        await owner.post(`/api/public/events/${slug}/register`, {
+          headers: { "x-real-ip": "198.51.100.12" },
+          data: { ticketId, answers: validAnswers("unpublished@example.test") },
+        })
+      ).status(),
+    ).toBe(404);
 
-    expect((await owner.post(`/api/events/${eventId}/publish`, { data: { published: true } })).status()).toBe(200);
-    const invalidCases: Array<[string, Record<string, string>]> = [
-      ["required name", { ...validAnswers("required@example.test"), "full-name": "" }],
+    expect(
+      (
+        await owner.post(`/api/events/${eventId}/publish`, {
+          data: { published: true },
+        })
+      ).status(),
+    ).toBe(200);
+    const publicPayload = await (
+      await anonymous.get(`/api/public/events/${slug}`)
+    ).json();
+    expect(publicPayload.event).not.toHaveProperty("organizationId");
+    expect(publicPayload.event).not.toHaveProperty("formVersion");
+    expect(publicPayload.event).not.toHaveProperty("publishedFormConfig");
+    expect(
+      (
+        await owner.post(`/api/events/${eventId}/publish`, {
+          headers: { origin: "https://attacker.example" },
+          data: { closed: true },
+        })
+      ).status(),
+    ).toBe(403);
+    const invalidCases: Array<
+      [string, Record<string, string | number | string[]>]
+    > = [
+      [
+        "required name",
+        { ...validAnswers("required@example.test"), "full-name": "" },
+      ],
       ["email", { ...validAnswers("invalid-email"), email: "invalid-email" }],
       ["phone", { ...validAnswers("phone@example.test"), phone: "---------" }],
       ["number", { ...validAnswers("number@example.test"), count: "many" }],
@@ -153,126 +356,369 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
       });
       expect(result.status(), label).toBe(400);
     }
-    const invalidTicket = await owner.post(`/api/public/events/${slug}/register`, {
-      headers: { "x-real-ip": "198.51.100.30" },
-      data: { ticketId: "not-this-event", answers: validAnswers("ticket@example.test") },
-    });
+    const invalidTicket = await owner.post(
+      `/api/public/events/${slug}/register`,
+      {
+        headers: { "x-real-ip": "198.51.100.30" },
+        data: {
+          ticketId: "not-this-event",
+          answers: validAnswers("ticket@example.test"),
+        },
+      },
+    );
     expect(invalidTicket.status()).toBe(400);
-    expect((await owner.post(`/api/public/events/${slug}/register`, {
-      headers: { "x-real-ip": "198.51.100.34" },
-      data: { ticketId, answers: { ...validAnswers("unexpected@example.test"), secret: "unexpected value" } },
-    })).status()).toBe(400);
+    expect(
+      (
+        await owner.post(`/api/public/events/${slug}/register`, {
+          headers: { "x-real-ip": "198.51.100.34" },
+          data: {
+            ticketId,
+            answers: {
+              ...validAnswers("unexpected@example.test"),
+              secret: "unexpected value",
+            },
+          },
+        })
+      ).status(),
+    ).toBe(400);
 
-    const ticketDefinitions = event.tickets.map((ticket: { id: string; name: string; capacity: number }) => ({ id: ticket.id, name: ticket.name, capacity: ticket.capacity }));
-    const futureOpen = { ...eventBody("Final Seat Gathering", "host@example.test"), tickets: ticketDefinitions, registrationOpens: new Date(Date.now() + 3600000).toISOString() };
-    const openWindowUpdate = await owner.patch(`/api/events/${eventId}`, { data: futureOpen });
-    expect(openWindowUpdate.status()).toBe(200);
+    const ticketDefinitions = event.tickets.map(
+      (ticket: { id: string; name: string; capacity: number }) => ({
+        id: ticket.id,
+        name: ticket.name,
+        capacity: ticket.capacity,
+      }),
+    );
+    const futureOpen = {
+      ...eventBody("Final Seat Gathering", "host@example.test"),
+      tickets: ticketDefinitions,
+      registrationOpens: new Date(Date.now() + 3600000).toISOString(),
+    };
+    const openWindowUpdate = await owner.patch(`/api/events/${eventId}`, {
+      data: futureOpen,
+    });
+    expect(openWindowUpdate.status(), JSON.stringify(await openWindowUpdate.json())).toBe(200);
     const beforeOpen = await owner.post(`/api/public/events/${slug}/register`, {
-      headers: { "x-real-ip": "198.51.100.32" }, data: { ticketId: openTicketId, answers: validAnswers("before-open@example.test") },
+      headers: { "x-real-ip": "198.51.100.32" },
+      data: {
+        ticketId: openTicketId,
+        answers: validAnswers("before-open@example.test"),
+      },
     });
     expect(beforeOpen.status()).toBe(409);
 
-    const pastClose = { ...futureOpen, registrationOpens: null, registrationCloses: new Date(Date.now() - 60000).toISOString() };
-    expect((await owner.patch(`/api/events/${eventId}`, { data: pastClose })).status()).toBe(200);
+    const pastClose = {
+      ...futureOpen,
+      registrationOpens: null,
+      registrationCloses: new Date(Date.now() - 60000).toISOString(),
+    };
+    expect(
+      (
+        await owner.patch(`/api/events/${eventId}`, { data: pastClose })
+      ).status(),
+    ).toBe(200);
     const afterClose = await owner.post(`/api/public/events/${slug}/register`, {
-      headers: { "x-real-ip": "198.51.100.33" }, data: { ticketId: openTicketId, answers: validAnswers("after-close@example.test") },
+      headers: { "x-real-ip": "198.51.100.33" },
+      data: {
+        ticketId: openTicketId,
+        answers: validAnswers("after-close@example.test"),
+      },
     });
     expect(afterClose.status()).toBe(409);
-    const resetWindow = { ...futureOpen, registrationOpens: null, registrationCloses: null };
-    expect((await owner.patch(`/api/events/${eventId}`, { data: resetWindow })).status()).toBe(200);
+    const resetWindow = {
+      ...futureOpen,
+      registrationOpens: null,
+      registrationCloses: null,
+    };
+    expect(
+      (
+        await owner.patch(`/api/events/${eventId}`, { data: resetWindow })
+      ).status(),
+    ).toBe(200);
 
-    expect((await owner.post(`/api/events/${eventId}/publish`, { data: { closed: true } })).status()).toBe(200);
+    expect(
+      (
+        await owner.post(`/api/events/${eventId}/publish`, {
+          data: { closed: true },
+        })
+      ).status(),
+    ).toBe(200);
     const closed = await owner.post(`/api/public/events/${slug}/register`, {
       headers: { "x-real-ip": "198.51.100.31" },
       data: { ticketId, answers: validAnswers("closed@example.test") },
     });
     expect(closed.status()).toBe(409);
-    expect((await owner.post(`/api/events/${eventId}/publish`, { data: { closed: false } })).status()).toBe(200);
+    expect(
+      (
+        await owner.post(`/api/events/${eventId}/publish`, {
+          data: { closed: false },
+        })
+      ).status(),
+    ).toBe(200);
 
-    const attempts = await Promise.all(Array.from({ length: 20 }, (_, index) =>
-      owner.post(`/api/public/events/${slug}/register`, {
-        headers: { "x-real-ip": `198.51.100.${40 + index}` },
-        data: { ticketId, answers: validAnswers(`category-race-${index}@example.test`) },
-      }),
-    ));
+    const attempts = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        owner.post(`/api/public/events/${slug}/register`, {
+          headers: { "x-real-ip": `198.51.100.${40 + index}` },
+          data: {
+            ticketId,
+            answers: validAnswers(`category-race-${index}@example.test`),
+          },
+        }),
+      ),
+    );
     const categoryRaceStatuses = attempts.map((response) => response.status());
-    expect(categoryRaceStatuses.filter((status) => status === 201)).toHaveLength(1);
-    expect(categoryRaceStatuses.filter((status) => status === 409)).toHaveLength(19);
+    expect(
+      categoryRaceStatuses.filter((status) => status === 201),
+    ).toHaveLength(1);
+    expect(
+      categoryRaceStatuses.filter((status) => status === 409),
+    ).toHaveLength(19);
     const updated = await owner.get(`/api/events/${eventId}`);
     const { event: saved } = await updated.json();
     expect(saved.registrationsCount).toBe(1);
-    expect(saved.tickets.find((ticket: { name: string }) => ticket.name === "Last seat").sold).toBe(1);
-    expect(saved.tickets.find((ticket: { name: string }) => ticket.name === "Open category").sold).toBe(0);
+    expect(
+      saved.tickets.find(
+        (ticket: { name: string }) => ticket.name === "Last seat",
+      ).sold,
+    ).toBe(1);
+    expect(
+      saved.tickets.find(
+        (ticket: { name: string }) => ticket.name === "Open category",
+      ).sold,
+    ).toBe(0);
 
-    const secondCategory = await owner.post(`/api/public/events/${slug}/register`, {
-      headers: { "x-real-ip": "198.51.100.42" }, data: { ticketId: openTicketId, answers: validAnswers("other-category@example.test") },
-    });
+    const secondCategory = await owner.post(
+      `/api/public/events/${slug}/register`,
+      {
+        headers: { "x-real-ip": "198.51.100.42" },
+        data: {
+          ticketId: openTicketId,
+          answers: validAnswers("other-category@example.test"),
+        },
+      },
+    );
     expect(secondCategory.status()).toBe(201);
-    const searched = await owner.get(`/api/events/${eventId}/registrations?q=Ada`);
+    const searched = await owner.get(
+      `/api/events/${eventId}/registrations?q=Ada`,
+    );
     const { registrations } = await searched.json();
     expect(registrations).toHaveLength(2);
-    expect((await (await owner.get(`/api/events/${eventId}/registrations?q=415`)).json()).registrations).toHaveLength(2);
-    const categoryFiltered = await owner.get(`/api/events/${eventId}/registrations?ticket=${encodeURIComponent(ticketId)}`);
+    const firstPage = await owner.get(
+      `/api/events/${eventId}/registrations?q=Ada&page=1&pageSize=1`,
+    );
+    const firstPageData = await firstPage.json();
+    expect(firstPageData.registrations).toHaveLength(1);
+    expect(firstPageData.total).toBe(2);
+    expect(firstPageData.totalPages).toBe(2);
+    const typedValues = new Map(
+      registrations[0].answers.map(
+        (answer: { fieldId: string; valueJson: unknown }) => [
+          answer.fieldId,
+          answer.valueJson,
+        ],
+      ),
+    );
+    expect(typedValues.get("count")).toBe(2);
+    expect(typedValues.get("extras")).toEqual(["Talk", "Workshop"]);
+    expect(
+      (
+        await (
+          await owner.get(`/api/events/${eventId}/registrations?q=415`)
+        ).json()
+      ).registrations,
+    ).toHaveLength(2);
+    const categoryFiltered = await owner.get(
+      `/api/events/${eventId}/registrations?ticket=${encodeURIComponent(ticketId)}`,
+    );
     expect((await categoryFiltered.json()).registrations).toHaveLength(1);
     const registrationDate = registrations[0].createdAt.slice(0, 10);
-    const dateFiltered = await owner.get(`/api/events/${eventId}/registrations?from=${registrationDate}&to=${registrationDate}`);
+    const dateFiltered = await owner.get(
+      `/api/events/${eventId}/registrations?from=${registrationDate}&to=${registrationDate}`,
+    );
     expect((await dateFiltered.json()).registrations).toHaveLength(2);
     const csv = await owner.get(`/api/events/${eventId}/export`);
     expect(csv.status()).toBe(200);
-    expect(await csv.text()).toContain("Ada Lovelace");
+    const csvText = await csv.text();
+    expect(csvText).toContain("Ada Lovelace");
+    expect(csvText).toContain("Count [count]");
     const eventFull = await owner.post(`/api/public/events/${slug}/register`, {
-      headers: { "x-real-ip": "198.51.100.43" }, data: { ticketId: openTicketId, answers: validAnswers("event-full@example.test") },
+      headers: { "x-real-ip": "198.51.100.43" },
+      data: {
+        ticketId: openTicketId,
+        answers: validAnswers("event-full@example.test"),
+      },
     });
     expect(eventFull.status()).toBe(409);
     const full = await owner.get(`/api/events/${eventId}`);
     expect((await full.json()).event.registrationsCount).toBe(2);
-    expect((await owner.patch(`/api/events/${eventId}`, {
-      data: { ...eventBody("Final Seat Gathering", "host@example.test"), capacity: 1, tickets: ticketDefinitions },
-    })).status()).toBe(400);
-    expect((await (await owner.get(`/api/events/${eventId}`)).json()).event.capacity).toBe(2);
+    expect(
+      (
+        await owner.patch(`/api/events/${eventId}`, {
+          data: {
+            ...eventBody("Final Seat Gathering", "host@example.test"),
+            capacity: 1,
+            tickets: ticketDefinitions,
+          },
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (await (await owner.get(`/api/events/${eventId}`)).json()).event.capacity,
+    ).toBe(2);
 
-    const eventCapacityData = { ...eventBody("Event Capacity Race", "host@example.test"), capacity: 1, tickets: [{ name: "Wide category", capacity: 20 }] };
-    const eventCapacityCreated = await owner.post("/api/events", { data: eventCapacityData });
+    const eventCapacityData = {
+      ...eventBody("Event Capacity Race", "host@example.test"),
+      capacity: 1,
+      tickets: [{ name: "Wide category", capacity: 20 }],
+    };
+    const eventCapacityCreated = await owner.post("/api/events", {
+      data: eventCapacityData,
+    });
     expect(eventCapacityCreated.status()).toBe(201);
     const { event: capacityEvent } = await eventCapacityCreated.json();
-    const capacityOwnerRead = await owner.get(`/api/events/${capacityEvent.id}`);
+    const capacityOwnerRead = await owner.get(
+      `/api/events/${capacityEvent.id}`,
+    );
     const { event: capacityEventWithTickets } = await capacityOwnerRead.json();
-    expect((await owner.post(`/api/events/${capacityEvent.id}/publish`, { data: { published: true } })).status()).toBe(200);
-    const eventRace = await Promise.all(Array.from({ length: 20 }, (_, index) =>
-      owner.post(`/api/public/events/${capacityEvent.slug}/register`, {
-        headers: { "x-real-ip": `198.51.101.${index + 1}` },
-        data: { ticketId: capacityEventWithTickets.tickets[0].id, answers: validAnswers(`event-race-${index}@example.test`) },
-      }),
-    ));
-    expect(eventRace.filter((response) => response.status() === 201)).toHaveLength(1);
-    expect(eventRace.filter((response) => response.status() === 409)).toHaveLength(19);
-    const capacityAfterRace = await owner.get(`/api/events/${capacityEvent.id}`);
+    expect(
+      (
+        await owner.post(`/api/events/${capacityEvent.id}/publish`, {
+          data: { published: true },
+        })
+      ).status(),
+    ).toBe(200);
+    const eventRace = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        owner.post(`/api/public/events/${capacityEvent.slug}/register`, {
+          headers: { "x-real-ip": `198.51.101.${index + 1}` },
+          data: {
+            ticketId: capacityEventWithTickets.tickets[0].id,
+            answers: validAnswers(`event-race-${index}@example.test`),
+          },
+        }),
+      ),
+    );
+    expect(
+      eventRace.filter((response) => response.status() === 201),
+    ).toHaveLength(1);
+    expect(
+      eventRace.filter((response) => response.status() === 409),
+    ).toHaveLength(19);
+    const capacityAfterRace = await owner.get(
+      `/api/events/${capacityEvent.id}`,
+    );
     expect((await capacityAfterRace.json()).event.registrationsCount).toBe(1);
 
-    const multiCategoryData = { ...eventBody("Multi Category Race", "host@example.test"), capacity: 20, tickets: [{ name: "Category A", capacity: 10 }, { name: "Category B", capacity: 10 }] };
-    const multiCreated = await owner.post("/api/events", { data: multiCategoryData });
+    const idempotentData = {
+      ...eventBody("Idempotent Registration", "host@example.test"),
+      capacity: 2,
+      tickets: [{ name: "One pass", capacity: 2 }],
+    };
+    const idempotentCreate = await owner.post("/api/events", {
+      data: idempotentData,
+    });
+    expect(idempotentCreate.status()).toBe(201);
+    const { event: idempotentEvent } = await idempotentCreate.json();
+    const idempotentOwner = await owner.get(
+      `/api/events/${idempotentEvent.id}`,
+    );
+    const { event: idempotentWithTickets } = await idempotentOwner.json();
+    expect(
+      (
+        await owner.post(`/api/events/${idempotentEvent.id}/publish`, {
+          data: { published: true },
+        })
+      ).status(),
+    ).toBe(200);
+    const registrationInput = {
+      ticketId: idempotentWithTickets.tickets[0].id,
+      answers: { "full-name": "Ida Retry", email: "ida-retry@example.test" },
+    };
+    const requestKey = crypto.randomUUID();
+    const firstAttempt = await owner.post(
+      `/api/public/events/${idempotentEvent.slug}/register`,
+      { headers: { "Idempotency-Key": requestKey }, data: registrationInput },
+    );
+    const retryAttempt = await owner.post(
+      `/api/public/events/${idempotentEvent.slug}/register`,
+      { headers: { "Idempotency-Key": requestKey }, data: registrationInput },
+    );
+    expect(firstAttempt.status()).toBe(201);
+    expect(retryAttempt.status()).toBe(200);
+    expect((await retryAttempt.json()).registration.publicId).toBe(
+      (await firstAttempt.json()).registration.publicId,
+    );
+    expect(
+      (await (await owner.get(`/api/events/${idempotentEvent.id}`)).json())
+        .event.registrationsCount,
+    ).toBe(1);
+
+    const multiCategoryData = {
+      ...eventBody("Multi Category Race", "host@example.test"),
+      capacity: 20,
+      tickets: [
+        { name: "Category A", capacity: 10 },
+        { name: "Category B", capacity: 10 },
+      ],
+    };
+    const multiCreated = await owner.post("/api/events", {
+      data: multiCategoryData,
+    });
     expect(multiCreated.status()).toBe(201);
     const { event: multiEvent } = await multiCreated.json();
     const multiOwnerRead = await owner.get(`/api/events/${multiEvent.id}`);
     const { event: multiEventWithTickets } = await multiOwnerRead.json();
-    expect((await owner.post(`/api/events/${multiEvent.id}/publish`, { data: { published: true } })).status()).toBe(200);
-    const multiRequests = await Promise.all(Array.from({ length: 20 }, (_, index) =>
-      owner.post(`/api/public/events/${multiEvent.slug}/register`, {
-        headers: { "x-real-ip": `198.51.102.${index + 1}` },
-        data: { ticketId: multiEventWithTickets.tickets[index % 2].id, answers: validAnswers(`multi-race-${index}@example.test`) },
-      }),
-    ));
-    expect(multiRequests.every((response) => response.status() === 201)).toBe(true);
+    expect(
+      (
+        await owner.post(`/api/events/${multiEvent.id}/publish`, {
+          data: { published: true },
+        })
+      ).status(),
+    ).toBe(200);
+    const multiRequests = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        owner.post(`/api/public/events/${multiEvent.slug}/register`, {
+          headers: { "x-real-ip": `198.51.102.${index + 1}` },
+          data: {
+            ticketId: multiEventWithTickets.tickets[index % 2].id,
+            answers: validAnswers(`multi-race-${index}@example.test`),
+          },
+        }),
+      ),
+    );
+    expect(multiRequests.every((response) => response.status() === 201)).toBe(
+      true,
+    );
     const multiAfterRace = await owner.get(`/api/events/${multiEvent.id}`);
     const { event: multiSaved } = await multiAfterRace.json();
     expect(multiSaved.registrationsCount).toBe(20);
-    expect(multiSaved.tickets.every((ticket: { sold: number; capacity: number }) => ticket.sold === ticket.capacity)).toBe(true);
+    expect(
+      multiSaved.tickets.every(
+        (ticket: { sold: number; capacity: number }) =>
+          ticket.sold === ticket.capacity,
+      ),
+    ).toBe(true);
 
-    expect((await owner.post(`/api/events/${eventId}/publish`, { data: { published: false } })).status()).toBe(200);
+    expect(
+      (
+        await owner.post(`/api/events/${eventId}/publish`, {
+          data: { published: false },
+        })
+      ).status(),
+    ).toBe(200);
     expect((await owner.get(`/api/public/events/${slug}`)).status()).toBe(404);
-    expect((await owner.post(`/api/public/events/${slug}/register`, {
-      headers: { "x-real-ip": "198.51.100.50" }, data: { ticketId, answers: validAnswers("after-unpublish@example.test") },
-    })).status()).toBe(404);
+    expect(
+      (
+        await owner.post(`/api/public/events/${slug}/register`, {
+          headers: { "x-real-ip": "198.51.100.50" },
+          data: {
+            ticketId,
+            answers: validAnswers("after-unpublish@example.test"),
+          },
+        })
+      ).status(),
+    ).toBe(404);
   } finally {
     await owner.dispose();
     await other.dispose();

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { NextResponse } from "next/server";
 import { clientAddress, consumeRateLimit } from "@/lib/rate-limit";
-import { getOrganization } from "@/lib/session";
+import { getOrganization, hasValidOrigin } from "@/lib/session";
 
 export const runtime = "nodejs";
 const maxBytes = 5 * 1024 * 1024;
@@ -30,10 +30,15 @@ function detectImage(bytes: Uint8Array) {
 }
 
 export async function POST(request: Request) {
+  if (!hasValidOrigin(request))
+    return NextResponse.json(
+      { error: "Request origin is not allowed." },
+      { status: 403 },
+    );
   const organization = await getOrganization();
   if (!organization)
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  const rate = consumeRateLimit(
+  const rate = await consumeRateLimit(
     `upload:${organization.id}:${clientAddress(request)}`,
     20,
     60 * 60 * 1000,
@@ -41,7 +46,10 @@ export async function POST(request: Request) {
   if (!rate.allowed)
     return NextResponse.json(
       { error: "Upload limit reached. Try again later." },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
     );
 
   const contentLength = Number(request.headers.get("content-length"));
@@ -58,7 +66,15 @@ export async function POST(request: Request) {
       { error: "Choose an image smaller than 5 MB." },
       { status: 400 },
     );
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    return NextResponse.json(
+      { error: "The selected image could not be read." },
+      { status: 400 },
+    );
+  }
   const image = detectImage(bytes);
   if (!image)
     return NextResponse.json(
@@ -76,7 +92,11 @@ export async function POST(request: Request) {
       .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
       .digest("hex");
     const body = new FormData();
-    body.set("file", new Blob([bytes], { type: image.mime }), `event.${image.extension}`);
+    body.set(
+      "file",
+      new Blob([bytes], { type: image.mime }),
+      `event.${image.extension}`,
+    );
     body.set("api_key", apiKey);
     body.set("timestamp", String(timestamp));
     body.set("folder", folder);
@@ -108,8 +128,18 @@ export async function POST(request: Request) {
 
   const filename = `${randomUUID()}.${image.extension}`;
   const directory = resolve(root, organization.id);
-  await mkdir(directory, { recursive: true });
-  await writeFile(resolve(directory, filename), bytes, { flag: "wx" });
+  try {
+    await mkdir(directory, { recursive: true });
+    await writeFile(resolve(directory, filename), bytes, { flag: "wx" });
+  } catch {
+    return NextResponse.json(
+      {
+        error:
+          "The image could not be stored. Check local storage availability.",
+      },
+      { status: 503 },
+    );
+  }
   return NextResponse.json(
     { url: `/api/uploads/${organization.id}/${filename}` },
     { status: 201 },

@@ -49,7 +49,7 @@ export async function GET(
       headers: {
         "Content-Type": types[match[2]],
         "Content-Length": String(bytes.byteLength),
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },
     });

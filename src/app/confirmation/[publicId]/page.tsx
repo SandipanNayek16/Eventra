@@ -12,7 +12,13 @@ export default async function Confirmation({
     where: { publicId },
     include: {
       event: {
-        select: { name: true, slug: true, startsAt: true, venue: true },
+        select: {
+          name: true,
+          slug: true,
+          startsAt: true,
+          timeZone: true,
+          venue: true,
+        },
       },
       ticket: { select: { name: true } },
     },
@@ -39,6 +45,7 @@ export default async function Confirmation({
           {new Intl.DateTimeFormat("en", {
             dateStyle: "full",
             timeStyle: "short",
+            timeZone: registration.event.timeZone,
           }).format(registration.event.startsAt)}
           {registration.event.venue ? ` · ${registration.event.venue}` : ""}
         </p>

@@ -1,8 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Eye, LayoutTemplate, Monitor, Redo2, Smartphone, Tablet, Undo2, WandSparkles } from "lucide-react";
-import EventLandingRenderer, { type LandingEvent, type LandingTemplate } from "@/components/EventLandingRenderer";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  Copy,
+  Eye,
+  LayoutTemplate,
+  Monitor,
+  Redo2,
+  Smartphone,
+  Tablet,
+  Undo2,
+  WandSparkles,
+} from "lucide-react";
+import EventLandingRenderer, {
+  type LandingEvent,
+  type LandingTemplate,
+} from "@/components/EventLandingRenderer";
 import EventRegistrationFields from "@/components/EventRegistrationFields";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { motionEase, motionTiming } from "@/lib/motion";
@@ -17,9 +34,19 @@ export type BuilderPageConfig = {
 export type BuilderField = {
   id: string;
   label: string;
-  type: "text" | "textarea" | "email" | "phone" | "number" | "select" | "radio" | "checkbox" | "date";
+  type:
+    | "text"
+    | "textarea"
+    | "email"
+    | "phone"
+    | "number"
+    | "select"
+    | "radio"
+    | "checkbox"
+    | "date";
   required: boolean;
   options: string[];
+  identityRole?: "name" | "email" | "phone" | "none";
 };
 type BuilderState = { page: BuilderPageConfig; form: BuilderField[] };
 type Props = {
@@ -34,8 +61,20 @@ type Props = {
   onValidationChange: (errors: string[]) => void;
 };
 
-const sections = ["About the event", "Schedule", "Speakers & guests", "Sponsors", "Venue details", "FAQs", "Contact information"];
-const fieldTypes: Array<{ type: BuilderField["type"]; label: string; icon: string }> = [
+const sections = [
+  "About the event",
+  "Schedule",
+  "Speakers & guests",
+  "Sponsors",
+  "Venue details",
+  "FAQs",
+  "Contact information",
+];
+const fieldTypes: Array<{
+  type: BuilderField["type"];
+  label: string;
+  icon: string;
+}> = [
   { type: "text", label: "Short text", icon: "Aa" },
   { type: "textarea", label: "Long text", icon: "¶" },
   { type: "email", label: "Email", icon: "@" },
@@ -46,53 +85,177 @@ const fieldTypes: Array<{ type: BuilderField["type"]; label: string; icon: strin
   { type: "checkbox", label: "Multiple choice", icon: "☑" },
   { type: "date", label: "Date", icon: "▦" },
 ];
-const templates: Array<{ id: LandingTemplate; name: string; description: string }> = [
-  { id: "editorial", name: "Editorial", description: "Immersive image, refined type" },
-  { id: "poster", name: "Poster", description: "Centered, expressive, high impact" },
-  { id: "minimal", name: "Minimal", description: "Quiet, spacious, content first" },
+const templates: Array<{
+  id: LandingTemplate;
+  name: string;
+  description: string;
+}> = [
+  {
+    id: "editorial",
+    name: "Editorial",
+    description: "Immersive image, refined type",
+  },
+  {
+    id: "poster",
+    name: "Poster",
+    description: "Centered, expressive, high impact",
+  },
+  {
+    id: "minimal",
+    name: "Minimal",
+    description: "Quiet, spacious, content first",
+  },
 ];
-const reduced = (value: BuilderPageConfig, fields: BuilderField[]): BuilderState => ({ page: structuredClone(value), form: structuredClone(fields) });
+const reduced = (
+  value: BuilderPageConfig,
+  fields: BuilderField[],
+): BuilderState => ({
+  page: structuredClone(value),
+  form: structuredClone(fields),
+});
 
-function FieldPreview({ field, selected, onSelect }: { field: BuilderField; selected: boolean; onSelect: () => void }) {
+function FieldPreview({
+  field,
+  selected,
+  onSelect,
+}: {
+  field: BuilderField;
+  selected: boolean;
+  onSelect: () => void;
+}) {
   return (
-    <button type="button" className={`builder-field-preview ${selected ? "is-selected" : ""}`} onClick={onSelect} aria-pressed={selected}>
-      <span className="builder-field-preview-head"><span>{field.label || "Untitled question"}{field.required && <i aria-label="Required">*</i>}</span><small>{fieldTypes.find((entry) => entry.type === field.type)?.label}</small></span>
-      {field.type === "textarea" ? <span className="builder-mock-input builder-mock-area">Your answer</span>
-        : field.type === "select" ? <span className="builder-mock-input">Choose an option <ChevronDown size={14} /></span>
-          : field.type === "radio" || field.type === "checkbox" ? <span className="builder-mock-options">{(field.options.length ? field.options : ["First option", "Second option"]).slice(0, 3).map((option) => <span key={option}><i />{option}</span>)}</span>
-            : <span className="builder-mock-input">{field.type === "email" ? "name@example.com" : field.type === "date" ? "Select a date" : field.type === "number" ? "0" : field.type === "phone" ? "+1 555 000 0000" : "Your answer"}</span>}
+    <button
+      type="button"
+      className={`builder-field-preview ${selected ? "is-selected" : ""}`}
+      onClick={onSelect}
+      aria-pressed={selected}
+    >
+      <span className="builder-field-preview-head">
+        <span>
+          {field.label || "Untitled question"}
+          {field.required && <i aria-label="Required">*</i>}
+        </span>
+        <small>
+          {fieldTypes.find((entry) => entry.type === field.type)?.label}
+        </small>
+      </span>
+      {field.type === "textarea" ? (
+        <span className="builder-mock-input builder-mock-area">
+          Your answer
+        </span>
+      ) : field.type === "select" ? (
+        <span className="builder-mock-input">
+          Choose an option <ChevronDown size={14} />
+        </span>
+      ) : field.type === "radio" || field.type === "checkbox" ? (
+        <span className="builder-mock-options">
+          {(field.options.length
+            ? field.options
+            : ["First option", "Second option"]
+          )
+            .slice(0, 3)
+            .map((option) => (
+              <span key={option}>
+                <i />
+                {option}
+              </span>
+            ))}
+        </span>
+      ) : (
+        <span className="builder-mock-input">
+          {field.type === "email"
+            ? "name@example.com"
+            : field.type === "date"
+              ? "Select a date"
+              : field.type === "number"
+                ? "0"
+                : field.type === "phone"
+                  ? "+1 555 000 0000"
+                  : "Your answer"}
+        </span>
+      )}
     </button>
   );
 }
 
-export default function EventBuilderWorkspace({ pageConfig, formConfig, themeColor, event, onChange, onThemeChange, previewHref, autosaveStatus, onValidationChange }: Props) {
-  const [state, setState] = useState<BuilderState>(() => reduced(pageConfig, formConfig));
+export default function EventBuilderWorkspace({
+  pageConfig,
+  formConfig,
+  themeColor,
+  event,
+  onChange,
+  onThemeChange,
+  previewHref,
+  autosaveStatus,
+  onValidationChange,
+}: Props) {
+  const [state, setState] = useState<BuilderState>(() =>
+    reduced(pageConfig, formConfig),
+  );
   const [past, setPast] = useState<BuilderState[]>([]);
   const [future, setFuture] = useState<BuilderState[]>([]);
   const [mode, setMode] = useState<"page" | "form">("page");
-  const [selectedSection, setSelectedSection] = useState(pageConfig.sections[0] ?? "");
-  const [selectedFieldId, setSelectedFieldId] = useState(formConfig[0]?.id ?? "");
-  const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
-  const [mobilePanel, setMobilePanel] = useState<"structure" | "canvas" | "properties">("canvas");
+  const [selectedSection, setSelectedSection] = useState(
+    pageConfig.sections[0] ?? "",
+  );
+  const [selectedFieldId, setSelectedFieldId] = useState(
+    formConfig[0]?.id ?? "",
+  );
+  const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">(
+    "desktop",
+  );
+  const [mobilePanel, setMobilePanel] = useState<
+    "structure" | "canvas" | "properties"
+  >("canvas");
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const prefersReducedMotion = useReducedMotion();
   const template = state.page.template ?? "editorial";
-  const currentField = state.form.find((field) => field.id === selectedFieldId) ?? state.form[0];
+  const currentField =
+    state.form.find((field) => field.id === selectedFieldId) ?? state.form[0];
   const validation = useMemo(() => {
     const errors: string[] = [];
-    if (!state.page.headline.trim()) errors.push("Give your event page a hero headline.");
-    if (state.page.sections.some((section) => !section.trim())) errors.push("Every page section needs a title.");
-    if (new Set(state.page.sections.map((section) => section.toLowerCase())).size !== state.page.sections.length) errors.push("Remove duplicate page sections.");
-    if (state.form.length < 2) errors.push("Add at least two registration fields.");
-    if (!state.form.some((field) => field.type === "text")) errors.push("Include a short-text field for the attendee name.");
-    if (!state.form.some((field) => field.type === "email" && field.required)) errors.push("Include one required email field so attendees can receive their confirmation.");
-    if (state.form.some((field) => !field.label.trim())) errors.push("Every field needs a label.");
-    if (state.form.some((field) => ["select", "radio", "checkbox"].includes(field.type) && field.options.length === 0)) errors.push("Add at least one option to each choice field.");
+    if (!state.page.headline.trim())
+      errors.push("Give your event page a hero headline.");
+    if (state.page.sections.some((section) => !section.trim()))
+      errors.push("Every page section needs a title.");
+    if (
+      new Set(state.page.sections.map((section) => section.toLowerCase()))
+        .size !== state.page.sections.length
+    )
+      errors.push("Remove duplicate page sections.");
+    if (state.form.length < 2)
+      errors.push("Add at least two registration fields.");
+    if (!state.form.some((field) => field.type === "text"))
+      errors.push("Include a short-text field for the attendee name.");
+    if (!state.form.some((field) => field.type === "email" && field.required))
+      errors.push(
+        "Include one required email field so attendees can receive their confirmation.",
+      );
+    if (state.form.some((field) => !field.label.trim()))
+      errors.push("Every field needs a label.");
+    if (
+      (["name", "email", "phone"] as const).some(
+        (role) =>
+          state.form.filter((field) => field.identityRole === role).length > 1,
+      )
+    )
+      errors.push("Assign each attendee identity role to one field only.");
+    if (
+      state.form.some(
+        (field) =>
+          ["select", "radio", "checkbox"].includes(field.type) &&
+          field.options.length === 0,
+      )
+    )
+      errors.push("Add at least one option to each choice field.");
     return errors;
   }, [state.form, state.page.headline, state.page.sections]);
 
-  useEffect(() => onValidationChange(validation), [onValidationChange, validation]);
+  useEffect(
+    () => onValidationChange(validation),
+    [onValidationChange, validation],
+  );
 
   function commit(next: BuilderState, message = "") {
     setPast((items) => [...items.slice(-29), structuredClone(state)]);
@@ -107,7 +270,9 @@ export default function EventBuilderWorkspace({ pageConfig, formConfig, themeCol
   function changePage(patch: Partial<BuilderPageConfig>) {
     commit({ ...state, page: { ...state.page, ...patch } });
   }
-  function changeForm(nextForm: BuilderField[]) { commit({ ...state, form: nextForm }); }
+  function changeForm(nextForm: BuilderField[]) {
+    commit({ ...state, form: nextForm });
+  }
   function undo() {
     const previous = past.at(-1);
     if (!previous) return;
@@ -128,10 +293,16 @@ export default function EventBuilderWorkspace({ pageConfig, formConfig, themeCol
   }
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
-      if ((event.target instanceof HTMLElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z")
+        return;
+      if (
+        event.target instanceof HTMLElement &&
+        /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)
+      )
+        return;
       event.preventDefault();
-      if (event.shiftKey) redo(); else undo();
+      if (event.shiftKey) redo();
+      else undo();
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
@@ -170,38 +341,78 @@ export default function EventBuilderWorkspace({ pageConfig, formConfig, themeCol
       setNotice("Section already on the page");
       return;
     }
-    changePage({ sections: [...state.page.sections, section], content: { ...state.page.content, [section]: "" } });
+    changePage({
+      sections: [...state.page.sections, section],
+      content: { ...state.page.content, [section]: "" },
+    });
     setSelectedSection(section);
     setNotice("Section added");
   }
   function addCustomSection() {
     let name = "New section";
     let counter = 2;
-    while (state.page.sections.includes(name)) name = `New section ${counter++}`;
+    while (state.page.sections.includes(name))
+      name = `New section ${counter++}`;
     addSection(name);
   }
   function addField(type: BuilderField["type"]) {
-    const field: BuilderField = { id: crypto.randomUUID(), label: type === "email" ? "Email address" : fieldTypes.find((item) => item.type === type)?.label ?? "Question", type, required: type === "email", options: ["First option", "Second option"].filter(() => ["select", "radio", "checkbox"].includes(type)) };
+    const field: BuilderField = {
+      id: crypto.randomUUID(),
+      label:
+        type === "email"
+          ? "Email address"
+          : (fieldTypes.find((item) => item.type === type)?.label ??
+            "Question"),
+      type,
+      required: type === "email",
+      options: ["First option", "Second option"].filter(() =>
+        ["select", "radio", "checkbox"].includes(type),
+      ),
+      identityRole: "none",
+    };
     changeForm([...state.form, field]);
     setSelectedFieldId(field.id);
-    setNotice(`${fieldTypes.find((item) => item.type === type)?.label ?? "Field"} added`);
+    setNotice(
+      `${fieldTypes.find((item) => item.type === type)?.label ?? "Field"} added`,
+    );
   }
   function updateField(patch: Partial<BuilderField>) {
     if (!currentField) return;
-    changeForm(state.form.map((field) => field.id === currentField.id ? { ...field, ...patch } : field));
+    changeForm(
+      state.form.map((field) =>
+        field.id === currentField.id ? { ...field, ...patch } : field,
+      ),
+    );
   }
   function renameSection(nextName: string) {
     const oldName = selectedSection;
     if (!oldName) return;
-    if (state.page.sections.some((section) => section !== oldName && section.toLowerCase() === nextName.trim().toLowerCase())) return;
+    if (
+      state.page.sections.some(
+        (section) =>
+          section !== oldName &&
+          section.toLowerCase() === nextName.trim().toLowerCase(),
+      )
+    )
+      return;
     const next = nextName;
     changePage({
-      sections: state.page.sections.map((section) => section === oldName ? next : section),
-      content: Object.fromEntries(Object.entries(state.page.content).map(([key, value]) => [key === oldName ? next : key, value])),
+      sections: state.page.sections.map((section) =>
+        section === oldName ? next : section,
+      ),
+      content: Object.fromEntries(
+        Object.entries(state.page.content).map(([key, value]) => [
+          key === oldName ? next : key,
+          value,
+        ]),
+      ),
     });
     setSelectedSection(next);
   }
-  function selectDevice(next: "desktop" | "tablet" | "mobile") { setDevice(next); setNotice(`${next[0].toUpperCase()}${next.slice(1)} preview`); }
+  function selectDevice(next: "desktop" | "tablet" | "mobile") {
+    setDevice(next);
+    setNotice(`${next[0].toUpperCase()}${next.slice(1)} preview`);
+  }
 
   const eventPreview: LandingEvent = {
     ...event,
@@ -209,110 +420,749 @@ export default function EventBuilderWorkspace({ pageConfig, formConfig, themeCol
     pageConfig: state.page,
     formConfig: state.form,
     organization: event.organization,
-    tickets: event.tickets.length ? event.tickets : [{ id: "preview-pass", name: "General admission", remaining: event.capacity }],
+    tickets: event.tickets.length
+      ? event.tickets
+      : [
+          {
+            id: "preview-pass",
+            name: "General admission",
+            remaining: event.capacity,
+          },
+        ],
   };
   const sectionIndex = state.page.sections.indexOf(selectedSection);
-  const panelClass = (name: "structure" | "canvas" | "properties") => mobilePanel === name ? "builder-mobile-active" : "";
+  const panelClass = (name: "structure" | "canvas" | "properties") =>
+    mobilePanel === name ? "builder-mobile-active" : "";
 
   return (
-    <section className="event-builder" aria-label="Landing page and registration form builder">
+    <section
+      className="event-builder"
+      aria-label="Landing page and registration form builder"
+    >
       <div className="builder-topbar">
-        <div className="builder-mode-switch" role="tablist" aria-label="Builder mode">
-          <button type="button" role="tab" aria-selected={mode === "page"} className={mode === "page" ? "is-active" : ""} onClick={() => setMode("page")}>Page design</button>
-          <button type="button" role="tab" aria-selected={mode === "form"} className={mode === "form" ? "is-active" : ""} onClick={() => setMode("form")}>Registration form <span>{state.form.length}</span></button>
+        <div
+          className="builder-mode-switch"
+          role="tablist"
+          aria-label="Builder mode"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "page"}
+            className={mode === "page" ? "is-active" : ""}
+            onClick={() => setMode("page")}
+          >
+            Page design
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "form"}
+            className={mode === "form" ? "is-active" : ""}
+            onClick={() => setMode("form")}
+          >
+            Registration form <span>{state.form.length}</span>
+          </button>
         </div>
         <div className="builder-tools">
-          <span className={`builder-save-state is-${autosaveStatus}`} role="status"><i /> {autosaveStatus === "saving" ? "Saving local draft…" : autosaveStatus === "restored" ? "Draft restored" : "Local draft saved"}</span>
+          <span
+            className={`builder-save-state is-${autosaveStatus}`}
+            role="status"
+          >
+            <i />{" "}
+            {autosaveStatus === "saving"
+              ? "Saving local draft…"
+              : autosaveStatus === "restored"
+                ? "Draft restored"
+                : "Local draft saved"}
+          </span>
           <span className="builder-tool-divider" />
-          <button type="button" className="builder-icon-button" onClick={undo} disabled={!past.length} aria-label="Undo last change" title="Undo (Ctrl+Z)"><Undo2 size={16} /></button>
-          <button type="button" className="builder-icon-button" onClick={redo} disabled={!future.length} aria-label="Redo last change" title="Redo (Ctrl+Shift+Z)"><Redo2 size={16} /></button>
-          {mode === "page" && <div className="builder-device-switch" role="group" aria-label="Preview viewport">
-            <button type="button" onClick={() => selectDevice("desktop")} aria-label="Desktop viewport" aria-pressed={device === "desktop"}><Monitor size={15} /></button>
-            <button type="button" onClick={() => selectDevice("tablet")} aria-label="Tablet viewport" aria-pressed={device === "tablet"}><Tablet size={15} /></button>
-            <button type="button" onClick={() => selectDevice("mobile")} aria-label="Mobile viewport" aria-pressed={device === "mobile"}><Smartphone size={15} /></button>
-          </div>}
-          {previewHref && <a className="builder-visit-preview" href={previewHref} target="_blank" rel="noreferrer"><Eye size={14} /><span>Open preview</span></a>}
-          {validation.length > 0 && <span className="builder-warning-count" role="status">{validation.length} {validation.length === 1 ? "item" : "items"} to fix</span>}
+          <button
+            type="button"
+            className="builder-icon-button"
+            onClick={undo}
+            disabled={!past.length}
+            aria-label="Undo last change"
+            title="Undo (Ctrl+Z)"
+          >
+            <Undo2 size={16} />
+          </button>
+          <button
+            type="button"
+            className="builder-icon-button"
+            onClick={redo}
+            disabled={!future.length}
+            aria-label="Redo last change"
+            title="Redo (Ctrl+Shift+Z)"
+          >
+            <Redo2 size={16} />
+          </button>
+          {mode === "page" && (
+            <div
+              className="builder-device-switch"
+              role="group"
+              aria-label="Preview viewport"
+            >
+              <button
+                type="button"
+                onClick={() => selectDevice("desktop")}
+                aria-label="Desktop viewport"
+                aria-pressed={device === "desktop"}
+              >
+                <Monitor size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectDevice("tablet")}
+                aria-label="Tablet viewport"
+                aria-pressed={device === "tablet"}
+              >
+                <Tablet size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectDevice("mobile")}
+                aria-label="Mobile viewport"
+                aria-pressed={device === "mobile"}
+              >
+                <Smartphone size={15} />
+              </button>
+            </div>
+          )}
+          {previewHref && (
+            <a
+              className="builder-visit-preview"
+              href={previewHref}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Eye size={14} />
+              <span>Open preview</span>
+            </a>
+          )}
+          {validation.length > 0 && (
+            <span className="builder-warning-count" role="status">
+              {validation.length} {validation.length === 1 ? "item" : "items"}{" "}
+              to fix
+            </span>
+          )}
         </div>
       </div>
-      <div className="builder-mobile-tabs" role="tablist" aria-label="Builder panels">
-        {(["structure", "canvas", "properties"] as const).map((item) => <button key={item} type="button" role="tab" aria-selected={mobilePanel === item} className={panelClass(item)} onClick={() => setMobilePanel(item)}>{item}</button>)}
+      <div
+        className="builder-mobile-tabs"
+        role="tablist"
+        aria-label="Builder panels"
+      >
+        {(["structure", "canvas", "properties"] as const).map((item) => (
+          <button
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={mobilePanel === item}
+            className={panelClass(item)}
+            onClick={() => setMobilePanel(item)}
+          >
+            {item}
+          </button>
+        ))}
       </div>
       <div className={`builder-grid builder-mode-${mode}`}>
-        <aside className={`builder-panel builder-structure ${panelClass("structure")}`}>
-          {mode === "page" ? <>
-            <div className="builder-panel-heading"><div><span className="builder-eyebrow">LAYOUT</span><h3>On this page</h3></div><span className="builder-count">{state.page.sections.length.toString().padStart(2, "0")}</span></div>
-            <div className="builder-section-list" aria-label="Page sections">
-              {state.page.sections.map((section, index) => <div key={section} className={`builder-section-row ${selectedSection === section ? "is-selected" : ""}`} draggable onDragStart={(event) => startDrag(event, index)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => dropItem(event, index)} onDragEnd={() => setDragIndex(null)}>
-                <button type="button" className="builder-section-select" onClick={() => { setSelectedSection(section); setMobilePanel("properties"); }} aria-current={selectedSection === section ? "true" : undefined}>
-                  <span className="builder-drag-grip" aria-hidden="true">⠿</span><span><small>{String(index + 1).padStart(2, "0")}</small>{section}</span>
-                </button>
-                <span className="builder-row-tools">
-                  <button type="button" aria-label={`Move ${section} up`} onClick={() => moveItem(index, index - 1)} disabled={index === 0}><ArrowUp size={13} /></button>
-                  <button type="button" aria-label={`Move ${section} down`} onClick={() => moveItem(index, index + 1)} disabled={index === state.page.sections.length - 1}><ArrowDown size={13} /></button>
+        <aside
+          className={`builder-panel builder-structure ${panelClass("structure")}`}
+        >
+          {mode === "page" ? (
+            <>
+              <div className="builder-panel-heading">
+                <div>
+                  <span className="builder-eyebrow">LAYOUT</span>
+                  <h3>On this page</h3>
+                </div>
+                <span className="builder-count">
+                  {state.page.sections.length.toString().padStart(2, "0")}
                 </span>
-              </div>)}
-              {!state.page.sections.length && <p className="builder-empty">Your page is ready for its first section.</p>}
-            </div>
-            <details className="builder-add-menu"><summary><span>＋</span> Add a section</summary><div className="builder-add-options">{sections.map((section) => <button key={section} type="button" onClick={() => addSection(section)}>{section}<span>{state.page.sections.includes(section) ? "On page" : "+"}</span></button>)}<button type="button" onClick={addCustomSection}>Custom text section <span>+</span></button></div></details>
-            <div className="builder-sidebar-foot"><span>DRAG TO REORDER</span><span>⌘Z TO UNDO</span></div>
-          </> : <>
-            <div className="builder-panel-heading"><div><span className="builder-eyebrow">QUESTION LIBRARY</span><h3>Field types</h3></div><span className="builder-count">09</span></div>
-            <p className="builder-panel-copy">Choose a field, then refine it in the inspector.</p>
-            <div className="builder-field-palette">{fieldTypes.map((item) => <button type="button" key={item.type} onClick={() => addField(item.type)}><span className="builder-palette-icon">{item.icon}</span><span>{item.label}</span><span className="builder-add-mark">＋</span></button>)}</div>
-            <div className="builder-tip"><WandSparkles size={14} /><span>Name and email are the attendee essentials. Add one required email field before publishing.</span></div>
-          </>}
+              </div>
+              <div className="builder-section-list" aria-label="Page sections">
+                {state.page.sections.map((section, index) => (
+                  <div
+                    key={section}
+                    className={`builder-section-row ${selectedSection === section ? "is-selected" : ""}`}
+                    draggable
+                    onDragStart={(event) => startDrag(event, index)}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => dropItem(event, index)}
+                    onDragEnd={() => setDragIndex(null)}
+                  >
+                    <button
+                      type="button"
+                      className="builder-section-select"
+                      onClick={() => {
+                        setSelectedSection(section);
+                        setMobilePanel("properties");
+                      }}
+                      aria-current={
+                        selectedSection === section ? "true" : undefined
+                      }
+                    >
+                      <span className="builder-drag-grip" aria-hidden="true">
+                        ⠿
+                      </span>
+                      <span>
+                        <small>{String(index + 1).padStart(2, "0")}</small>
+                        {section}
+                      </span>
+                    </button>
+                    <span className="builder-row-tools">
+                      <button
+                        type="button"
+                        aria-label={`Move ${section} up`}
+                        onClick={() => moveItem(index, index - 1)}
+                        disabled={index === 0}
+                      >
+                        <ArrowUp size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move ${section} down`}
+                        onClick={() => moveItem(index, index + 1)}
+                        disabled={index === state.page.sections.length - 1}
+                      >
+                        <ArrowDown size={13} />
+                      </button>
+                    </span>
+                  </div>
+                ))}
+                {!state.page.sections.length && (
+                  <p className="builder-empty">
+                    Your page is ready for its first section.
+                  </p>
+                )}
+              </div>
+              <details className="builder-add-menu">
+                <summary>
+                  <span>＋</span> Add a section
+                </summary>
+                <div className="builder-add-options">
+                  {sections.map((section) => (
+                    <button
+                      key={section}
+                      type="button"
+                      onClick={() => addSection(section)}
+                    >
+                      {section}
+                      <span>
+                        {state.page.sections.includes(section)
+                          ? "On page"
+                          : "+"}
+                      </span>
+                    </button>
+                  ))}
+                  <button type="button" onClick={addCustomSection}>
+                    Custom text section <span>+</span>
+                  </button>
+                </div>
+              </details>
+              <div className="builder-sidebar-foot">
+                <span>DRAG TO REORDER</span>
+                <span>⌘Z TO UNDO</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="builder-panel-heading">
+                <div>
+                  <span className="builder-eyebrow">QUESTION LIBRARY</span>
+                  <h3>Field types</h3>
+                </div>
+                <span className="builder-count">09</span>
+              </div>
+              <p className="builder-panel-copy">
+                Choose a field, then refine it in the inspector.
+              </p>
+              <div className="builder-field-palette">
+                {fieldTypes.map((item) => (
+                  <button
+                    type="button"
+                    key={item.type}
+                    onClick={() => addField(item.type)}
+                  >
+                    <span className="builder-palette-icon">{item.icon}</span>
+                    <span>{item.label}</span>
+                    <span className="builder-add-mark">＋</span>
+                  </button>
+                ))}
+              </div>
+              <div className="builder-tip">
+                <WandSparkles size={14} />
+                <span>
+                  Name and email are the attendee essentials. Add one required
+                  email field before publishing.
+                </span>
+              </div>
+            </>
+          )}
         </aside>
 
-        <section className={`builder-panel builder-canvas ${panelClass("canvas")}`} aria-label={mode === "page" ? "Live event page preview" : "Form layout canvas"}>
-          <div className="builder-canvas-toolbar"><div><span className="builder-eyebrow">{mode === "page" ? "LIVE CANVAS" : "FORM CANVAS"}</span><strong>{mode === "page" ? `${device[0].toUpperCase()}${device.slice(1)} preview` : "Attendee registration"}</strong></div><span className="builder-canvas-domain">eventra.events / {event.name ? event.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") : "your-event"}</span></div>
-          <div className={`builder-preview-well builder-device-${device}`}>
-            {mode === "page" ? <div className="builder-page-frame" key={`${device}-${template}`}>
-              <EventLandingRenderer event={eventPreview} preview sidePanel={<>
-                <h2>Choose your pass</h2>
-                {eventPreview.tickets.map((ticket) => <div className="ticket-option" key={ticket.id}><span><strong>{ticket.name}</strong><small>{ticket.remaining ?? ticket.capacity ?? 0} available · Free</small></span></div>)}
-                <h2 className="registration-panel-title">Save your seat</h2>
-                {state.form.map((field) => <div className="field builder-preview-field" key={field.id}><EventRegistrationFields fields={[field]} disabled /></div>)}
-                <button type="button" className="button-primary builder-preview-disabled" disabled>Complete free registration</button>
-              </>} /></div> : <div className="builder-form-canvas">
-              <div className="builder-form-intro"><span className="builder-eyebrow">REGISTRATION · {state.form.length} QUESTIONS</span><h2>{event.name || "Your event"}</h2><p>Reserve a place. Required questions are marked with an asterisk.</p></div>
-              <div className="builder-form-list">{state.form.map((field, index) => <div key={field.id} draggable onDragStart={(event) => startDrag(event, index)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => dropItem(event, index)} onDragEnd={() => setDragIndex(null)}><FieldPreview field={field} selected={currentField?.id === field.id} onSelect={() => { setSelectedFieldId(field.id); setMobilePanel("properties"); }} /></div>)}</div>
-              {validation.length > 0 && <div className="builder-validation"><strong>Before publishing</strong>{validation.map((error) => <p key={error}>{error}</p>)}</div>}
-              <button type="button" className="button-primary builder-form-submit" disabled={validation.length > 0}>Complete free registration <span>↗</span></button>
-            </div>}
+        <section
+          className={`builder-panel builder-canvas ${panelClass("canvas")}`}
+          aria-label={
+            mode === "page" ? "Live event page preview" : "Form layout canvas"
+          }
+        >
+          <div className="builder-canvas-toolbar">
+            <div>
+              <span className="builder-eyebrow">
+                {mode === "page" ? "LIVE CANVAS" : "FORM CANVAS"}
+              </span>
+              <strong>
+                {mode === "page"
+                  ? `${device[0].toUpperCase()}${device.slice(1)} preview`
+                  : "Attendee registration"}
+              </strong>
+            </div>
+            <span className="builder-canvas-domain">
+              eventra.events /{" "}
+              {event.name
+                ? event.name
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/(^-|-$)/g, "")
+                : "your-event"}
+            </span>
           </div>
-          <AnimatePresence>{notice && <motion.div className="builder-toast" role="status" initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: prefersReducedMotion ? 0 : motionTiming.quick, ease: motionEase.out }}><Check size={13} />{notice}</motion.div>}</AnimatePresence>
+          <div className={`builder-preview-well builder-device-${device}`}>
+            {mode === "page" ? (
+              <div className="builder-page-frame" key={`${device}-${template}`}>
+                <EventLandingRenderer
+                  event={eventPreview}
+                  preview
+                  sidePanel={
+                    <>
+                      <h2>Choose your pass</h2>
+                      {eventPreview.tickets.map((ticket) => (
+                        <div className="ticket-option" key={ticket.id}>
+                          <span>
+                            <strong>{ticket.name}</strong>
+                            <small>
+                              {ticket.remaining ?? ticket.capacity ?? 0}{" "}
+                              available · Free
+                            </small>
+                          </span>
+                        </div>
+                      ))}
+                      <h2 className="registration-panel-title">
+                        Save your seat
+                      </h2>
+                      {state.form.map((field) => (
+                        <div
+                          className="field builder-preview-field"
+                          key={field.id}
+                        >
+                          <EventRegistrationFields fields={[field]} disabled />
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="button-primary builder-preview-disabled"
+                        disabled
+                      >
+                        Complete free registration
+                      </button>
+                    </>
+                  }
+                />
+              </div>
+            ) : (
+              <div className="builder-form-canvas">
+                <div className="builder-form-intro">
+                  <span className="builder-eyebrow">
+                    REGISTRATION · {state.form.length} QUESTIONS
+                  </span>
+                  <h2>{event.name || "Your event"}</h2>
+                  <p>
+                    Reserve a place. Required questions are marked with an
+                    asterisk.
+                  </p>
+                </div>
+                <div className="builder-form-list">
+                  {state.form.map((field, index) => (
+                    <div
+                      key={field.id}
+                      draggable
+                      onDragStart={(event) => startDrag(event, index)}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => dropItem(event, index)}
+                      onDragEnd={() => setDragIndex(null)}
+                    >
+                      <FieldPreview
+                        field={field}
+                        selected={currentField?.id === field.id}
+                        onSelect={() => {
+                          setSelectedFieldId(field.id);
+                          setMobilePanel("properties");
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                {validation.length > 0 && (
+                  <div className="builder-validation">
+                    <strong>Before publishing</strong>
+                    {validation.map((error) => (
+                      <p key={error}>{error}</p>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="button-primary builder-form-submit"
+                  disabled={validation.length > 0}
+                >
+                  Complete free registration <span>↗</span>
+                </button>
+              </div>
+            )}
+          </div>
+          <AnimatePresence>
+            {notice && (
+              <motion.div
+                className="builder-toast"
+                role="status"
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : motionTiming.quick,
+                  ease: motionEase.out,
+                }}
+              >
+                <Check size={13} />
+                {notice}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </section>
 
-        <aside className={`builder-panel builder-inspector ${panelClass("properties")}`}>
-          {mode === "page" ? <>
-            <div className="builder-panel-heading"><div><span className="builder-eyebrow">DESIGN SYSTEM</span><h3>Page style</h3></div><LayoutTemplate size={16} /></div>
-            <div className="builder-template-cards" role="radiogroup" aria-label="Page template">
-              {templates.map((item) => <button key={item.id} type="button" role="radio" aria-checked={template === item.id} className={`builder-template-choice template-thumb-${item.id} ${template === item.id ? "is-selected" : ""}`} onClick={() => changePage({ template: item.id })}><span className="builder-template-art"><i /><i /><i /></span><span><strong>{item.name}</strong><small>{item.description}</small></span><span className="builder-template-check">{template === item.id ? "✓" : ""}</span></button>)}
-            </div>
-            <div className="builder-inspector-divider" />
-            {sectionIndex >= 0 ? <>
-              <div className="builder-panel-heading"><div><span className="builder-eyebrow">SELECTED SECTION</span><h3>Properties</h3></div><span className="builder-selection-dot" /></div>
-              <label className="builder-label" htmlFor="section-title">Section title</label><input id="section-title" className="builder-control" value={selectedSection} onChange={(event) => renameSection(event.target.value)} maxLength={60} />
-              <label className="builder-label" htmlFor="section-copy">Content</label><textarea id="section-copy" className="builder-control builder-control-area" value={state.page.content[selectedSection] ?? ""} maxLength={5000} onChange={(event) => changePage({ content: { ...state.page.content, [selectedSection]: event.target.value } })} placeholder="Add detail your guests will remember." />
-              <span className="builder-char-count">{(state.page.content[selectedSection] ?? "").length} / 5000</span>
+        <aside
+          className={`builder-panel builder-inspector ${panelClass("properties")}`}
+        >
+          {mode === "page" ? (
+            <>
+              <div className="builder-panel-heading">
+                <div>
+                  <span className="builder-eyebrow">DESIGN SYSTEM</span>
+                  <h3>Page style</h3>
+                </div>
+                <LayoutTemplate size={16} />
+              </div>
+              <div
+                className="builder-template-cards"
+                role="radiogroup"
+                aria-label="Page template"
+              >
+                {templates.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={template === item.id}
+                    className={`builder-template-choice template-thumb-${item.id} ${template === item.id ? "is-selected" : ""}`}
+                    onClick={() => changePage({ template: item.id })}
+                  >
+                    <span className="builder-template-art">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span>
+                      <strong>{item.name}</strong>
+                      <small>{item.description}</small>
+                    </span>
+                    <span className="builder-template-check">
+                      {template === item.id ? "✓" : ""}
+                    </span>
+                  </button>
+                ))}
+              </div>
               <div className="builder-inspector-divider" />
-              <label className="builder-label" htmlFor="page-headline">Hero headline</label><input id="page-headline" className="builder-control" value={state.page.headline} maxLength={140} onChange={(event) => changePage({ headline: event.target.value })} />
-              <label className="builder-label" htmlFor="page-highlights">Highlights <small>One per line</small></label><textarea id="page-highlights" className="builder-control builder-control-area builder-highlights-control" value={state.page.highlights.join("\n")} onChange={(event) => changePage({ highlights: event.target.value.split("\n").slice(0, 8).map((value) => value.slice(0, 160)) })} placeholder="Good people, good ideas, one room." />
-              <label className="builder-label" htmlFor="page-accent">Accent color</label><div className="builder-color-control"><input id="page-accent" type="color" value={themeColor} onChange={(event) => onThemeChange(event.target.value)} /><code>{themeColor.toUpperCase()}</code></div>
-              {sectionIndex >= 0 && <button type="button" className="builder-remove-action" onClick={() => { const removed = selectedSection; changePage({ sections: state.page.sections.filter((section) => section !== removed) }); setSelectedSection(state.page.sections.find((section) => section !== removed) ?? ""); setNotice("Section removed"); }}>Remove section</button>}
-            </> : <p className="builder-empty">Select a section to edit its content and layout.</p>}
-          </> : <>
-            <div className="builder-panel-heading"><div><span className="builder-eyebrow">QUESTION SETTINGS</span><h3>Properties</h3></div>{currentField && <span className="builder-count">{state.form.indexOf(currentField) + 1}/{state.form.length}</span>}</div>
-            {currentField ? <>
-              <label className="builder-label" htmlFor="field-label">Question label</label><input id="field-label" className="builder-control" value={currentField.label} onChange={(event) => updateField({ label: event.target.value.slice(0, 80) })} maxLength={80} autoComplete="off" />
-              <label className="builder-label" htmlFor="field-type">Response type</label><select id="field-type" className="builder-control" value={currentField.type} onChange={(event) => updateField({ type: event.target.value as BuilderField["type"], options: ["select", "radio", "checkbox"].includes(event.target.value) ? (currentField.options.length ? currentField.options : ["First option", "Second option"]) : [] })}>{fieldTypes.map((item) => <option key={item.type} value={item.type}>{item.label}</option>)}</select>
-              {["select", "radio", "checkbox"].includes(currentField.type) && <><label className="builder-label" htmlFor="field-options">Response options <small>One per line</small></label><textarea id="field-options" className="builder-control builder-control-area" value={currentField.options.join("\n")} onChange={(event) => updateField({ options: event.target.value.split("\n").slice(0, 30).map((value) => value.trim().slice(0, 80)).filter(Boolean) })} placeholder="First option\nSecond option" /><span className="builder-char-count">{currentField.options.length} / 30 options</span></>}
-              <label className="builder-required-setting"><input type="checkbox" checked={currentField.required} onChange={(event) => updateField({ required: event.target.checked })} /><span><strong>Required field</strong><small>Attendees need to answer before registering.</small></span></label>
-              <div className="builder-inspector-divider" />
-              <div className="builder-field-actions"><button type="button" className="builder-quiet-action" onClick={() => { const copy = { ...currentField, id: crypto.randomUUID(), label: `${currentField.label} (copy)` }; const next = [...state.form]; next.splice(state.form.indexOf(currentField) + 1, 0, copy); changeForm(next); setSelectedFieldId(copy.id); setNotice("Question duplicated"); }}><Copy size={14} /> Duplicate</button><button type="button" className="builder-remove-action" disabled={state.form.length <= 2} onClick={() => { const next = state.form.filter((field) => field.id !== currentField.id); changeForm(next); setSelectedFieldId(next[Math.max(0, state.form.indexOf(currentField) - 1)]?.id ?? ""); setNotice("Question removed"); }}>Remove question</button></div>
-            </> : <p className="builder-empty">Add a question from the field library to get started.</p>}
-          </>}
+              {sectionIndex >= 0 ? (
+                <>
+                  <div className="builder-panel-heading">
+                    <div>
+                      <span className="builder-eyebrow">SELECTED SECTION</span>
+                      <h3>Properties</h3>
+                    </div>
+                    <span className="builder-selection-dot" />
+                  </div>
+                  <label className="builder-label" htmlFor="section-title">
+                    Section title
+                  </label>
+                  <input
+                    id="section-title"
+                    className="builder-control"
+                    value={selectedSection}
+                    onChange={(event) => renameSection(event.target.value)}
+                    maxLength={60}
+                  />
+                  <label className="builder-label" htmlFor="section-copy">
+                    Content
+                  </label>
+                  <textarea
+                    id="section-copy"
+                    className="builder-control builder-control-area"
+                    value={state.page.content[selectedSection] ?? ""}
+                    maxLength={5000}
+                    onChange={(event) =>
+                      changePage({
+                        content: {
+                          ...state.page.content,
+                          [selectedSection]: event.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Add detail your guests will remember."
+                  />
+                  <span className="builder-char-count">
+                    {(state.page.content[selectedSection] ?? "").length} / 5000
+                  </span>
+                  <div className="builder-inspector-divider" />
+                  <label className="builder-label" htmlFor="page-headline">
+                    Hero headline
+                  </label>
+                  <input
+                    id="page-headline"
+                    className="builder-control"
+                    value={state.page.headline}
+                    maxLength={140}
+                    onChange={(event) =>
+                      changePage({ headline: event.target.value })
+                    }
+                  />
+                  <label className="builder-label" htmlFor="page-highlights">
+                    Highlights <small>One per line</small>
+                  </label>
+                  <textarea
+                    id="page-highlights"
+                    className="builder-control builder-control-area builder-highlights-control"
+                    value={state.page.highlights.join("\n")}
+                    onChange={(event) =>
+                      changePage({
+                        highlights: event.target.value
+                          .split("\n")
+                          .slice(0, 8)
+                          .map((value) => value.slice(0, 160)),
+                      })
+                    }
+                    placeholder="Good people, good ideas, one room."
+                  />
+                  <label className="builder-label" htmlFor="page-accent">
+                    Accent color
+                  </label>
+                  <div className="builder-color-control">
+                    <input
+                      id="page-accent"
+                      type="color"
+                      value={themeColor}
+                      onChange={(event) => onThemeChange(event.target.value)}
+                    />
+                    <code>{themeColor.toUpperCase()}</code>
+                  </div>
+                  {sectionIndex >= 0 && (
+                    <button
+                      type="button"
+                      className="builder-remove-action"
+                      onClick={() => {
+                        const removed = selectedSection;
+                        changePage({
+                          sections: state.page.sections.filter(
+                            (section) => section !== removed,
+                          ),
+                        });
+                        setSelectedSection(
+                          state.page.sections.find(
+                            (section) => section !== removed,
+                          ) ?? "",
+                        );
+                        setNotice("Section removed");
+                      }}
+                    >
+                      Remove section
+                    </button>
+                  )}
+                </>
+              ) : (
+                <p className="builder-empty">
+                  Select a section to edit its content and layout.
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="builder-panel-heading">
+                <div>
+                  <span className="builder-eyebrow">QUESTION SETTINGS</span>
+                  <h3>Properties</h3>
+                </div>
+                {currentField && (
+                  <span className="builder-count">
+                    {state.form.indexOf(currentField) + 1}/{state.form.length}
+                  </span>
+                )}
+              </div>
+              {currentField ? (
+                <>
+                  <label className="builder-label" htmlFor="field-label">
+                    Question label
+                  </label>
+                  <input
+                    id="field-label"
+                    className="builder-control"
+                    value={currentField.label}
+                    onChange={(event) =>
+                      updateField({ label: event.target.value.slice(0, 80) })
+                    }
+                    maxLength={80}
+                    autoComplete="off"
+                  />
+                  <label className="builder-label" htmlFor="field-type">
+                    Response type
+                  </label>
+                  <select
+                    id="field-type"
+                    className="builder-control"
+                    value={currentField.type}
+                    onChange={(event) =>
+                      updateField({
+                        type: event.target.value as BuilderField["type"],
+                        options: ["select", "radio", "checkbox"].includes(
+                          event.target.value,
+                        )
+                          ? currentField.options.length
+                            ? currentField.options
+                            : ["First option", "Second option"]
+                          : [],
+                      })
+                    }
+                  >
+                    {fieldTypes.map((item) => (
+                      <option key={item.type} value={item.type}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="builder-label" htmlFor="field-role">
+                    Attendee identity
+                  </label>
+                  <select
+                    id="field-role"
+                    className="builder-control"
+                    value={currentField.identityRole ?? "none"}
+                    onChange={(event) =>
+                      updateField({
+                        identityRole: event.target.value as NonNullable<
+                          BuilderField["identityRole"]
+                        >,
+                      })
+                    }
+                  >
+                    <option value="none">Additional response</option>
+                    <option value="name">Attendee name</option>
+                    <option value="email">Attendee email</option>
+                    <option value="phone">Attendee phone</option>
+                  </select>
+                  {["select", "radio", "checkbox"].includes(
+                    currentField.type,
+                  ) && (
+                    <>
+                      <label className="builder-label" htmlFor="field-options">
+                        Response options <small>One per line</small>
+                      </label>
+                      <textarea
+                        id="field-options"
+                        className="builder-control builder-control-area"
+                        value={currentField.options.join("\n")}
+                        onChange={(event) =>
+                          updateField({
+                            options: event.target.value
+                              .split("\n")
+                              .slice(0, 30)
+                              .map((value) => value.trim().slice(0, 80))
+                              .filter(Boolean),
+                          })
+                        }
+                        placeholder="First option\nSecond option"
+                      />
+                      <span className="builder-char-count">
+                        {currentField.options.length} / 30 options
+                      </span>
+                    </>
+                  )}
+                  <label className="builder-required-setting">
+                    <input
+                      type="checkbox"
+                      checked={currentField.required}
+                      onChange={(event) =>
+                        updateField({ required: event.target.checked })
+                      }
+                    />
+                    <span>
+                      <strong>Required field</strong>
+                      <small>
+                        Attendees need to answer before registering.
+                      </small>
+                    </span>
+                  </label>
+                  <div className="builder-inspector-divider" />
+                  <div className="builder-field-actions">
+                    <button
+                      type="button"
+                      className="builder-quiet-action"
+                      onClick={() => {
+                        const copy = {
+                          ...currentField,
+                          id: crypto.randomUUID(),
+                          label: `${currentField.label} (copy)`,
+                        };
+                        const next = [...state.form];
+                        next.splice(
+                          state.form.indexOf(currentField) + 1,
+                          0,
+                          copy,
+                        );
+                        changeForm(next);
+                        setSelectedFieldId(copy.id);
+                        setNotice("Question duplicated");
+                      }}
+                    >
+                      <Copy size={14} /> Duplicate
+                    </button>
+                    <button
+                      type="button"
+                      className="builder-remove-action"
+                      disabled={state.form.length <= 2}
+                      onClick={() => {
+                        const next = state.form.filter(
+                          (field) => field.id !== currentField.id,
+                        );
+                        changeForm(next);
+                        setSelectedFieldId(
+                          next[
+                            Math.max(0, state.form.indexOf(currentField) - 1)
+                          ]?.id ?? "",
+                        );
+                        setNotice("Question removed");
+                      }}
+                    >
+                      Remove question
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="builder-empty">
+                  Add a question from the field library to get started.
+                </p>
+              )}
+            </>
+          )}
         </aside>
       </div>
     </section>

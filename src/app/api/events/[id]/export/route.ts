@@ -17,10 +17,11 @@ export async function GET(
   });
   if (!event)
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
-  const participants = await db.registration.findMany({
-    where: { eventId: id },
-    include: { ticket: { select: { name: true } }, answers: true },
-    orderBy: { createdAt: "asc" },
+  const fields = await db.registrationAnswer.findMany({
+    where: { registration: { eventId: id } },
+    distinct: ["fieldId"],
+    select: { fieldId: true, label: true },
+    orderBy: { fieldId: "asc" },
   });
   const columns = [
     "Registration ID",
@@ -29,23 +30,60 @@ export async function GET(
     "Phone",
     "Ticket",
     "Registered at",
-    ...Array.from(
-      new Set(participants.flatMap((p) => p.answers.map((a) => a.label))),
-    ),
+    ...fields.map((field) => `${field.label} [${field.fieldId}]`),
   ];
-  const rows = participants.map((p) => [
-    p.publicId,
-    p.fullName,
-    p.email,
-    p.phone,
-    p.ticket.name,
-    p.createdAt.toISOString(),
-    ...columns
-      .slice(6)
-      .map((label) => p.answers.find((a) => a.label === label)?.value ?? ""),
-  ]);
-  const csv = toCsv([columns, ...rows]);
-  return new Response(`\uFEFF${csv}`, {
+  const startedAt = new Date();
+  let cursor: string | undefined;
+  let first = true;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        if (first) {
+          controller.enqueue(
+            new TextEncoder().encode(`\uFEFF${toCsv([columns])}\r\n`),
+          );
+          first = false;
+        }
+        const participants = await db.registration.findMany({
+          where: { eventId: id, createdAt: { lte: startedAt } },
+          include: { ticket: { select: { name: true } }, answers: true },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          take: 250,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        });
+        if (!participants.length) {
+          controller.close();
+          return;
+        }
+        cursor = participants.at(-1)?.id;
+        const rows = participants.map((participant) => {
+          const answers = new Map(
+            participant.answers.map((answer) => [
+              answer.fieldId,
+              answer.valueJson == null
+                ? answer.value
+                : Array.isArray(answer.valueJson)
+                  ? answer.valueJson.join(", ")
+                  : String(answer.valueJson),
+            ]),
+          );
+          return [
+            participant.publicId,
+            participant.fullName,
+            participant.email,
+            participant.phone,
+            participant.ticket.name,
+            participant.createdAt.toISOString(),
+            ...fields.map((field) => answers.get(field.fieldId) ?? ""),
+          ];
+        });
+        controller.enqueue(new TextEncoder().encode(`${toCsv(rows)}\r\n`));
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+  });
+  return new Response(stream, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${event.slug}-participants.csv"`,
