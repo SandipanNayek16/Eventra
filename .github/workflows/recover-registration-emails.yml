@@ -1,0 +1,27 @@
+name: Recover registration emails
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: registration-email-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: ${{ vars.EVENTRA_CRON_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Recover a bounded email batch
+        env:
+          CRON_URL: ${{ vars.EVENTRA_CRON_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$CRON_SECRET"
+          curl --fail --silent --show-error \
+            --max-time 15 --retry 1 --retry-delay 2 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$CRON_URL?limit=3"

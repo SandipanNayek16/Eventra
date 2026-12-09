@@ -13,7 +13,7 @@ function isAuthorized(request: Request) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-export async function POST(request: Request) {
+async function run(request: Request) {
   if (!process.env.CRON_SECRET)
     return NextResponse.json(
       { error: "Email recovery is not configured." },
@@ -26,9 +26,12 @@ export async function POST(request: Request) {
     );
   const limit = Number(new URL(request.url).searchParams.get("limit") ?? "50");
   const result = await recoverRegistrationEmails(
-    Number.isFinite(limit) ? Math.max(1, Math.min(100, Math.trunc(limit))) : 50,
+    Number.isFinite(limit) ? Math.max(1, Math.min(3, Math.trunc(limit))) : 3,
   );
   return NextResponse.json(result, {
     headers: { "Cache-Control": "no-store" },
   });
 }
+
+export const GET = run;
+export const POST = run;

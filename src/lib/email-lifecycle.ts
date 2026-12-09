@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { sendRegistrationConfirmation } from "@/lib/email";
 import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
+import { registrationPresentationSchema } from "@/lib/publication";
 
 const maxAttempts = 5;
 const leaseMilliseconds = 90_000;
@@ -106,22 +107,40 @@ export async function deliverRegistrationEmail(
   const registration = await db.registration.findUnique({
     where: { id: registrationId },
     include: {
-      event: {
-        select: { name: true, startsAt: true, venue: true, timeZone: true },
-      },
+      event: { select: { name: true, slug: true, startsAt: true, endsAt: true, venue: true, timeZone: true, organizerName: true, organizerEmail: true, organizerPhone: true, publishedRevision: true } },
       ticket: { select: { name: true } },
     },
   });
   if (!registration) return { status: "failed" as const, safeError: "Registration no longer exists." };
 
+  const storedPresentation = registrationPresentationSchema.safeParse(
+    registration.presentationSnapshot,
+  );
+  const presentation = storedPresentation.success
+    ? storedPresentation.data
+    : {
+        eventName: registration.event.name,
+        eventSlug: registration.event.slug,
+        publishedRevision: registration.event.publishedRevision ?? 1,
+        startsAt: registration.event.startsAt.toISOString(),
+        endsAt: registration.event.endsAt.toISOString(),
+        timeZone: registration.event.timeZone,
+        venue: registration.event.venue,
+        bannerUrl: null,
+        organizerName: registration.event.organizerName,
+        organizerEmail: registration.event.organizerEmail,
+        organizerPhone: registration.event.organizerPhone,
+        ticketName: registration.ticket.name,
+      };
+
   const outcome = await sendRegistrationConfirmation({
     to: registration.email,
     name: registration.fullName,
-    eventName: registration.event.name,
-    startsAt: registration.event.startsAt,
-    timeZone: registration.event.timeZone,
-    venue: registration.event.venue,
-    ticket: registration.ticket.name,
+    eventName: presentation.eventName,
+    startsAt: new Date(presentation.startsAt),
+    timeZone: presentation.timeZone,
+    venue: presentation.venue,
+    ticket: presentation.ticketName,
     publicId: registration.publicId,
   });
   const status = outcome.status;
@@ -159,7 +178,7 @@ export async function deliverRegistrationEmail(
   return { status, safeError } as const;
 }
 
-export async function recoverRegistrationEmails(limit = 50) {
+export async function recoverRegistrationEmails(limit = 3) {
   if (!hasEmailProvider()) return { scanned: 0, accepted: 0, failed: 0 };
   const now = new Date();
   await withSqliteWriteQueue("database", () =>
@@ -194,15 +213,15 @@ export async function recoverRegistrationEmails(limit = 50) {
       ],
     },
     orderBy: { createdAt: "asc" },
-    take: Math.max(1, Math.min(100, limit)),
+    take: Math.max(1, Math.min(3, limit)),
     select: { id: true },
   });
-  let accepted = 0;
-  let failed = 0;
-  for (const registration of registrations) {
-    const result = await deliverRegistrationEmail(registration.id);
-    if (result.status === "accepted") accepted += 1;
-    if (result.status === "failed") failed += 1;
-  }
+  const outcomes = await Promise.all(
+    registrations.map((registration) =>
+      deliverRegistrationEmail(registration.id),
+    ),
+  );
+  const accepted = outcomes.filter((result) => result.status === "accepted").length;
+  const failed = outcomes.filter((result) => result.status === "failed").length;
   return { scanned: registrations.length, accepted, failed };
 }

@@ -13,16 +13,17 @@ Updated: 2026-12-09
 | Tickets, publishing and registration | Implemented; SQLite tested | Versioned presentation snapshots, stale-save protection, idempotent registration and atomic capacity reservations. PostgreSQL concurrency is not verified. |
 | Email and confirmation | Implemented; provider unverified | Lifecycle states, retry/recovery endpoint and private minimal confirmation page. No live Resend verification. |
 | Security and rate limiting | Local checks passed | Tenant-scoped operations, validated inputs, trusted proxy header opt-in, database-backed limits. Hosted ingress behavior is not verified. |
-| Quality checks | Passed locally | Clean install, lint, typecheck, 23 unit tests, production build, 6 Playwright tests, Prisma validation, 7 SQLite migrations, npm audit with no vulnerabilities. |
-| Responsive review | Passed with limits | 110 observations across 10 routes and 11 viewport widths; this is not a full accessibility or device lab audit. |
-| Production deployment | Not deployed | No PostgreSQL, hosting, Cloudinary or Resend configuration was available. |
+| Quality checks | Passed locally | Lint, typecheck, 30 unit tests, production build, all 9 E2E scenarios across the full run and visual rerun, Prisma validation, 8 fresh SQLite migrations, npm audit with no vulnerabilities. |
+| Responsive review | Passed with limits | 121 observations across 11 routes and 11 viewport widths; no detected overflow, unlabeled visible controls, browser errors, or failed application requests. This is not a full accessibility or device-lab audit. |
+| Reviewer demo | Implemented; locally tested | Idempotent `npm run db:seed` creates fictional organization accounts and sample event/registration data in isolated `prisma/demo.db`. |
+| Production deployment | Not deployed | Production build server smoke passed locally. No hosted database, hosting, Cloudinary or Resend configuration was available. |
 
 ## Remaining features
 
 - Structured typed landing-page content and multiple image/video gallery.
 - Downloadable QR tickets and database-derived analytics charts.
-- Demo seed and reviewer credentials; optional platform administrator.
+- Optional platform administrator.
 - PostgreSQL migration/data transfer, live provider verification and hosting.
 - Full WCAG/screen-reader, Lighthouse/Core Web Vitals and production load testing.
 
-See [assignment compliance](docs/ASSIGNMENT_COMPLIANCE.md), [audit remediation](docs/INDEPENDENT_AUDIT_REMEDIATION.md), and [test results](docs/TEST_RESULTS.md).
+See [assignment compliance](docs/ASSIGNMENT_COMPLIANCE.md), [V3 final audit](docs/V3_FINAL_RELEASE_AUDIT.md), and [test results](docs/TEST_RESULTS.md). Note that `prisma/dev.db` was reset during audit; its previous local data had no backup. Use the separately seeded reviewer DB or recreate development data.

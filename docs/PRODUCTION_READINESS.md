@@ -1,29 +1,35 @@
-# EVENTRA production readiness
+# EVENTRA release readiness
 
-**Decision:** Ready for local assignment review. A public production release is not certified.
+**Decision:** ready for local assignment review; production release is not certified.
 
 ## Verified locally
 
 | Area | Status |
 |---|---|
-| Clean install, lint, typecheck | Passed; run `npm run db:generate` after `npm ci`. |
-| Unit tests | 23 tests passed across 5 files. |
+| Lint and typecheck | Passed. |
+| Unit tests | 30 tests passed across 7 files. |
 | Production build | Passed. |
-| Playwright E2E | 6 tests passed, including builder, public registration, tenant checks and final-seat concurrency. |
-| Responsive browser sweep | 110 observations across 10 routes and 11 viewport sizes; no recorded app errors or visible unlabeled controls. |
-| SQLite migrations | 7 tracked migrations; local database up to date. |
+| End-to-end tests | All 9 cases passed across the complete run and isolated visual-sweep rerun. |
+| Browser sweep | 121 route/viewport observations across 11 routes and 11 viewport widths; zero overflow, unlabeled visible controls, browser errors, or failed application responses. |
+| SQLite migration path | All 8 migrations applied and status verified on a fresh isolated SQLite database. |
+| Demo data | Idempotent seed passed twice against a dedicated database. |
 | Dependency audit | `npm audit --audit-level=moderate`: 0 vulnerabilities. |
+| Production runtime | Separately started built app; homepage, seeded public event, and its API returned HTTP 200. |
 
 ## Not production-verified
 
-- PostgreSQL/Neon schema migration, data transfer, pooling and concurrency behavior.
-- Vercel or other hosted deployment, HTTPS/proxy configuration, backups, monitoring and restore procedures.
-- Resend email delivery, bounce/webhook handling and provider-side idempotency behavior.
-- Cloudinary upload and durable media delivery.
-- Full WCAG 2.2 AA, screen-reader and real-device review; Lighthouse/Core Web Vitals and production load testing.
+- PostgreSQL or multi-instance behavior. SQLite remains the reviewed database.
+- Hosted deployment, persistent-volume configuration, backups and restore.
+- Resend delivery/retry and Cloudinary production uploads; no provider credentials were supplied.
+- GitHub Actions email recovery is committed but inactive until `EVENTRA_CRON_URL` and `CRON_SECRET` are configured.
+- Full WCAG/screen-reader, Lighthouse/Core Web Vitals, real-device graphics and load testing.
 
-## Incomplete scope
+## Incomplete features
 
-The builder has curated independent heading/body font controls and shared preview/public rendering. Landing page copy sections remain mostly text-based; full typed schedule, speaker, sponsor, FAQ, venue and contact editors plus multi-image gallery/video are still incomplete. QR ticket download, real analytics charts, reviewer seed credentials and platform administrator are also not implemented. The assignment's core event creation, builder, form, publishing and registration paths are locally exercised; bonus scope is not complete.
+Typed schedule/speaker/sponsor/FAQ/venue/contact editing, QR ticket download, real analytics charts, multi-image gallery/video, and platform admin remain unimplemented. The registration form and event builder core workflows, historical form/presentation snapshots, and CSV export are implemented and locally exercised.
 
-See [the full remediation audit](INDEPENDENT_AUDIT_REMEDIATION.md) and [actual test results](TEST_RESULTS.md).
+## Local development database note
+
+During the V3 audit, `prisma/dev.db` was reset by an incorrectly targeted diagnostic command. No backup copy was present in the checkout; its previous local data could not be restored. The schema is present, but that database's former records are lost. Reviewer data is available separately in `prisma/demo.db` after running `npm run db:seed`.
+
+See [V3 final audit](V3_FINAL_RELEASE_AUDIT.md) and [actual test results](TEST_RESULTS.md).

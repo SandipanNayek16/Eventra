@@ -22,6 +22,14 @@ const escapeHtml = (value: string) =>
   });
 
 export async function sendRegistrationConfirmation(input: Confirmation) {
+  if (
+    process.env.NODE_ENV !== "production" &&
+    process.env.EVENTRA_TEST_EMAIL_TRANSPORT === "1"
+  )
+    return {
+      status: "accepted" as const,
+      providerMessageId: `test-${input.publicId}`,
+    };
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!apiKey || !from) return { status: "skipped" as const };

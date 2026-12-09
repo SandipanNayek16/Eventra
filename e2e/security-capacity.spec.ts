@@ -339,6 +339,112 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
         })
       ).status(),
     ).toBe(200);
+    expect((await anonymous.get(assetUrl)).status()).toBe(200);
+
+    const replacementImage = await owner.post("/api/uploads", {
+      multipart: {
+        file: { name: "replacement.png", mimeType: "image/png", buffer: imageBytes },
+      },
+    });
+    expect(replacementImage.status()).toBe(201);
+    const { url: replacementUrl } = await replacementImage.json();
+    const publishedA = (await (await owner.get(`/api/events/${eventId}`)).json()).event;
+    const draftMedia = await patchOwnedEvent(owner, eventId, {
+      ...eventWithOwnedImage,
+      expectedRevision: publishedA.revision,
+      bannerUrl: replacementUrl,
+    });
+    expect(draftMedia.status()).toBe(200);
+    expect((await anonymous.get(assetUrl)).status()).toBe(200);
+    expect((await anonymous.get(replacementUrl)).status()).toBe(404);
+    expect((await other.get(replacementUrl)).status()).toBe(404);
+
+    expect(
+      (
+        await owner.post(`/api/events/${eventId}/publish`, {
+          data: { published: true },
+        })
+      ).status(),
+    ).toBe(200);
+    expect((await anonymous.get(assetUrl)).status()).toBe(404);
+    expect((await anonymous.get(replacementUrl)).status()).toBe(200);
+    // Once the asset is in the published snapshot it is intentionally public.
+    expect((await other.get(replacementUrl)).status()).toBe(200);
+    expect(
+      (
+        await owner.post(`/api/events/${eventId}/publish`, {
+          data: { published: false },
+        })
+      ).status(),
+    ).toBe(200);
+    expect((await anonymous.get(replacementUrl)).status()).toBe(404);
+    expect(
+      (
+        await owner.post(`/api/events/${eventId}/publish`, {
+          data: { published: true },
+        })
+      ).status(),
+    ).toBe(200);
+    const availabilityUrl = `/api/public/events/${slug}`;
+    expect((await (await anonymous.get(availabilityUrl)).json()).event.availability).toMatchObject({
+      canRegister: true,
+      reason: null,
+    });
+    const operationalBase = {
+      ...eventWithOwnedImage,
+      registrationOpens: null,
+      registrationCloses: null,
+    };
+    const opensTomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    expect(
+      (
+        await patchOwnedEvent(owner, eventId, {
+          ...operationalBase,
+          registrationOpens: opensTomorrow,
+        })
+      ).status(),
+    ).toBe(200);
+    expect((await (await anonymous.get(availabilityUrl)).json()).event.availability).toMatchObject({
+      canRegister: false,
+      reason: "not-open",
+    });
+    expect(
+      (
+        await anonymous.post(`/api/public/events/${slug}/register`, {
+          headers: { "x-real-ip": "198.51.100.18" },
+          data: { ticketId: openTicketId, answers: validAnswers("opens@example.test") },
+        })
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await patchOwnedEvent(owner, eventId, {
+          ...operationalBase,
+          registrationCloses: new Date(Date.now() - 1000).toISOString(),
+        })
+      ).status(),
+    ).toBe(200);
+    expect((await (await anonymous.get(availabilityUrl)).json()).event.availability).toMatchObject({
+      canRegister: false,
+      reason: "registration-ended",
+    });
+    expect(
+      (
+        await patchOwnedEvent(owner, eventId, {
+          ...operationalBase,
+          startsAt: new Date(Date.now() - 60_000).toISOString(),
+          endsAt: new Date(Date.now() + 60_000).toISOString(),
+        })
+      ).status(),
+    ).toBe(200);
+    const draftDateAvailability = (await (await anonymous.get(availabilityUrl)).json()).event;
+    expect(draftDateAvailability.startsAt).toBe(future.toISOString());
+    expect(draftDateAvailability.availability.canRegister).toBe(true);
+    expect(
+      (
+        await patchOwnedEvent(owner, eventId, operationalBase)
+      ).status(),
+    ).toBe(200);
     const publishedRevision = await owner.get(`/api/events/${eventId}`);
     const publishedEventData = (await publishedRevision.json()).event;
     const draftEdit = {

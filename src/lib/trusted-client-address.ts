@@ -19,3 +19,10 @@ export function clientAddress(request: Request) {
     return null;
   }
 }
+
+export function trustedAddressUnavailable(
+  request: Request,
+  production = process.env.NODE_ENV === "production",
+) {
+  return production && clientAddress(request) === null;
+}

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getOrganization, hasValidOrigin } from "@/lib/session";
+import { publishedMediaReferences } from "@/lib/publication";
 
 const actionSchema = z.object({
   expectedRevision: z.number().int().min(1).optional(),
@@ -104,6 +105,10 @@ export async function POST(
                 publishedPageConfig: event.pageConfig as Prisma.InputJsonValue,
                 publishedFormConfig: event.formConfig as Prisma.InputJsonValue,
                 publishedEventConfig: presentation as Prisma.InputJsonValue,
+                publishedMediaRefs: publishedMediaReferences(
+                  presentation,
+                ) as Prisma.InputJsonValue,
+                publishedFormVersion: { increment: 1 },
               }
             : {}),
         },

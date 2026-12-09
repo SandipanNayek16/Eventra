@@ -1,34 +1,12 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { db } from "@/lib/db";
 import {
   migrateLegacyFormConfig,
   registrationFormSchema,
 } from "@/lib/validation";
+import { publishedPresentationSchema } from "@/lib/publication";
+import { registrationAvailability } from "@/lib/registration-availability";
 
-const publishedPresentationSchema = z.object({
-  name: z.string(),
-  description: z.string(),
-  category: z.string(),
-  venue: z.string(),
-  mode: z.string(),
-  organizerName: z.string(),
-  organizerEmail: z.string(),
-  organizerPhone: z.string(),
-  organizationName: z.string(),
-  organizationLogoUrl: z.string().nullable(),
-  startsAt: z.string().datetime(),
-  endsAt: z.string().datetime(),
-  timeZone: z.string(),
-  registrationOpens: z.string().datetime().nullable(),
-  registrationCloses: z.string().datetime().nullable(),
-  bannerUrl: z.string().nullable(),
-  logoUrl: z.string().nullable(),
-  themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-  pageConfig: z.unknown(),
-  formConfig: z.unknown(),
-  tickets: z.array(z.object({ id: z.string(), name: z.string() })),
-});
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ slug: string }> },
@@ -79,15 +57,28 @@ export async function GET(
   const operationalTicketById = new Map(
     event.tickets.map((ticket) => [ticket.id, ticket]),
   );
+  const eventRemaining = Math.max(0, event.capacity - event.registrationsCount);
   const ticketChoices = presentation.tickets.map((ticket) => {
     const operational = operationalTicketById.get(ticket.id);
     return {
       id: ticket.id,
       name: ticket.name,
       remaining: operational
-        ? Math.max(0, operational.capacity - operational.sold)
+        ? Math.min(eventRemaining, Math.max(0, operational.capacity - operational.sold))
         : 0,
     };
+  });
+  const now = new Date();
+  const availability = registrationAvailability({
+    now,
+    published: event.isPublished,
+    cancelled: event.isCancelled,
+    manuallyClosed: event.isClosed,
+    startsAt: presentation.startsAt,
+    registrationOpens: event.registrationOpens,
+    registrationCloses: event.registrationCloses,
+    eventRemaining,
+    ticketRemaining: ticketChoices.map((ticket) => ticket.remaining),
   });
   return NextResponse.json({
     event: {
@@ -104,8 +95,9 @@ export async function GET(
       startsAt: presentation.startsAt,
       endsAt: presentation.endsAt,
       timeZone: presentation.timeZone,
-      registrationOpens: presentation.registrationOpens,
-      registrationCloses: presentation.registrationCloses,
+      // Registration windows are operational controls and remain live.
+      registrationOpens: availability.registrationOpens,
+      registrationCloses: availability.registrationCloses,
       bannerUrl: presentation.bannerUrl,
       logoUrl: presentation.logoUrl,
       themeColor: presentation.themeColor,
@@ -123,7 +115,8 @@ export async function GET(
         logoUrl: presentation.organizationLogoUrl,
       },
       tickets: ticketChoices,
-      eventRemaining: Math.max(0, event.capacity - event.registrationsCount),
+      eventRemaining: availability.remainingSeats,
+      availability,
     },
   });
 }

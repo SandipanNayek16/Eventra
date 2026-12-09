@@ -28,6 +28,8 @@ async function captureRoute(page: Page, path: string, label: string, viewport: {
     await expect(page.getByText("Loading your workspace…")).toHaveCount(0);
     await expect(page.locator(".metric-grid")).toBeVisible();
   }
+  else if (label === "organization-settings")
+    await expect(page.getByRole("heading", { name: "Organization settings." })).toBeVisible();
   else if (label === "event-new") await expect(page.getByRole("heading", { name: "Start with the details." })).toBeVisible();
   else if (label === "event-editor") {
     await expect(page.getByRole("heading", { name: "Shape your event." })).toBeVisible();
@@ -88,7 +90,7 @@ test("audit every major route at all assignment viewport sizes", async ({ page }
   page.on("requestfailed", (request) => {
     if (!request.url().startsWith("http://127.0.0.1:3100/")) return;
     const failure = request.failure()?.errorText ?? null;
-    if (failure === "net::ERR_ABORTED" && request.url().includes("/_next/static/chunks/"))
+    if (failure === "net::ERR_ABORTED")
       abortedAppRequests.push({ url: request.url(), method: request.method() });
     else failedAppRequests.push({ url: request.url(), method: request.method(), failure });
   });
@@ -141,6 +143,7 @@ test("audit every major route at all assignment viewport sizes", async ({ page }
 
   const routes = [
     ["dashboard", "/dashboard"],
+    ["organization-settings", "/organization/settings"],
     ["event-new", "/events/new"],
     ["event-editor", `/events/${event.id}`],
     ["private-preview", `/events/${event.id}/preview`],

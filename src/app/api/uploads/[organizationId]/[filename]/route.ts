@@ -3,6 +3,7 @@ import { resolve, sep } from "node:path";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getOrganization } from "@/lib/session";
+import { publishedMediaReferences } from "@/lib/publication";
 
 export const runtime = "nodejs";
 const root = resolve(process.cwd(), "var", "uploads");
@@ -25,18 +26,21 @@ export async function GET(
   const viewer = await getOrganization();
   const isOwner = viewer?.id === organizationId;
   if (!isOwner) {
-    const publicUse = await db.event.findFirst({
+    const publishedEvents = await db.event.findMany({
       where: {
         organizationId,
         isPublished: true,
         isCancelled: false,
-        OR: [
-          { bannerUrl: assetUrl },
-          { logoUrl: assetUrl },
-          { organization: { is: { logoUrl: assetUrl } } },
-        ],
       },
-      select: { id: true },
+      select: { publishedMediaRefs: true, publishedEventConfig: true },
+    });
+    const publicUse = publishedEvents.some((event) => {
+      const storedRefs = Array.isArray(event.publishedMediaRefs)
+        ? event.publishedMediaRefs.filter(
+            (value): value is string => typeof value === "string",
+          )
+        : publishedMediaReferences(event.publishedEventConfig);
+      return storedRefs.includes(assetUrl);
     });
     if (!publicUse) return new Response(null, { status: 404 });
   }

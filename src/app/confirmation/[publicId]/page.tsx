@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import ConfirmationMotion from "@/components/ConfirmationMotion";
+import { registrationPresentationSchema } from "@/lib/publication";
 
 export const metadata: Metadata = {
   title: "Registration confirmed | Eventra",
@@ -23,14 +24,38 @@ export default async function Confirmation({
           name: true,
           slug: true,
           startsAt: true,
+          endsAt: true,
           timeZone: true,
           venue: true,
+          organizerName: true,
+          organizerEmail: true,
+          organizerPhone: true,
+          publishedRevision: true,
         },
       },
       ticket: { select: { name: true } },
     },
   });
   if (!registration) notFound();
+  const storedPresentation = registrationPresentationSchema.safeParse(
+    registration.presentationSnapshot,
+  );
+  const presentation = storedPresentation.success
+    ? storedPresentation.data
+    : {
+        eventName: registration.event.name,
+        eventSlug: registration.event.slug,
+        publishedRevision: registration.event.publishedRevision ?? 1,
+        startsAt: registration.event.startsAt.toISOString(),
+        endsAt: registration.event.endsAt.toISOString(),
+        timeZone: registration.event.timeZone,
+        venue: registration.event.venue,
+        bannerUrl: null,
+        organizerName: registration.event.organizerName,
+        organizerEmail: registration.event.organizerEmail,
+        organizerPhone: registration.event.organizerPhone,
+        ticketName: registration.ticket.name,
+      };
   const emailMessage =
     registration.emailStatus === "accepted"
       ? "Your confirmation email was accepted by the email provider. Delivery is not confirmed yet."
@@ -55,8 +80,8 @@ export default async function Confirmation({
         <span className="mono">YOU’RE IN</span>
         <h1>Your place is confirmed.</h1>
         <p>
-          Your place at <strong>{registration.event.name}</strong> is confirmed.
-          We’ve saved a {registration.ticket.name} for you.
+          Your place at <strong>{presentation.eventName}</strong> is confirmed.
+          We’ve saved a {presentation.ticketName} for you.
         </p>
         <p className="help" role="status" aria-live="polite">
           {emailMessage}
@@ -65,14 +90,14 @@ export default async function Confirmation({
           {new Intl.DateTimeFormat("en", {
             dateStyle: "full",
             timeStyle: "short",
-            timeZone: registration.event.timeZone,
-          }).format(registration.event.startsAt)}
-          {registration.event.venue ? ` · ${registration.event.venue}` : ""}
+            timeZone: presentation.timeZone,
+          }).format(new Date(presentation.startsAt))}
+          {presentation.venue ? ` · ${presentation.venue}` : ""}
         </p>
         <div className="registration-id">{registration.publicId}</div>
         <p className="help">Keep this registration ID for your records.</p>
         <Link
-          href={`/event/${registration.event.slug}`}
+          href={`/event/${presentation.eventSlug}`}
           className="button-secondary"
         >
           Return to event

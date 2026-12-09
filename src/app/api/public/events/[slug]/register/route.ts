@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   migrateLegacyFormConfig,
@@ -10,6 +11,11 @@ import { validateRegistrationAnswers } from "@/lib/registration-validation";
 import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
 import { deliverRegistrationEmail } from "@/lib/email-lifecycle";
 import { createHash } from "node:crypto";
+import { waitAtRegistrationTestBarrier } from "@/lib/registration-test-barrier";
+import {
+  createRegistrationPresentation,
+  publishedPresentationSchema,
+} from "@/lib/publication";
 
 const schema = z
   .object({
@@ -28,6 +34,59 @@ const schema = z
       }),
   })
   .strict();
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ slug: string }> },
+) {
+  const idempotencyKey = request.headers.get("idempotency-key")?.trim() ?? "";
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(idempotencyKey))
+    return NextResponse.json(
+      { error: "A valid registration recovery key is required." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  const { slug } = await params;
+  const event = await db.event.findUnique({
+    where: { slug },
+    select: { id: true },
+  });
+  if (!event)
+    return NextResponse.json(
+      { error: "Event not found." },
+      { status: 404, headers: { "Cache-Control": "no-store" } },
+    );
+  const keyHash = createHash("sha256").update(idempotencyKey).digest("hex");
+  const limit = await consumeRateLimit(
+    `registration-recovery:${event.id}:${keyHash}`,
+    10,
+    10 * 60 * 1000,
+  );
+  if (!limit.allowed)
+    return NextResponse.json(
+      { error: "Registration recovery is temporarily rate limited." },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(limit.retryAfterSeconds),
+        },
+      },
+    );
+  const registration = await db.registration.findFirst({
+    where: { eventId: event.id, idempotencyKeyHash: keyHash },
+    select: { publicId: true, createdAt: true },
+  });
+  return registration
+    ? NextResponse.json(
+        { registration },
+        { headers: { "Cache-Control": "no-store" } },
+      )
+    : new Response(null, {
+        status: 404,
+        headers: { "Cache-Control": "no-store" },
+      });
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
@@ -47,7 +106,10 @@ export async function POST(
     );
   const event = await db.event.findUnique({
     where: { slug },
-    include: { tickets: true },
+    include: {
+      tickets: true,
+      organization: { select: { name: true, logoUrl: true } },
+    },
   });
   if (!event)
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
@@ -88,9 +150,14 @@ export async function POST(
   const addressRate = await consumeTrustedAddressLimit(
     `registration:${event.id}`,
     request,
-    12,
+    120,
     10 * 60 * 1000,
   );
+  if ("unavailable" in addressRate && addressRate.unavailable)
+    return NextResponse.json(
+      { error: "Trusted proxy rate limiting is not configured." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   if (!addressRate.allowed)
     return NextResponse.json(
       { error: "Too many registration attempts. Try again later." },
@@ -107,11 +174,39 @@ export async function POST(
       { status: 409 },
     );
   const now = new Date();
+  const publishedPresentationResult = publishedPresentationSchema.safeParse(
+    event.publishedEventConfig,
+  );
+  const publishedPresentation = publishedPresentationResult.success
+    ? publishedPresentationResult.data
+    : {
+        name: event.name,
+        description: event.description,
+        category: event.category,
+        venue: event.venue,
+        mode: event.mode,
+        organizerName: event.organizerName,
+        organizerEmail: event.organizerEmail,
+        organizerPhone: event.organizerPhone,
+        organizationName: event.organization.name,
+        organizationLogoUrl: event.organization.logoUrl,
+        startsAt: event.startsAt.toISOString(),
+        endsAt: event.endsAt.toISOString(),
+        timeZone: event.timeZone,
+        registrationOpens: event.registrationOpens?.toISOString() ?? null,
+        registrationCloses: event.registrationCloses?.toISOString() ?? null,
+        bannerUrl: event.bannerUrl,
+        logoUrl: event.logoUrl,
+        themeColor: event.themeColor,
+        pageConfig: event.publishedPageConfig ?? event.pageConfig,
+        formConfig: event.publishedFormConfig ?? event.formConfig,
+        tickets: event.tickets.map(({ id, name }) => ({ id, name })),
+      };
   if (
     event.isClosed ||
     (event.registrationOpens && now < event.registrationOpens) ||
-    (event.registrationCloses && now > event.registrationCloses) ||
-    event.startsAt < now
+    (event.registrationCloses && now >= event.registrationCloses) ||
+    now >= new Date(publishedPresentation.startsAt)
   )
     return NextResponse.json(
       { error: "Registration is currently closed." },
@@ -147,6 +242,20 @@ export async function POST(
       { error: "Select a valid ticket category." },
       { status: 400 },
     );
+  const registrationPresentation = createRegistrationPresentation(
+    publishedPresentation,
+    event.slug,
+    ticket.id,
+    event.publishedRevision ?? event.revision,
+  );
+  if (!registrationPresentation)
+    return NextResponse.json(
+      { error: "The published event presentation is unavailable." },
+      { status: 503 },
+    );
+  await waitAtRegistrationTestBarrier(
+    request.headers.get("x-eventra-test-publish-race"),
+  );
   const nameValue =
     body.data.answers[
       fields.data.find((field) => field.identityRole === "name")!.id
@@ -162,6 +271,19 @@ export async function POST(
     return NextResponse.json(
       { error: "Name and valid email are required." },
       { status: 400 },
+    );
+  const eventRate = await consumeRateLimit(
+    `registration-event:${event.id}`,
+    500,
+    10 * 60 * 1000,
+  );
+  if (!eventRate.allowed)
+    return NextResponse.json(
+      { error: "This event has received many registration attempts. Try again later." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(eventRate.retryAfterSeconds) },
+      },
     );
   const emailRate = await consumeRateLimit(
     `registration-email:${event.id}:${email}`,
@@ -200,34 +322,75 @@ export async function POST(
             return { kind: "replay" as const, registration: prior };
           }
         }
+        const admissionNow = new Date();
+        if (admissionNow >= new Date(publishedPresentation.startsAt))
+          throw new Error("Registration is currently closed.");
+        if (event.registrationOpens && admissionNow < event.registrationOpens)
+          throw new Error("Registration is not open yet.");
+        if (event.registrationCloses && admissionNow >= event.registrationCloses)
+          throw new Error("Registration is currently closed.");
         const eventSeat = await tx.event.updateMany({
           where: {
             id: event.id,
             isPublished: true,
             isClosed: false,
             isCancelled: false,
-            startsAt: { gt: now },
+            publishedRevision: event.publishedRevision,
+            publishedFormVersion: event.publishedFormVersion,
+            registrationOpens: event.registrationOpens,
+            registrationCloses: event.registrationCloses,
             registrationsCount: { lt: tx.event.fields.capacity },
-            formVersion: event.formVersion,
-            AND: [
-              {
-                OR: [
-                  { registrationOpens: null },
-                  { registrationOpens: { lte: now } },
-                ],
-              },
-              {
-                OR: [
-                  { registrationCloses: null },
-                  { registrationCloses: { gt: now } },
-                ],
-              },
-            ],
           },
           data: { registrationsCount: { increment: 1 } },
         });
-        if (!eventSeat.count)
+        if (!eventSeat.count) {
+          const currentEvent = await tx.event.findUnique({
+            where: { id: event.id },
+            select: {
+              publishedFormVersion: true,
+              publishedRevision: true,
+              isPublished: true,
+              isClosed: true,
+              isCancelled: true,
+              registrationOpens: true,
+              registrationCloses: true,
+            },
+          });
+          if (
+            currentEvent &&
+            currentEvent.publishedFormVersion !== event.publishedFormVersion
+          )
+            throw new Error("PUBLISHED_FORM_CHANGED");
+          if (
+            currentEvent &&
+            currentEvent.publishedRevision !== event.publishedRevision
+          )
+            throw new Error("PUBLISHED_EVENT_CHANGED");
+          if (currentEvent?.isCancelled)
+            throw new Error("This event has been cancelled.");
+          if (currentEvent?.isClosed || !currentEvent?.isPublished)
+            throw new Error("Registration is currently closed.");
+          if (
+            currentEvent?.registrationOpens &&
+            now < currentEvent.registrationOpens
+          )
+            throw new Error("Registration is not open yet.");
+          if (
+            currentEvent?.registrationCloses &&
+            now >= currentEvent.registrationCloses
+          )
+            throw new Error("Registration is currently closed.");
+          if (
+            currentEvent &&
+            (currentEvent.registrationOpens?.getTime() ?? null) !==
+              (event.registrationOpens?.getTime() ?? null) ||
+            currentEvent &&
+              (currentEvent.registrationCloses?.getTime() ?? null) !==
+                (event.registrationCloses?.getTime() ?? null)
+          )
+            throw new Error("REGISTRATION_WINDOW_CHANGED");
           throw new Error("This event has reached its registration limit.");
+        }
         const ticketSeat = await tx.ticketCategory.updateMany({
           where: {
             id: ticket.id,
@@ -248,6 +411,8 @@ export async function POST(
             formSnapshot: fields.data,
             idempotencyKeyHash: keyHash,
             requestHash,
+            presentationSnapshot:
+              registrationPresentation as unknown as Prisma.InputJsonValue,
             answers: {
               create: registrationFields.map(({ f, value }) => ({
                 fieldId: f.id,
@@ -335,9 +500,34 @@ export async function POST(
         { error: "This email is already registered for the event." },
         { status: 409 },
       );
+    if (message === "PUBLISHED_FORM_CHANGED")
+      return NextResponse.json(
+        {
+          code: "PUBLISHED_FORM_CHANGED",
+          error: "The registration form was just updated. We refreshed it; review the fields and try again.",
+        },
+        { status: 409 },
+      );
+    if (message === "PUBLISHED_EVENT_CHANGED")
+      return NextResponse.json(
+        {
+          code: "PUBLISHED_EVENT_CHANGED",
+          error: "Event details changed while you were registering. Refresh the event and try again.",
+        },
+        { status: 409 },
+      );
+    if (message === "REGISTRATION_WINDOW_CHANGED")
+      return NextResponse.json(
+        {
+          code: "REGISTRATION_WINDOW_CHANGED",
+          error: "Registration availability changed. Refresh the event and try again.",
+        },
+        { status: 409 },
+      );
     if (
       message === "This event has reached its registration limit." ||
       message === "This ticket category is full." ||
+      message === "Registration is not open yet." ||
       message === "Registration is currently closed." ||
       message === "This registration request key was already used."
     )

@@ -2,11 +2,12 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
-import { clientAddress } from "./trusted-client-address";
+import { clientAddress, trustedAddressUnavailable } from "./trusted-client-address";
 
 export { clientAddress } from "./trusted-client-address";
 
 let lastCleanup = Date.now();
+let warnedAboutTrustedProxy = false;
 
 export async function consumeRateLimit(
   key: string,
@@ -66,7 +67,19 @@ export async function consumeTrustedAddressLimit(
   windowMs: number,
 ) {
   const address = clientAddress(request);
-  return address
-    ? consumeRateLimit(`${key}:${address}`, limit, windowMs)
-    : { allowed: true, retryAfterSeconds: 0 };
+  if (address) return consumeRateLimit(`${key}:${address}`, limit, windowMs);
+  if (trustedAddressUnavailable(request)) {
+    if (!warnedAboutTrustedProxy) {
+      warnedAboutTrustedProxy = true;
+      console.error(
+        "Trusted proxy IP configuration is missing or invalid; address-limited request denied.",
+      );
+    }
+    return {
+      allowed: false,
+      retryAfterSeconds: 0,
+      unavailable: true as const,
+    };
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
 }

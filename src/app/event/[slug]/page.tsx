@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import EventLandingRenderer from "@/components/EventLandingRenderer";
@@ -24,6 +24,7 @@ type EventData = {
   organizerPhone: string;
   startsAt: string;
   endsAt: string;
+  timeZone: string;
   bannerUrl: string | null;
   logoUrl: string | null;
   themeColor: string;
@@ -42,6 +43,13 @@ type EventData = {
   organization: { name: string; logoUrl: string | null };
   tickets: Array<{ id: string; name: string; remaining: number }>;
   eventRemaining: number;
+  availability: {
+    canRegister: boolean;
+    reason: string | null;
+    remainingSeats: number;
+    registrationOpens: string | null;
+    registrationCloses: string | null;
+  };
 };
 export default function PublicEvent() {
   const { slug } = useParams<{ slug: string }>();
@@ -51,22 +59,84 @@ export default function PublicEvent() {
   const [ticket, setTicket] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [requestKey, setRequestKey] = useState("");
-  useEffect(() => {
-    fetch(`/api/public/events/${slug}`)
-      .then(async (r) => {
-        const x = await r.json();
-        if (r.ok) {
-          setEvent(x.event);
-          setTicket(
-            x.event.tickets.find(
-              (t: EventData["tickets"][number]) => t.remaining > 0,
+  const [requestKey, setRequestKey] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return sessionStorage.getItem(`eventra-registration:${slug}`) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const loadEvent = useCallback(async (quiet = false) => {
+    try {
+      const response = await fetch(`/api/public/events/${slug}`, {
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (!quiet) setError(data.error ?? "We could not load this event.");
+        return;
+      }
+      setEvent(data.event);
+      setTicket((current) =>
+        data.event.tickets.some((candidate: EventData["tickets"][number]) => candidate.id === current)
+          ? current
+          : data.event.tickets.find(
+              (candidate: EventData["tickets"][number]) => candidate.remaining > 0,
             )?.id ?? "",
-          );
-        } else setError(x.error);
-      })
-      .catch(() => setError("We could not load this event."));
+      );
+      if (!quiet) setError("");
+    } catch {
+      if (!quiet) setError("We could not load this event.");
+    }
   }, [slug]);
+  useEffect(() => {
+    queueMicrotask(() => void loadEvent());
+    const refresh = () => {
+      if (document.visibilityState === "visible") void loadEvent(true);
+    };
+    const interval = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [loadEvent]);
+  useEffect(() => {
+    if (!requestKey) return;
+    let active = true;
+    void fetch(`/api/public/events/${slug}/register`, {
+      method: "GET",
+      headers: { "Idempotency-Key": requestKey },
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const result = await response.json();
+        if (active && result.registration?.publicId) {
+          try {
+            sessionStorage.removeItem(`eventra-registration:${slug}`);
+          } catch {
+            // Storage can be unavailable in private browsing; server recovery still works.
+          }
+          router.replace(`/confirmation/${result.registration.publicId}`);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [requestKey, router, slug]);
+  function clearRequestIdentity() {
+    setRequestKey("");
+    try {
+      sessionStorage.removeItem(`eventra-registration:${slug}`);
+    } catch {
+      // Storage is optional; the in-memory key still deduplicates this visit.
+    }
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!event) return;
@@ -96,7 +166,14 @@ export default function PublicEvent() {
       }),
     );
     const activeRequestKey = requestKey || crypto.randomUUID();
-    if (!requestKey) setRequestKey(activeRequestKey);
+    if (!requestKey) {
+      setRequestKey(activeRequestKey);
+      try {
+        sessionStorage.setItem(`eventra-registration:${slug}`, activeRequestKey);
+      } catch {
+        // Storage is optional; network retries keep this key in component state.
+      }
+    }
     let r: Response;
     try {
       r = await fetch(`/api/public/events/${slug}/register`, {
@@ -117,8 +194,19 @@ export default function PublicEvent() {
     const x = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) {
+      if (x.code === "PUBLISHED_FORM_CHANGED" || x.code === "PUBLISHED_EVENT_CHANGED" || x.code === "REGISTRATION_WINDOW_CHANGED") {
+        clearRequestIdentity();
+        await loadEvent(true);
+      }
+      if (x.error === "This registration request key was already used.")
+        clearRequestIdentity();
       setError(x.error);
       return;
+    }
+    try {
+      sessionStorage.removeItem(`eventra-registration:${slug}`);
+    } catch {
+      // Confirmation can proceed without browser storage.
     }
     router.push(`/confirmation/${x.registration.publicId}`);
   }
@@ -141,14 +229,7 @@ export default function PublicEvent() {
         </div>
       </main>
     );
-  const now = new Date(),
-    closed = Boolean(
-      event.isClosed ||
-      event.eventRemaining < 1 ||
-      new Date(event.startsAt) < now ||
-      (event.registrationOpens && new Date(event.registrationOpens) > now) ||
-      (event.registrationCloses && new Date(event.registrationCloses) < now),
-    );
+  const closed = !event.availability.canRegister;
   return (
     <EventLandingRenderer
       event={event}
@@ -164,7 +245,7 @@ export default function PublicEvent() {
                 checked={ticket === ticketOption.id}
                 disabled={!ticketOption.remaining || closed}
                 onChange={() => {
-                  setRequestKey("");
+                  clearRequestIdentity();
                   setTicket(ticketOption.id);
                 }}
               />
@@ -191,7 +272,7 @@ export default function PublicEvent() {
                     fields={[field]}
                     values={answers}
                     onValueChange={(id, value) => {
-                      setRequestKey("");
+                      clearRequestIdentity();
                       setAnswers((previous) => ({ ...previous, [id]: value }));
                     }}
                   />

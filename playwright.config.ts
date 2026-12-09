@@ -4,6 +4,8 @@ const testEnv = {
   DATABASE_URL: "file:./test.db",
   AUTH_SECRET: "eventra-playwright-only-secret-do-not-use-outside-tests",
   NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3100",
+  EVENTRA_ENABLE_TEST_HOOKS: "1",
+  EVENTRA_TEST_EMAIL_TRANSPORT: "1",
 };
 
 export default defineConfig({

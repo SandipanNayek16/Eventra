@@ -2658,8 +2658,7 @@ body {
   flex-direction: column;
   justify-content: center;
   border-top: 1px solid #c5c5ba;
-  opacity: 0.46;
-  transition: opacity var(--motion-reveal) var(--motion-ease);
+  transition: color var(--motion-reveal) var(--motion-ease);
 }
 
 .story-step:last-child {
@@ -2683,7 +2682,11 @@ body {
   font-weight: 500;
   letter-spacing: -0.065em;
   line-height: 0.96;
+  transition: color var(--motion-reveal) var(--motion-ease);
 }
+
+.story-step:not(.is-active) h3 { color: #77796f; }
+.story-step:not(.is-active) p { color: #666960; }
 
 .story-step p {
   max-width: 360px;
@@ -3204,4 +3207,81 @@ body {
 .builder-form-order-controls button:disabled {
   opacity: .35;
   cursor: not-allowed;
+}
+
+.organization-settings {
+  display: grid;
+  gap: 28px;
+  max-width: 920px;
+}
+.organization-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.organization-logo-preview {
+  flex: 0 0 96px;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--lime);
+  background-color: #171719;
+  background-position: center;
+  background-size: cover;
+  font: 600 32px var(--display), Georgia, serif;
+}
+.organization-logo-row > div:last-child { min-width: 0; }
+.organization-logo-row p { max-width: 440px; margin: 5px 0 12px; }
+.organization-upload { position: relative; display: inline-flex; cursor: pointer; }
+.organization-upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.text-button {
+  margin-left: 12px;
+  border: 0;
+  color: #d4a3a3;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.organization-logo-row progress {
+  display: block;
+  width: min(100%, 280px);
+  height: 4px;
+  margin-top: 12px;
+  accent-color: var(--lime);
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.settings-wide { grid-column: 1 / -1; }
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+.success-message {
+  color: #b8fc68;
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .organization-logo-row { align-items: flex-start; gap: 14px; }
+  .organization-logo-preview { flex-basis: 72px; width: 72px; height: 72px; border-radius: 16px; }
+  .settings-grid { grid-template-columns: 1fr; gap: 14px; }
+  .settings-wide { grid-column: auto; }
+  .settings-actions .button-primary { width: 100%; }
 }

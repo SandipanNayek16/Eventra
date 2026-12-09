@@ -26,9 +26,14 @@
 ## Rate limits and database
 
 - Atomic hashed rate-limit buckets and account/email limits are stored in the configured database. Client-supplied forwarding headers are ignored by default; only an explicitly configured trusted single-address header is considered. Verify the ingress overwrites that header before enabling it.
-- Current schema and migrations target SQLite. PostgreSQL-compatible migration, pooling and deployed isolation checks remain outstanding.
-- `npm audit --audit-level=moderate` reported zero vulnerabilities; Prisma validation and local migration status passed.
+- Production protected actions now fail closed if the configured trusted address is missing; registration applies event-wide limits before per-email limits. Database availability remains required for database-backed limits.
+- Current schema and migrations target SQLite. All 8 migrations applied to a fresh isolated SQLite database; PostgreSQL migration, pooling and deployed isolation checks remain outstanding.
+- `npm audit --audit-level=moderate` reported zero vulnerabilities; Prisma validation passed.
 - A Content Security Policy and a complete hosted security test have not been completed.
+
+## V3 release notes
+
+Published media authorization now follows validated publication snapshots rather than mutable draft event URLs. Registration availability is centralized, and public form revisions are guarded during capacity reservation. Confirmation uses a persisted registration-time presentation snapshot. Confirmation response headers, lost-response recovery and deterministic publish/registration race behavior have browser regressions. See [the detailed V3 audit](V3_FINAL_RELEASE_AUDIT.md) for test results and disclosure of the development DB reset incident.
 
 ## Before production
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, request, test } from "@playwright/test";
 
 test("organizer publishes an event and attendees can register", async ({ page }) => {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -61,6 +61,35 @@ test("organizer publishes an event and attendees can register", async ({ page })
   await page.getByRole("button", { name: "Complete free registration" }).click();
   await expect(page).toHaveURL(/\/confirmation\/EV-/);
   await expect(page.getByRole("heading", { name: "Your place is confirmed." })).toBeVisible();
+  const confirmationResponse = await page.request.get(page.url());
+  expect(confirmationResponse.headers()["cache-control"]).toContain("no-store");
+  expect(confirmationResponse.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(confirmationResponse.headers()["x-robots-tag"]).toContain("noindex");
+  await confirmationResponse.dispose();
+
+  const revisionResponse = await page.request.get(`/api/events/${event.id}`);
+  const { event: beforeDraftChange } = await revisionResponse.json();
+  const draftChange = await page.request.patch(`/api/events/${event.id}`, {
+    data: {
+      ...eventPayload,
+      expectedRevision: beforeDraftChange.revision,
+      name: "Unpublished draft title",
+      venue: "Unpublished draft venue",
+      startsAt: new Date(Date.now() + 30 * 86400000).toISOString(),
+      endsAt: new Date(Date.now() + 30 * 86400000 + 10800000).toISOString(),
+      tickets: beforeDraftChange.tickets.map((item: { id: string; capacity: number }) => ({
+        id: item.id,
+        name: "Unpublished ticket title",
+        capacity: item.capacity,
+      })),
+    },
+  });
+  expect(draftChange.status()).toBe(200);
+  await page.reload();
+  await expect(page.getByText(event.name, { exact: false })).toBeVisible();
+  await expect(page.getByText("General admission")).toBeVisible();
+  await expect(page.getByText("North Hall")).toBeVisible();
+  await expect(page.getByText("Unpublished draft title")).toHaveCount(0);
 
   const duplicate = await page.request.post(`/api/public/events/${event.slug}/register`, {
     data: {
@@ -97,4 +126,177 @@ test("marketing page renders at mobile width", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /make it a moment/i })).toBeVisible();
   await expect(page.getByRole("link", { name: /create your event/i })).toBeVisible();
+});
+
+test("a committed registration is recovered after a lost response and page refresh", async ({ page }) => {
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const email = `recovery-${suffix}@example.test`;
+  const signup = await page.request.post("/api/auth/register", {
+    data: {
+      name: "Recovery Studio",
+      email: `recovery-org-${suffix}@example.test`,
+      phone: "+1 415 555 0100",
+      password: "eventra-test-password-2026",
+    },
+  });
+  expect(signup.status()).toBe(201);
+  const future = new Date(Date.now() + 3 * 86400000);
+  const created = await page.request.post("/api/events", {
+    data: {
+      name: `Lost Response ${suffix}`,
+      description: "Retry recovery test.",
+      category: "Community",
+      venue: "North Hall",
+      mode: "In person",
+      organizerName: "Recovery Studio",
+      organizerEmail: email,
+      organizerPhone: "",
+      startsAt: future.toISOString(),
+      endsAt: new Date(future.getTime() + 3600000).toISOString(),
+      capacity: 1,
+      themeColor: "#b8fc68",
+      pageConfig: {
+        headline: "One seat.",
+        highlights: [],
+        sections: ["About the event"],
+        content: { "About the event": "One seat." },
+      },
+      formConfig: [
+        { id: "full-name", label: "Full name", type: "text", required: true, options: [], identityRole: "name" },
+        { id: "email", label: "Email address", type: "email", required: true, options: [], identityRole: "email" },
+      ],
+      tickets: [{ name: "General admission", capacity: 1 }],
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { event } = await created.json();
+  expect(
+    (
+      await page.request.post(`/api/events/${event.id}/publish`, {
+        data: { published: true },
+      })
+    ).status(),
+  ).toBe(200);
+
+  let loseNextResponse = true;
+  await page.route(`**/api/public/events/${event.slug}/register`, async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    if (loseNextResponse) {
+      loseNextResponse = false;
+      await route.abort("failed");
+      return;
+    }
+    await route.fulfill({ response });
+  });
+  await page.goto(`/event/${event.slug}`);
+  await page.locator(".public-form input").nth(0).fill("Ada Lovelace");
+  await page.locator('.public-form input[type="email"]').fill(`ada-${suffix}@example.test`);
+  await page.getByRole("button", { name: "Complete free registration" }).click();
+  await expect(page.locator('.public-form [role="alert"]')).toContainText("could not reach");
+  const savedKey = await page.evaluate(
+    (slug) => sessionStorage.getItem(`eventra-registration:${slug}`),
+    event.slug,
+  );
+  expect(savedKey).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
+
+  await page.reload();
+  await expect(page).toHaveURL(/\/confirmation\/EV-/);
+  const recoveredKey = await page.evaluate(
+    (slug) => sessionStorage.getItem(`eventra-registration:${slug}`),
+    event.slug,
+  );
+  expect(recoveredKey).toBeNull();
+  const state = (await (await page.request.get(`/api/events/${event.id}`)).json()).event;
+  expect(state.registrationsCount).toBe(1);
+  expect(state.tickets[0].sold).toBe(1);
+});
+
+test("organization onboarding supports private upload, profile edits and safe email changes", async ({ page }) => {
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const email = `profile-${suffix}@example.test`;
+  const password = "eventra-profile-test-password-2026";
+  const signup = await page.request.post("/api/auth/register", {
+    data: {
+      name: "Profile Studio",
+      email,
+      phone: "+1 415 555 0100",
+      password,
+      description: "A small event team.",
+    },
+  });
+  expect(signup.status()).toBe(201);
+  const { organization } = await signup.json();
+
+  const anonymous = await request.newContext({ baseURL: "http://127.0.0.1:3100" });
+  expect((await anonymous.get("/api/organization/profile")).status()).toBe(401);
+  await anonymous.dispose();
+
+  const imageBytes = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a2cAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const uploaded = await page.request.post("/api/uploads", {
+    multipart: {
+      file: { name: "organization.png", mimeType: "image/png", buffer: imageBytes },
+    },
+  });
+  expect(uploaded.status()).toBe(201);
+  const { url: logoUrl } = await uploaded.json();
+  const profile = await page.request.patch("/api/organization/profile", {
+    data: {
+      name: "Profile Studio International",
+      email,
+      phone: "+1 415 555 0199",
+      description: "A more detailed studio profile.",
+      logoUrl,
+    },
+  });
+  expect(profile.status()).toBe(200);
+  expect(await profile.json()).toMatchObject({
+    organization: {
+      id: organization.id,
+      name: "Profile Studio International",
+      phone: "+1 415 555 0199",
+      description: "A more detailed studio profile.",
+      logoUrl,
+    },
+  });
+  expect(
+    (
+      await page.request.patch("/api/organization/profile", {
+        data: {
+          name: "Profile Studio International",
+          email: `new-${suffix}@example.test`,
+          phone: "+1 415 555 0199",
+          description: "A more detailed studio profile.",
+          logoUrl,
+        },
+      })
+    ).status(),
+  ).toBe(403);
+  const emailChange = await page.request.patch("/api/organization/profile", {
+    data: {
+      name: "Profile Studio International",
+      email: `new-${suffix}@example.test`,
+      phone: "+1 415 555 0199",
+      description: "A more detailed studio profile.",
+      logoUrl,
+      currentPassword: password,
+    },
+  });
+  expect(emailChange.status()).toBe(200);
+  const removed = await page.request.patch("/api/organization/profile", {
+    data: {
+      name: "Profile Studio International",
+      email: `new-${suffix}@example.test`,
+      phone: "+1 415 555 0199",
+      description: "A more detailed studio profile.",
+      logoUrl: null,
+    },
+  });
+  expect((await removed.json()).organization.logoUrl).toBeNull();
 });

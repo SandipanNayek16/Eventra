@@ -26,6 +26,23 @@ npm run dev
 
 Open http://localhost:3000, create an organization account, then create an event. A development database is stored at `prisma/dev.db`.
 
+### Reviewer demo
+
+The idempotent demo seed writes only to the separate `prisma/demo.db` SQLite file. It refuses to run when `NODE_ENV=production`; it does not clear `dev.db` or an arbitrary `DATABASE_URL` database.
+
+```powershell
+npm run db:seed
+$env:DATABASE_URL = "file:./demo.db"
+npm run dev
+```
+
+Reviewer organization: **reviewer@eventra.demo** / **Eventra-Demo-Only-2026!**<br>
+Tenant-isolation organization: **second@eventra.demo** / **Eventra-Demo-Only-2026!**
+
+The credentials are fictional, local-demo-only credentials and must not be reused for production. To restore the normal development database in PowerShell, set `$env:DATABASE_URL = "file:./dev.db"` before starting the server.
+
+Suggested reviewer walkthrough: sign in as the reviewer; open the published Design Weekend and inspect attendees and CSV export; visit its public registration page; inspect the past Listening Room; then inspect the unpublished Draft Edition in the builder. Sign in as the second organization to verify the tenant boundary and view its separate City Table event. See [the demo walkthrough](docs/DEMO_SCRIPT.md).
+
 ## Configuration
 
 | Variable                       | Required    | Purpose                                              |
@@ -93,7 +110,7 @@ npm run test
 npm run test:e2e
 ```
 
-The Playwright suite resets and uses `prisma/test.db`; it does not touch `prisma/dev.db`. Install Chromium once with `npx playwright install chromium`. See [docs/TESTING.md](docs/TESTING.md) for verification results and [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for a short walkthrough. There are no seeded demo credentials; register a fresh organization locally.
+The Playwright suite resets and uses `prisma/test.db`; it does not touch `prisma/dev.db` or `prisma/demo.db`. Install Chromium once with `npx playwright install chromium`. See [docs/TESTING.md](docs/TESTING.md) for verification results and [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for a short walkthrough.
 
 ## Deployment
 

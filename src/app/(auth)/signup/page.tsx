@@ -20,7 +20,6 @@ export default function Signup() {
         phone: f.get("phone"),
         password: f.get("password"),
         description: f.get("description"),
-        logoUrl: f.get("logoUrl"),
       }),
     });
     const data = await res.json();
@@ -29,7 +28,7 @@ export default function Signup() {
       setError(data.error);
       return;
     }
-    router.push("/dashboard");
+    router.push("/organization/settings?welcome=1");
     router.refresh();
   }
   return (
@@ -95,17 +94,6 @@ export default function Signup() {
               name="description"
               maxLength={500}
               placeholder="A few words about your team"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="logoUrl">
-              Organization logo URL <span className="help">Optional</span>
-            </label>
-            <input
-              id="logoUrl"
-              name="logoUrl"
-              type="url"
-              placeholder="https://..."
             />
           </div>
           <div className="field">

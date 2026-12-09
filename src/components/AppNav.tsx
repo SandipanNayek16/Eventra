@@ -16,6 +16,7 @@ export default function AppNav({ name }: { name?: string }) {
       </Link>
       <div className="app-nav-right">
         <Link href="/dashboard">Overview</Link>
+        <Link href="/organization/settings">Organization</Link>
         {name && <span className="app-nav-org" title={name}>{name}</span>}
         <button onClick={logout}>Sign out</button>
       </div>

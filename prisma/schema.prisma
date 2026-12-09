@@ -54,9 +54,11 @@ model Event {
   revision            Int              @default(1)
   publishedRevision   Int?
   formVersion         Int              @default(1)
+  publishedFormVersion Int             @default(1)
   publishedPageConfig Json?
   publishedFormConfig Json?
   publishedEventConfig Json?
+  publishedMediaRefs  Json?
   capacity            Int              @default(100)
   registrationsCount  Int              @default(0)
   isPublished         Boolean          @default(false)
@@ -95,6 +97,7 @@ model Registration {
   email                  String
   phone                  String               @default("")
   formSnapshot           Json?
+  presentationSnapshot   Json?
   idempotencyKeyHash     String?
   requestHash            String?
   emailStatus            String               @default("pending")

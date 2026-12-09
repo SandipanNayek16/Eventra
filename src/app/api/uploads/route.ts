@@ -42,6 +42,11 @@ export async function POST(request: Request) {
     consumeTrustedAddressLimit(`upload:${organization.id}`, request, 20, 60 * 60 * 1000),
     consumeRateLimit(`upload-organization:${organization.id}`, 60, 60 * 60 * 1000),
   ]);
+  if ("unavailable" in addressRate && addressRate.unavailable)
+    return NextResponse.json(
+      { error: "Trusted proxy rate limiting is not configured." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   const rate = !addressRate.allowed ? addressRate : organizationRate;
   if (!rate.allowed)
     return NextResponse.json(

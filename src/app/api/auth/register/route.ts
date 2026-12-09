@@ -45,6 +45,11 @@ export async function POST(request: Request) {
     8,
     60 * 60 * 1000,
   );
+  if ("unavailable" in addressRate && addressRate.unavailable)
+    return NextResponse.json(
+      { error: "Trusted proxy rate limiting is not configured." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   if (!addressRate.allowed)
     return NextResponse.json(
       { error: "Too many account creation attempts. Try again later." },
