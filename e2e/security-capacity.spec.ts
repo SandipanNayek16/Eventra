@@ -688,9 +688,10 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
         }),
       ),
     );
-    expect(multiRequests.every((response) => response.status() === 201)).toBe(
-      true,
-    );
+    expect(
+      multiRequests.every((response) => response.status() === 201),
+      `Expected twenty registrations; received ${multiRequests.map((response) => response.status()).join(", ")}`,
+    ).toBe(true);
     const multiAfterRace = await owner.get(`/api/events/${multiEvent.id}`);
     const { event: multiSaved } = await multiAfterRace.json();
     expect(multiSaved.registrationsCount).toBe(20);

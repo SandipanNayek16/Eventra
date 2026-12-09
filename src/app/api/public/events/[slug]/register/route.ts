@@ -260,18 +260,20 @@ export async function POST(
       ticket: registration.ticket.name,
       publicId: registration.publicId,
     });
-    await db.registration.update({
-      where: { id: registration.id },
-      data: {
-        emailStatus: emailSent
-          ? "sent"
-          : process.env.RESEND_API_KEY && process.env.EMAIL_FROM
-            ? "failed"
-            : "skipped",
-        emailAttemptCount: 1,
-        emailLastAttemptAt: new Date(),
-      },
-    });
+    await withSqliteWriteQueue("database", () =>
+      db.registration.update({
+        where: { id: registration.id },
+        data: {
+          emailStatus: emailSent
+            ? "sent"
+            : process.env.RESEND_API_KEY && process.env.EMAIL_FROM
+              ? "failed"
+              : "skipped",
+          emailAttemptCount: 1,
+          emailLastAttemptAt: new Date(),
+        },
+      }),
+    );
     return NextResponse.json(
       {
         registration: {
