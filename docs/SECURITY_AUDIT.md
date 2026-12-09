@@ -43,7 +43,9 @@ The upload endpoint requires an authenticated session, caps files at 5 MiB, acce
 
 Production responses were verified to include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a restrictive `Permissions-Policy`. A CSP is not configured; introducing one requires allowing the app’s Next inline scripts, external photography, and WebGL resources safely.
 
-`npm audit --audit-level=moderate` reported zero vulnerabilities. `npm outdated` reports newer versions outside the pinned/current ranges, including major Prisma releases; no blind major upgrade was applied. `npm ls --depth=0` also lists `@emnapi/runtime`, `@img/sharp-wasm32`, and `tslib` as extraneous install-tree packages. Their presence did not affect lint, typecheck, tests, or build; investigate clean-install behavior before deployment. These are not reported as known vulnerable packages.
+`npm audit --audit-level=moderate` reported zero vulnerabilities. `npm outdated` reports newer versions outside the pinned/current ranges, including major Prisma releases; no blind major upgrade was applied. `npm ls --depth=0` also lists `@emnapi/runtime`, `@img/sharp-wasm32`, and `tslib` as extraneous install-tree packages after `npm ci`. Their presence did not affect lint, typecheck, tests, or build; their origin remains unexplained. These are not reported as known vulnerable packages.
+
+`npm ci` completes, but npm emits peer-range override warnings because ESLint 10 is accepted by `eslint-config-next` while three bundled plugins still declare peer support only through ESLint 9. `npm run lint` passes with ESLint 10. The newest ESLint 9 release line is marked unsupported, so downgrading to it was not selected as the fix.
 
 ## Residual security actions before public production
 

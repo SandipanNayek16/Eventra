@@ -6,8 +6,8 @@
 
 | Viewport | LCP | CLS | Load event | Same-origin transfer | Images decoded | WebGL canvas | Overflow / JS errors |
 |---|---:|---:|---:|---:|---:|---:|---|
-| 1440×960 | 808 ms | 0.0000 | 730 ms | 474,283 bytes | 2/2 | 1 | 0 / 0 |
-| 390×844 | 120 ms | 0.0000 | 413 ms | 221,370 bytes | 2/2 | 0 | 0 / 0 |
+| 1440×960 | 844 ms | 0.0000 | 790 ms | 472,858 bytes | 2/2 | 1 | 0 / 0 |
+| 390×844 | 72 ms | 0.0000 | 307 ms | 219,947 bytes | 2/2 | 0 | 0 / 0 |
 
 Transfer size is same-origin only; remote Unsplash image bytes are excluded by the browser’s resource timing cross-origin restrictions. LCP may include those images but the displayed byte totals do not. The production smoke recorded no page errors. Desktop WebGL produced a Three.js deprecation warning and headless GPU readback warnings during capture; mobile rendered without a WebGL canvas.
 

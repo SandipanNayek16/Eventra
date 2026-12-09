@@ -8,7 +8,7 @@
 
 | Area | Status | Evidence or action |
 |---|---|---|
-| Build and static checks | **Ready locally** | Lint, strict typecheck, unit, E2E, Prisma validation, and production build pass. Dependency audit reports zero advisories. |
+| Build and static checks | **Ready locally, with tooling warnings** | Clean `npm ci`, lint, strict typecheck, 7 unit tests, 6 E2E tests, Prisma validation/status, and production build pass. `npm audit` reports zero vulnerabilities. npm prints ESLint peer-range overrides for plugins bundled by Next’s config; lint runs successfully on ESLint 10. |
 | Existing local database | **Recovered and baselined** | Backed up first, additive schema sync, data-preserving diff, baseline marked applied. One existing org remained; no events or registrations were present. |
 | Fresh SQLite database | **Ready for local evaluation** | Tracked baseline migration applied to a disposable blank DB; migration status clean. Existing `db push` databases must be baselined after backup/schema diff. |
 | Production database | **Not ready** | Current datasource and checked-in migration target SQLite. Generate/review PostgreSQL-specific migrations and baseline strategy before migration. |
@@ -20,7 +20,7 @@
 | Accessibility | **Partially verified** | Labels, keyboard builder reorder, reduced-motion path, and layout were checked; full WCAG 2.2 AA, screen reader, focus order, contrast, and real touch-target audit remain. |
 | Performance | **Local sample is promising, not certified** | LCP/CLS were measured locally; INP/Lighthouse/field metrics and hosted performance were not measured. |
 | Deployment | **Not deployed** | No hosting, production database, CDN, provider secrets, TLS, backups, monitoring, or live health checks configured/verified. |
-| Git/submission | **Not verified** | Workspace has no `.git`; commit history unavailable. Demo video and live link are absent. |
+| Git/submission | **Partially complete** | Public GitHub repository `SandipanNayek16/Eventra` has the app on `main` in one initial import commit. Progressive commit history, demo video, and live link are absent. |
 
 ## Release checklist
 

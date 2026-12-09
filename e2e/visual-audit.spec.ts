@@ -79,14 +79,18 @@ test("audit every major route at all assignment viewport sizes", async ({ page }
   const browserErrors: string[] = [];
   const failedAppResponses: Array<{ url: string; status: number; method: string }> = [];
   const failedAppRequests: Array<{ url: string; method: string; failure: string | null }> = [];
+  const abortedAppRequests: Array<{ url: string; method: string }> = [];
   page.on("pageerror", (error) => browserErrors.push(error.message));
   page.on("response", (response) => {
     if (response.url().startsWith("http://127.0.0.1:3100/") && response.status() >= 400)
       failedAppResponses.push({ url: response.url(), status: response.status(), method: response.request().method() });
   });
   page.on("requestfailed", (request) => {
-    if (request.url().startsWith("http://127.0.0.1:3100/"))
-      failedAppRequests.push({ url: request.url(), method: request.method(), failure: request.failure()?.errorText ?? null });
+    if (!request.url().startsWith("http://127.0.0.1:3100/")) return;
+    const failure = request.failure()?.errorText ?? null;
+    if (failure === "net::ERR_ABORTED" && request.url().includes("/_next/static/chunks/"))
+      abortedAppRequests.push({ url: request.url(), method: request.method() });
+    else failedAppRequests.push({ url: request.url(), method: request.method(), failure });
   });
   const results: Array<Awaited<ReturnType<typeof captureRoute>>> = [];
   for (const viewport of auditViewports) {
@@ -150,7 +154,7 @@ test("audit every major route at all assignment viewport sizes", async ({ page }
     }
   }
 
-  await writeFile("outputs/eventra-production-audit/route-checks.json", JSON.stringify({ results, browserErrors, failedAppResponses, failedAppRequests }, null, 2));
+  await writeFile("outputs/eventra-production-audit/route-checks.json", JSON.stringify({ results, browserErrors, failedAppResponses, failedAppRequests, abortedAppRequests }, null, 2));
   expect(browserErrors, "browser runtime errors across audited routes").toEqual([]);
   expect(failedAppResponses, "unexpected failing application responses across audited routes").toEqual([]);
   expect(failedAppRequests, "failed application requests across audited routes").toEqual([]);

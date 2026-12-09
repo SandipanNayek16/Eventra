@@ -14,11 +14,11 @@
 | 8. Participant registration | **Implemented; email externally unverified** | Dynamic answers, ticket association, unique UUID-style public ID, confirmation, owner participant data. Resend is wired but not configured; no external email delivery claim. QR ticket download (bonus) absent. |
 | 9. Event management dashboard | **Implemented and verified** | Per-event totals, ticket sold/remaining, participant details, search/filter/date, CSV, edit/close/publish/unpublish/cancel/delete. Registrations-over-time chart (bonus) absent. Participant API caps at 500 without pagination. |
 | 10. Platform admin (bonus) | **Missing** | Not implemented. |
-| 11. UI/UX | **Implemented; automated checks pass, full accessibility audit remains** | Responsive experience checked at all 11 assignment viewports across ten routes. 110 checks, zero overflow, failed app requests, page errors, or visible unlabeled controls. Keyboard builder reorder passes. No full WCAG/screen-reader or real-device review. |
+| 11. UI/UX | **Implemented; automated checks pass, full accessibility audit remains** | Responsive experience checked at all 11 assignment viewports across ten routes. 110 checks, zero overflow, HTTP errors, unexpected failed requests, page errors, or visible unlabeled controls. Six expected lazy hero-chunk aborts occurred while the test advanced between routes. Keyboard builder reorder passes. No full WCAG/screen-reader or real-device review. |
 
 ## Deliverables and bonus
 
-README, `.env.example`, setup, schema/ER diagram, feature/limitation notes, and local tests are present. No `.git` directory/history, hosted deployment, seeded test credential artifact, or 3–5-minute demo video was present. The PDF says a live deployment is recommended, not mandatory.
+README, `.env.example`, setup, schema/ER diagram, feature/limitation notes, and local tests are present. GitHub `main` now contains the app in one initial import commit; a meaningful progressive history, hosted deployment, seeded test credential artifact, and 3–5-minute demo video remain absent. The PDF says a live deployment is recommended, not mandatory.
 
 ## Estimated rubric score
 
@@ -30,7 +30,7 @@ README, `.env.example`, setup, schema/ER diagram, feature/limitation notes, and 
 | Code quality | 10 | 8 | Structure and reusable renderer are sound; SQLite deployment limits and library warning remain. |
 | Database design | 10 | 8 | Relational constraints/indexes/snapshots; SQLite and no PostgreSQL migration path yet. |
 | UI/UX | 5 | 4 | Responsive, distinctive presentation; full accessibility review incomplete. |
-| Documentation and Git | 5 | 2 | Useful setup/docs, but no Git history, hosted link, or demo video. |
+| Documentation and Git | 5 | 2 | Useful setup/docs and a populated GitHub repository, but only one import commit, no hosted link, and no demo video. |
 | **Estimated core** | **100** | **82** | Independent estimate, not reviewer score |
 | **Bonus** | **+10** | **+6** | Extra templates, drag/drop, event media upload, and tests; admin/QR/chart/form upload absent |
 | **Total including estimated bonus** | **110** | **88** | Conservative estimate |

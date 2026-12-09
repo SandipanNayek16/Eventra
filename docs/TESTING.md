@@ -17,7 +17,7 @@ Verified on 2026-12-09 against local Next.js and SQLite:
 - `npx prisma validate`, `npm run db:generate`, and `npm run db:push`: passed.
 - `npm audit`: zero vulnerabilities after pinning patched Prisma config transitive dependencies.
 - Responsive browser review: 110 checks across ten major routes and all eleven assignment viewports (320×568 through 2560×1440). No overflow, failed app responses/requests, browser page errors, or visible unlabeled controls were reported. Screenshots at 1440×900 and 390×844 are in `outputs/eventra-production-audit/screenshots/`.
-- Production marketing performance smoke check: local production build at 1440 px reported 808 ms LCP, 0.0000 CLS, and 474,283 same-origin transferred bytes; at 390 px reported 120 ms LCP, 0.0000 CLS, and 221,370 same-origin bytes. These local measurements exclude cross-origin image transfer sizes and are not a hosted-user baseline. INP and Lighthouse were not measured.
+- Production marketing performance smoke check: local production build at 1440 px reported 844 ms LCP, 0.0000 CLS, and 472,858 same-origin transferred bytes; at 390 px reported 72 ms LCP, 0.0000 CLS, and 219,947 same-origin bytes. These local measurements exclude cross-origin image transfer sizes and are not a hosted-user baseline. INP and Lighthouse were not measured.
 - Resend provider delivery: not verified because no provider credentials were supplied; local fallback was observed.
 
 Playwright resets and uses `prisma/test.db`; it does not touch the developer database at `prisma/dev.db`. Install Chromium with `npx playwright install chromium` before the first run. The production smoke flow was an additional one-off check separate from this suite.
