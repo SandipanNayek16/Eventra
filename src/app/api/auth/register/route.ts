@@ -1,0 +1,73 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import bcrypt from "bcryptjs";
+import { db } from "@/lib/db";
+import { setSession } from "@/lib/session";
+import { httpUrl } from "@/lib/validation";
+import { clientAddress, consumeRateLimit } from "@/lib/rate-limit";
+
+const schema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().email().max(160),
+  phone: z.string().trim().min(7).max(24),
+  password: z.string().min(10).max(128),
+  description: z.string().max(500).default(""),
+  logoUrl: httpUrl.max(1000).or(z.literal("")).default(""),
+});
+export async function POST(request: Request) {
+  const rate = consumeRateLimit(
+    `signup:${clientAddress(request)}`,
+    8,
+    60 * 60 * 1000,
+  );
+  if (!rate.allowed)
+    return NextResponse.json(
+      { error: "Too many account creation attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+    );
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success)
+    return NextResponse.json(
+      {
+        error:
+          "Enter a valid organization name, email, phone, and password (10+ characters).",
+      },
+      { status: 400 },
+    );
+  try {
+    const { password, ...organizationData } = parsed.data;
+    const organization = await db.organization.create({
+      data: {
+        ...organizationData,
+        email: parsed.data.email.toLowerCase(),
+        logoUrl: parsed.data.logoUrl || null,
+        passwordHash: await bcrypt.hash(password, 12),
+      },
+      select: { id: true, name: true, email: true },
+    });
+    await setSession(organization.id);
+    return NextResponse.json({ organization }, { status: 201 });
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "P2002"
+    )
+      return NextResponse.json(
+        { error: "An account already exists for this email." },
+        { status: 409 },
+      );
+    console.error("Organization registration failed", {
+      name: error instanceof Error ? error.name : "unknown",
+      code:
+        error && typeof error === "object" && "code" in error
+          ? error.code
+          : undefined,
+    });
+    return NextResponse.json(
+      { error: "Could not create the organization." },
+      { status: 500 },
+    );
+  }
+}

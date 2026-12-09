@@ -1,0 +1,175 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import AppNav from "@/components/AppNav";
+type Registration = {
+  id: string;
+  publicId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  createdAt: string;
+  ticketId: string;
+  ticket: { name: string };
+  answers: Array<{ id: string; label: string; value: string }>;
+};
+export default function Participants({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const router = useRouter();
+  const [id, setId] = useState(""),
+    [name, setName] = useState(""),
+    [data, setData] = useState<Registration[]>([]),
+    [tickets, setTickets] = useState<Array<{ id: string; name: string }>>([]),
+    [q, setQ] = useState(""),
+    [ticket, setTicket] = useState(""),
+    [from, setFrom] = useState(""),
+    [to, setTo] = useState(""),
+    [error, setError] = useState("");
+  useEffect(() => {
+    params.then((p) => setId(p.id));
+  }, [params]);
+  useEffect(() => {
+    if (!id) return;
+    fetch(`/api/events/${id}`).then(async (r) => {
+      if (r.status === 401) {
+        router.push("/login");
+        return;
+      }
+      const x = await r.json();
+      if (r.ok) {
+        setName(x.event.name);
+        setTickets(x.event.tickets);
+      } else setError(x.error);
+    });
+    fetch(`/api/session`)
+      .then((r) => r.json())
+      .then((x) => setName((n) => n || x.organization?.name || ""));
+  }, [id, router]);
+  useEffect(() => {
+    if (!id) return;
+    const p = new URLSearchParams();
+    if (q) p.set("q", q);
+    if (ticket) p.set("ticket", ticket);
+    if (from) p.set("from", from);
+    if (to) p.set("to", to);
+    fetch(`/api/events/${id}/registrations?${p}`).then(async (r) => {
+      const x = await r.json();
+      if (r.ok) setData(x.registrations);
+      else setError(x.error);
+    });
+  }, [id, q, ticket, from, to]);
+  return (
+    <div className="app-shell">
+      <AppNav name={name} />
+      <main className="app-wrap">
+        <div className="page-head">
+          <div>
+            <Link href={id ? `/events/${id}` : "/dashboard"} className="muted">
+              ← Back to event
+            </Link>
+            <h1 style={{ marginTop: 12 }}>People coming along.</h1>
+            <p>{name}</p>
+          </div>
+          {id && (
+            <a className="button-primary" href={`/api/events/${id}/export`}>
+              Download CSV ↓
+            </a>
+          )}
+        </div>
+        {error && <div className="error">{error}</div>}
+        <section className="panel">
+          <div className="panel-title">
+            <h2>
+              Attendees <span className="muted">{data.length} shown</span>
+            </h2>
+          </div>
+          <div className="toolbar">
+            <input
+              aria-label="Search attendees"
+              placeholder="Search name, email, phone"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <select
+              aria-label="Filter by ticket category"
+              value={ticket}
+              onChange={(e) => setTicket(e.target.value)}
+            >
+              <option value="">All ticket types</option>
+              {tickets.map((t) => (
+                <option value={t.id} key={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="From registration date"
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+            <input
+              aria-label="To registration date"
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </div>
+          <div className="table-scroll">
+            <table className="participant-table">
+              <thead>
+                <tr>
+                  <th>PERSON</th>
+                  <th>EMAIL</th>
+                  <th>PHONE</th>
+                  <th>TICKET</th>
+                  <th>REGISTERED</th>
+                  <th>DETAILS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((r) => (
+                  <tr key={r.id}>
+                    <td data-label="Person">
+                      {r.fullName}
+                      <small className="muted">{r.publicId}</small>
+                    </td>
+                    <td data-label="Email">{r.email}</td>
+                    <td data-label="Phone">{r.phone || "—"}</td>
+                    <td data-label="Ticket">{r.ticket.name}</td>
+                    <td data-label="Registered">
+                      {new Date(r.createdAt).toLocaleDateString("en", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </td>
+                    <td data-label="Details">
+                      <details>
+                        <summary>View</summary>
+                        <div className="panel">
+                          {r.answers.map((a) => (
+                            <p key={a.id}>
+                              <strong>{a.label}:</strong> {a.value}
+                            </p>
+                          ))}
+                        </div>
+                      </details>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {data.length === 0 && (
+              <div className="empty">No registrations match those filters.</div>
+            )}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
