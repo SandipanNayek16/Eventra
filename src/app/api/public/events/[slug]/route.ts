@@ -4,7 +4,7 @@ import {
   migrateLegacyFormConfig,
   registrationFormSchema,
 } from "@/lib/validation";
-import { publishedPresentationSchema } from "@/lib/publication";
+import { resolvePublishedPresentation } from "@/lib/publication";
 import { registrationAvailability } from "@/lib/registration-availability";
 
 export async function GET(
@@ -21,39 +21,38 @@ export async function GET(
   });
   if (!event)
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
-  const presentationResult = event.publishedEventConfig
-    ? publishedPresentationSchema.safeParse(event.publishedEventConfig)
-    : null;
-  if (presentationResult && !presentationResult.success)
+  const presentationResult = resolvePublishedPresentation(
+    event.publishedEventConfig,
+    {
+      name: event.name,
+      description: event.description,
+      category: event.category,
+      venue: event.venue,
+      mode: event.mode,
+      organizerName: event.organizerName,
+      organizerEmail: event.organizerEmail,
+      organizerPhone: event.organizerPhone,
+      organizationName: event.organization.name,
+      organizationLogoUrl: event.organization.logoUrl,
+      startsAt: event.startsAt.toISOString(),
+      endsAt: event.endsAt.toISOString(),
+      timeZone: event.timeZone,
+      registrationOpens: event.registrationOpens?.toISOString() ?? null,
+      registrationCloses: event.registrationCloses?.toISOString() ?? null,
+      bannerUrl: event.bannerUrl,
+      logoUrl: event.logoUrl,
+      themeColor: event.themeColor,
+      pageConfig: event.publishedPageConfig ?? event.pageConfig,
+      formConfig: event.publishedFormConfig ?? event.formConfig,
+      tickets: event.tickets.map(({ id, name }) => ({ id, name })),
+    },
+  );
+  if (!presentationResult.ok)
     return NextResponse.json(
       { error: "The published event configuration is unavailable." },
       { status: 503 },
     );
-  const presentation = presentationResult?.success
-    ? presentationResult.data
-    : {
-        name: event.name,
-        description: event.description,
-        category: event.category,
-        venue: event.venue,
-        mode: event.mode,
-        organizerName: event.organizerName,
-        organizerEmail: event.organizerEmail,
-        organizerPhone: event.organizerPhone,
-        organizationName: event.organization.name,
-        organizationLogoUrl: event.organization.logoUrl,
-        startsAt: event.startsAt.toISOString(),
-        endsAt: event.endsAt.toISOString(),
-        timeZone: event.timeZone,
-        registrationOpens: event.registrationOpens?.toISOString() ?? null,
-        registrationCloses: event.registrationCloses?.toISOString() ?? null,
-        bannerUrl: event.bannerUrl,
-        logoUrl: event.logoUrl,
-        themeColor: event.themeColor,
-        pageConfig: event.publishedPageConfig ?? event.pageConfig,
-        formConfig: event.publishedFormConfig ?? event.formConfig,
-        tickets: event.tickets.map(({ id, name }) => ({ id, name })),
-      };
+  const presentation = presentationResult.data;
   const operationalTicketById = new Map(
     event.tickets.map((ticket) => [ticket.id, ticket]),
   );

@@ -18,6 +18,23 @@ model Organization {
   sessionVersion Int      @default(0)
   createdAt      DateTime @default(now())
   events         Event[]
+  mediaAssets    MediaAsset[]
+}
+
+model MediaAsset {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider       String       @default("cloudinary")
+  publicId       String       @unique
+  format         String
+  version        Int
+  byteSize       Int
+  width          Int
+  height         Int
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
 }
 
 model RateLimitBucket {

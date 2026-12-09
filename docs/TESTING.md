@@ -1,6 +1,6 @@
 # Testing and verification
 
-Current results are in [TEST_RESULTS.md](TEST_RESULTS.md); issue evidence and limitations are in [V3_FINAL_RELEASE_AUDIT.md](V3_FINAL_RELEASE_AUDIT.md).
+Current results are in [TEST_RESULTS.md](TEST_RESULTS.md); issue evidence and limitations are in [V4_FINAL_RELEASE_AUDIT.md](V4_FINAL_RELEASE_AUDIT.md).
 
 ```bash
 npm ci
@@ -10,11 +10,14 @@ npm run typecheck
 npm run test
 npm run build
 npm run test:e2e
+npm run db:migration-fixtures
 npx prisma validate
 npm run db:migrate:status
 npm audit --audit-level=moderate
 ```
 
-Playwright uses `prisma/test.db`; the reviewer seed uses `prisma/demo.db`. Do not point the E2E suite at a development or reviewer database. Install Chromium with `npx playwright install chromium` before first use. The visual suite captures 11 major routes at 11 viewports and writes local artifacts under `outputs/eventra-production-audit/` (ignored by Git).
+Playwright creates a unique `prisma/eventra-e2e-<uuid>.db` with exclusive-create semantics on each run. The reviewer seed uses `prisma/demo.db`; E2E never resets or connects to `dev.db`, `demo.db`, or shared `test.db`. Install Chromium with `npx playwright install chromium` before first use. Start `npm run email:sandbox` in another terminal before E2E; tests send through loopback SMTP and capture `.eml` files under ignored `work/email-captures/`.
 
-Local SQLite/Chromium checks do not verify hosted PostgreSQL, Resend, Cloudinary, full WCAG, screen-reader behavior, field Web Vitals, or real-device performance.
+`npm run db:migration-fixtures` creates an isolated populated SQLite fixture, applies the migrations and checks historical rows and timestamps. It intentionally leaves that fixture in `prisma/` for auditability.
+
+Local SQLite/Chromium checks do not verify hosted PostgreSQL, external Resend or Cloudinary, full WCAG, screen-reader behavior, field Web Vitals, or real-device performance.

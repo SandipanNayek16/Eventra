@@ -6,7 +6,7 @@ import { registrationPresentationSchema } from "@/lib/publication";
 const maxAttempts = 5;
 const leaseMilliseconds = 90_000;
 const hasEmailProvider = () =>
-  Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  Boolean((process.env.RESEND_API_KEY || process.env.SMTP_URL) && process.env.EMAIL_FROM);
 
 export type RegistrationEmailState =
   | "pending"

@@ -95,7 +95,11 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await page.locator(".builder-form-canvas .builder-field-preview").filter({ hasText: "Multiple choice" }).click();
   await page.getByLabel("Required field").check();
   await page.locator(".event-builder").screenshot({ path: `${output}/desktop-form-builder.png`, animations: "disabled", style: ".app-nav,.builder-toast,nextjs-portal { visibility:hidden!important }" });
+  const createResponse = page.waitForResponse((response) =>
+    response.url().endsWith("/api/events") && response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: /Save event/ }).click();
+  expect((await createResponse).status()).toBe(201);
   await expect(page.getByRole("heading", { name: "Shape your event." })).toBeVisible();
   await expect(page).not.toHaveURL(/\/events\/new$/);
   const eventId = page.url().split("/").at(-1)!;

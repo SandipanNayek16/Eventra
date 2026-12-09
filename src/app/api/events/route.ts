@@ -25,10 +25,15 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   const data = input.data;
-  if (
-    !mediaBelongsToOrganization(data.bannerUrl, org.id) ||
-    !mediaBelongsToOrganization(data.logoUrl, org.id)
-  )
+  const ownsMedia = async (value: string | null | undefined) => {
+    if (value?.startsWith("/api/media/"))
+      return Boolean(await db.mediaAsset.findFirst({
+        where: { id: value.slice("/api/media/".length), organizationId: org.id },
+        select: { id: true },
+      }));
+    return mediaBelongsToOrganization(value, org.id);
+  };
+  if (!(await ownsMedia(data.bannerUrl)) || !(await ownsMedia(data.logoUrl)))
     return NextResponse.json(
       { error: "Event imagery must belong to your organization." },
       { status: 400 },

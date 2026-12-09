@@ -6,7 +6,10 @@ import {
   migrateLegacyFormConfig,
   registrationFormSchema,
 } from "@/lib/validation";
-import { consumeTrustedAddressLimit, consumeRateLimit } from "@/lib/rate-limit";
+import {
+  consumeTrustedAddressLimit,
+  consumeRateLimit,
+} from "@/lib/rate-limit";
 import { validateRegistrationAnswers } from "@/lib/registration-validation";
 import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
 import { deliverRegistrationEmail } from "@/lib/email-lifecycle";
@@ -14,7 +17,7 @@ import { createHash } from "node:crypto";
 import { waitAtRegistrationTestBarrier } from "@/lib/registration-test-barrier";
 import {
   createRegistrationPresentation,
-  publishedPresentationSchema,
+  resolvePublishedPresentation,
 } from "@/lib/publication";
 
 const schema = z
@@ -48,12 +51,55 @@ export async function GET(
   const { slug } = await params;
   const event = await db.event.findUnique({
     where: { slug },
-    select: { id: true },
+    select: { id: true, isPublished: true, isCancelled: true },
   });
   if (!event)
     return NextResponse.json(
       { error: "Event not found." },
       { status: 404, headers: { "Cache-Control": "no-store" } },
+    );
+  if (!event.isPublished || event.isCancelled)
+    return NextResponse.json(
+      { error: "Registration recovery is unavailable." },
+      { status: 404, headers: { "Cache-Control": "no-store" } },
+    );
+  const addressRate = await consumeTrustedAddressLimit(
+    "registration-recovery-global",
+    request,
+    60,
+    10 * 60 * 1000,
+  );
+  if ("unavailable" in addressRate && addressRate.unavailable)
+    return NextResponse.json(
+      { error: "Trusted proxy rate limiting is not configured." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  if (!addressRate.allowed)
+    return NextResponse.json(
+      { error: "Registration recovery is temporarily rate limited." },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(addressRate.retryAfterSeconds),
+        },
+      },
+    );
+  const eventRate = await consumeRateLimit(
+    `registration-recovery-event:${event.id}`,
+    30,
+    10 * 60 * 1000,
+  );
+  if (!eventRate.allowed)
+    return NextResponse.json(
+      { error: "Registration recovery is temporarily rate limited." },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(eventRate.retryAfterSeconds),
+        },
+      },
     );
   const keyHash = createHash("sha256").update(idempotencyKey).digest("hex");
   const limit = await consumeRateLimit(
@@ -174,34 +220,38 @@ export async function POST(
       { status: 409 },
     );
   const now = new Date();
-  const publishedPresentationResult = publishedPresentationSchema.safeParse(
+  const presentationResolution = resolvePublishedPresentation(
     event.publishedEventConfig,
+    {
+      name: event.name,
+      description: event.description,
+      category: event.category,
+      venue: event.venue,
+      mode: event.mode,
+      organizerName: event.organizerName,
+      organizerEmail: event.organizerEmail,
+      organizerPhone: event.organizerPhone,
+      organizationName: event.organization.name,
+      organizationLogoUrl: event.organization.logoUrl,
+      startsAt: event.startsAt.toISOString(),
+      endsAt: event.endsAt.toISOString(),
+      timeZone: event.timeZone,
+      registrationOpens: event.registrationOpens?.toISOString() ?? null,
+      registrationCloses: event.registrationCloses?.toISOString() ?? null,
+      bannerUrl: event.bannerUrl,
+      logoUrl: event.logoUrl,
+      themeColor: event.themeColor,
+      pageConfig: event.publishedPageConfig ?? event.pageConfig,
+      formConfig: event.publishedFormConfig ?? event.formConfig,
+      tickets: event.tickets.map(({ id, name }) => ({ id, name })),
+    },
   );
-  const publishedPresentation = publishedPresentationResult.success
-    ? publishedPresentationResult.data
-    : {
-        name: event.name,
-        description: event.description,
-        category: event.category,
-        venue: event.venue,
-        mode: event.mode,
-        organizerName: event.organizerName,
-        organizerEmail: event.organizerEmail,
-        organizerPhone: event.organizerPhone,
-        organizationName: event.organization.name,
-        organizationLogoUrl: event.organization.logoUrl,
-        startsAt: event.startsAt.toISOString(),
-        endsAt: event.endsAt.toISOString(),
-        timeZone: event.timeZone,
-        registrationOpens: event.registrationOpens?.toISOString() ?? null,
-        registrationCloses: event.registrationCloses?.toISOString() ?? null,
-        bannerUrl: event.bannerUrl,
-        logoUrl: event.logoUrl,
-        themeColor: event.themeColor,
-        pageConfig: event.publishedPageConfig ?? event.pageConfig,
-        formConfig: event.publishedFormConfig ?? event.formConfig,
-        tickets: event.tickets.map(({ id, name }) => ({ id, name })),
-      };
+  if (!presentationResolution.ok)
+    return NextResponse.json(
+      { error: "The published event configuration is unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  const publishedPresentation = presentationResolution.data;
   if (
     event.isClosed ||
     (event.registrationOpens && now < event.registrationOpens) ||

@@ -1,4 +1,6 @@
 import { expect, request, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 
 test("organizer publishes an event and attendees can register", async ({ page }) => {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -179,7 +181,12 @@ test("a committed registration is recovered after a lost response and page refre
   ).toBe(200);
 
   let loseNextResponse = true;
+  let blockRecovery = true;
   await page.route(`**/api/public/events/${event.slug}/register`, async (route) => {
+    if (route.request().method() === "GET" && blockRecovery) {
+      await route.abort("failed");
+      return;
+    }
     if (route.request().method() !== "POST") {
       await route.continue();
       return;
@@ -203,6 +210,7 @@ test("a committed registration is recovered after a lost response and page refre
   );
   expect(savedKey).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
 
+  blockRecovery = false;
   await page.reload();
   await expect(page).toHaveURL(/\/confirmation\/EV-/);
   const recoveredKey = await page.evaluate(
@@ -213,6 +221,17 @@ test("a committed registration is recovered after a lost response and page refre
   const state = (await (await page.request.get(`/api/events/${event.id}`)).json()).event;
   expect(state.registrationsCount).toBe(1);
   expect(state.tickets[0].sold).toBe(1);
+
+  const rotationAttempts = await Promise.all(
+    Array.from({ length: 31 }, () =>
+      page.request.get(`/api/public/events/${event.slug}/register`, {
+        headers: { "Idempotency-Key": randomUUID() },
+      }),
+    ),
+  );
+  const throttled = rotationAttempts.find((response) => response.status() === 429);
+  expect(throttled).toBeTruthy();
+  expect(throttled?.headers()["cache-control"]).toContain("no-store");
 });
 
 test("organization onboarding supports private upload, profile edits and safe email changes", async ({ page }) => {
@@ -235,10 +254,9 @@ test("organization onboarding supports private upload, profile edits and safe em
   expect((await anonymous.get("/api/organization/profile")).status()).toBe(401);
   await anonymous.dispose();
 
-  const imageBytes = Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a2cAAAAASUVORK5CYII=",
-    "base64",
-  );
+  const imageBytes = await sharp({
+    create: { width: 4, height: 3, channels: 3, background: "#b8fc68" },
+  }).png().toBuffer();
   const uploaded = await page.request.post("/api/uploads", {
     multipart: {
       file: { name: "organization.png", mimeType: "image/png", buffer: imageBytes },

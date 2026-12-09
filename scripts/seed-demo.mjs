@@ -5,6 +5,7 @@ import path from "node:path";
 import { closeSync, existsSync, openSync } from "node:fs";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
+import { assertAllowedDatabase, backupSQLite } from "./database-safety.mjs";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("The reviewer demo seed is disabled in production.");
@@ -12,8 +13,9 @@ if (process.env.NODE_ENV === "production") {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const databaseUrl = "file:./demo.db";
-const demoDatabasePath = path.join(root, "prisma", "demo.db");
+const demoDatabasePath = assertAllowedDatabase(databaseUrl, ["demo.db"]);
 if (!existsSync(demoDatabasePath)) closeSync(openSync(demoDatabasePath, "wx"));
+await backupSQLite(demoDatabasePath);
 execFileSync(
   process.execPath,
   [path.join(root, "node_modules", "prisma", "build", "index.js"), "db", "push", "--schema", "prisma/schema.prisma", "--skip-generate"],

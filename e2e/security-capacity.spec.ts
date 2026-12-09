@@ -4,6 +4,7 @@ import {
   test,
   type APIRequestContext,
 } from "@playwright/test";
+import sharp from "sharp";
 
 const baseURL = "http://127.0.0.1:3100";
 const future = new Date(Date.now() + 14 * 86400000);
@@ -233,10 +234,9 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     const slug = event.slug as string;
     const eventId = event.id as string;
 
-    const imageBytes = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a2cAAAAASUVORK5CYII=",
-      "base64",
-    );
+    const imageBytes = await sharp({
+      create: { width: 4, height: 3, channels: 3, background: "#b8fc68" },
+    }).png().toBuffer();
     const uploaded = await owner.post("/api/uploads", {
       multipart: {
         file: { name: "event.png", mimeType: "image/png", buffer: imageBytes },

@@ -7,6 +7,22 @@ npm ci
 npm run db:generate
 npm run db:seed
 $env:DATABASE_URL = "file:./demo.db"
+$env:SMTP_URL = "smtp://127.0.0.1:2525"
+$env:EMAIL_FROM = "EVENTRA Sandbox <events@eventra.test>"
+```
+
+In the first terminal, start the local capture service:
+
+```powershell
+npm run email:sandbox
+```
+
+In a second terminal, use the same environment and start the app:
+
+```powershell
+$env:DATABASE_URL = "file:./demo.db"
+$env:SMTP_URL = "smtp://127.0.0.1:2525"
+$env:EMAIL_FROM = "EVENTRA Sandbox <events@eventra.test>"
 npm run dev
 ```
 
@@ -19,4 +35,4 @@ Sign in at `http://localhost:3000` with `reviewer@eventra.demo` / `Eventra-Demo-
 5. Inspect the past Listening Room event and the unpublished Draft Edition in the builder.
 6. Sign out and sign in as `second@eventra.demo` with the same demo-only password to view its separate City Table and verify tenant boundaries.
 
-Only describe behavior shown in this build. Typed editorial section editors, QR downloads, analytics charts, gallery/video and platform-admin features are not included.
+For a 3–5 minute recording, show signup, dashboard, event creation, image upload, template/typography changes, form field setup, ticket capacity, publishing, public registration, confirmation, the captured `.eml`, participant answers, search/filter and CSV export. The SMTP sandbox captures messages locally and does not deliver externally. Typed schedule/speaker/sponsor/FAQ editors, QR downloads, analytics charts, gallery/video and platform-admin features are not included. No video is claimed as recorded.

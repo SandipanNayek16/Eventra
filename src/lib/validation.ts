@@ -13,6 +13,7 @@ export const httpUrl = z
 
 export const mediaUrl = z.union([
   httpUrl.max(1000),
+  z.string().regex(/^\/api\/media\/[a-z0-9]{25}$/),
   z
     .string()
     .regex(
@@ -24,8 +25,11 @@ export function mediaBelongsToOrganization(
   value: string | null | undefined,
   organizationId: string,
 ) {
-  if (!value?.startsWith("/api/uploads/")) return true;
-  return value.startsWith(`/api/uploads/${organizationId}/`);
+  if (!value) return true;
+  if (value.startsWith("/api/uploads/"))
+    return value.startsWith(`/api/uploads/${organizationId}/`);
+  if (value.startsWith("/api/media/")) return false;
+  return false;
 }
 
 const fieldBaseSchema = z.object({

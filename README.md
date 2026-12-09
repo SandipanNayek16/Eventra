@@ -10,13 +10,39 @@ Eventra is a full-stack event management and free registration platform. It give
 - bcryptjs + jose: password hashing and signed session cookies without storing passwords in sessions.
 - Tailwind CSS 4 plus a small token-led CSS layer: responsive UI with a distinctive editorial visual system.
 
+## Visual overview
+
+![EVENTRA marketing homepage](docs/screenshots/marketing.webp)
+
+| Organization dashboard | Public event page |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.webp) | ![Public event](docs/screenshots/public-event.webp) |
+
+![Three-panel landing page builder](docs/screenshots/page-builder.webp)
+
+Regenerate detailed route and viewport evidence with `npm run test:e2e`; refresh these compressed README captures with `npm run screenshots:docs`.
+
 ## Local setup
 
 Requires Node.js 22.12+ and npm.
 
+Windows PowerShell:
+
 ```powershell
 npm ci
 Copy-Item .env.example .env
+# Set AUTH_SECRET to at least 32 random characters in .env.
+npm run db:prepare
+npm run db:generate
+npm run db:push
+npm run dev
+```
+
+macOS/Linux:
+
+```bash
+npm ci
+cp .env.example .env
 # Set AUTH_SECRET to at least 32 random characters in .env.
 npm run db:prepare
 npm run db:generate
@@ -36,6 +62,13 @@ $env:DATABASE_URL = "file:./demo.db"
 npm run dev
 ```
 
+On macOS/Linux:
+
+```bash
+npm run db:seed
+DATABASE_URL="file:./demo.db" npm run dev
+```
+
 Reviewer organization: **reviewer@eventra.demo** / **Eventra-Demo-Only-2026!**<br>
 Tenant-isolation organization: **second@eventra.demo** / **Eventra-Demo-Only-2026!**
 
@@ -51,9 +84,10 @@ Suggested reviewer walkthrough: sign in as the reviewer; open the published Desi
 | `AUTH_SECRET`                  | Yes         | Random secret (32+ characters) for signed sessions   |
 | `NEXT_PUBLIC_APP_URL`          | Recommended | Canonical app URL                                    |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional    | Send registration confirmation emails through Resend |
+| `SMTP_URL`                      | Optional    | Use SMTP; locally point it at the loopback capture sandbox |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional | Store event banners and logos; required for uploads in production |
 | `CRON_SECRET`                  | Optional    | Protect the pending registration-email recovery endpoint |
-| `TRUSTED_PROXY_IP_HEADER`      | Optional    | Trust a single `x-real-ip` or `x-vercel-forwarded-for` only when the configured ingress overwrites it |
+| `TRUSTED_PROXY_IP_HEADER`      | Required for protected production routes | Set to `x-real-ip` or `x-vercel-forwarded-for` only when ingress overwrites it and direct origin access is blocked |
 
 Do not commit `.env`. The repository includes `.env.example` only.
 
@@ -86,16 +120,19 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - Participant search and ticket filter, paginated answer details, protected email retry, and streamed CSV export.
 - Responsive marketing, dashboard and attendee interfaces with reduced-motion support.
 - An original React Three Fiber hero, a GSAP scroll story, and Motion-powered dashboard and registration feedback with reduced-motion and mobile fallbacks.
+- Uploads are decoded, dimension-bounded and re-encoded to metadata-stripped WebP. Local media is private by organization and public only while referenced by a published event. Cloudinary uses authenticated uploads behind an ownership-aware proxy; the hosted provider path is not verified without credentials.
+- Local review can capture generated confirmation messages over SMTP without sending them externally.
 
 ## Not implemented / limitations
 
-- Confirmation email delivery uses Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured. Without those values, the registration still succeeds, confirmation is shown in the browser, and the local server logs that email was skipped. Provider delivery has not been verified because no credentials were supplied.
-- In development, verified JPEG/PNG/WebP files are stored locally under `var/uploads`; production uploads require Cloudinary configuration. SVG is intentionally rejected.
+- Confirmation messages use Resend when configured or SMTP when `SMTP_URL` is configured. Without a transport, registration still succeeds and the email state is shown honestly as skipped locally or failed in production. External Resend delivery is not verified.
+- For local email capture, run `npm run email:sandbox` and set `SMTP_URL=smtp://127.0.0.1:2525` plus `EMAIL_FROM=EVENTRA Sandbox <events@eventra.test>` in `.env`. Captured `.eml` messages are stored under ignored `work/email-captures/`; this sandbox does not deliver externally.
+- Draft media is private. Public authorization follows current published references; unpublishing removes EVENTRA's public authorization. Previously downloaded copies cannot be recalled, and external caches outside EVENTRA's control may persist.
 - The page/form builder supports drag-and-drop and accessible keyboard reorder controls.
 - Content sections are editable plain-text blocks; structured schedule sessions, speaker profiles, sponsor entries, FAQ records, and section image sets are not implemented.
 - No organization email verification/password reset or platform admin is included.
 - No QR ticket, analytics chart, or registration-over-time visualization is included.
-- Rate limits use hashed database buckets and per-email/account limits. Forwarded client IP headers are ignored unless `TRUSTED_PROXY_IP_HEADER` is configured for an ingress that overwrites the chosen single-address header.
+- Rate limits use hashed database buckets and per-email/account limits. Protected production routes fail closed unless ingress configuration supplies a trusted, single-address header. Block direct origin access and configure `TRUSTED_PROXY_IP_HEADER` before production traffic.
 - Production deployment is not configured or claimed. A PostgreSQL schema/migration, data transfer, provider verification, and concurrency validation are still required before multi-instance hosting.
 
 See [docs/INDEPENDENT_AUDIT_REMEDIATION.md](docs/INDEPENDENT_AUDIT_REMEDIATION.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for evidence and remaining work.
@@ -110,7 +147,7 @@ npm run test
 npm run test:e2e
 ```
 
-The Playwright suite resets and uses `prisma/test.db`; it does not touch `prisma/dev.db` or `prisma/demo.db`. Install Chromium once with `npx playwright install chromium`. See [docs/TESTING.md](docs/TESTING.md) for verification results and [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for a short walkthrough.
+The Playwright suite creates a uniquely named, exclusive E2E database per run and never resets shared `dev.db`, `demo.db`, or `test.db`. It expects the loopback SMTP capture service on `127.0.0.1:2525`; start it with `npm run email:sandbox` before `npm run test:e2e`. Install Chromium once with `npx playwright install chromium`. See [docs/TESTING.md](docs/TESTING.md) and [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
 ## Deployment
 

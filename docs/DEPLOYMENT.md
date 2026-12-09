@@ -9,7 +9,8 @@ No hosted deployment is configured or claimed. For the assignment review, EVENTR
 - Run `npm run db:migrate:deploy` as a release step after taking a backup. Preserve the same persistent volume across deploys.
 - Take scheduled consistent backups and document a restore drill. Do not treat a container image or ephemeral disk as a backup.
 - Keep uploaded media in Cloudinary for production; local `var/uploads` is development-only.
-- Configure `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, Cloudinary credentials and the trusted ingress header only when the ingress overwrites it.
+- Configure `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, a verified email transport, Cloudinary credentials and the trusted ingress header.
+- Set `TRUSTED_PROXY_IP_HEADER` to exactly `x-real-ip` or `x-vercel-forwarded-for`. Ingress must overwrite the selected header on every request, discard caller-supplied values, and block direct access to the app origin. Do not trust generic forwarded-header chains.
 - Set GitHub repository variable `EVENTRA_CRON_URL` to the deployed `/api/cron/recover-registration-emails` URL and secret `CRON_SECRET` to the same strong scheduler token. The checked-in workflow runs every 15 minutes and requests a batch of at most three.
 
 SQLite uses a single-writer model. The app applies atomic conditional capacity updates and has passed local concurrency tests, but a single instance and suitable persistent storage remain operating constraints. For multi-instance scale, plan a separate PostgreSQL migration, migrate data, verify JSON fields/constraints/rate-limit SQL and transaction behavior, then rerun tenant and final-seat concurrency tests against that target before switching.
@@ -26,4 +27,4 @@ npm run db:migrate:deploy
 npm run dev
 ```
 
-The verified local migration path applies eight tracked SQLite migrations to a fresh database. Existing databases created using `db push` should be backed up and migration-baseline reviewed before conversion. Production deployment, backups, restore, ingress, Cloudinary, Resend and hosting behavior remain unverified.
+The migration history contains the original eight SQLite migrations plus one additive media-assets migration. `npm run db:migration-fixtures` applies all nine to populated historical rows in an isolated file. Existing databases created using `db push` must be backed up and migration-baseline reviewed before conversion. Production deployment, restore operations, ingress, Cloudinary, Resend and hosting behavior remain unverified.

@@ -39,15 +39,21 @@ export async function PATCH(request: Request) {
       { error: body.error.issues[0]?.message ?? "Check the organization details." },
       { status: 400 },
     );
-  if (!mediaBelongsToOrganization(body.data.logoUrl, viewer.id))
-    return NextResponse.json({ error: "Upload the logo to this organization first." }, { status: 400 });
-
   const current = await db.organization.findUnique({
     where: { id: viewer.id },
-    select: { email: true, passwordHash: true },
+    select: { email: true, passwordHash: true, logoUrl: true },
   });
   if (!current)
     return NextResponse.json({ error: "Organization not found." }, { status: 404 });
+  const logoUrl = body.data.logoUrl;
+  const mediaOwned = logoUrl?.startsWith("/api/media/")
+    ? Boolean(await db.mediaAsset.findFirst({
+        where: { id: logoUrl.slice("/api/media/".length), organizationId: viewer.id },
+        select: { id: true },
+      }))
+    : mediaBelongsToOrganization(logoUrl, viewer.id) || logoUrl === current.logoUrl;
+  if (!mediaOwned)
+    return NextResponse.json({ error: "Upload the logo to this organization first." }, { status: 400 });
   const email = body.data.email.toLowerCase();
   if (email !== current.email) {
     if (!body.data.currentPassword || !(await bcrypt.compare(body.data.currentPassword, current.passwordHash)))

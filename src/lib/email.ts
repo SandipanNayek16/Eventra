@@ -32,7 +32,8 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
     };
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
-  if (!apiKey || !from) return { status: "skipped" as const };
+  const smtpUrl = process.env.SMTP_URL;
+  if ((!apiKey && !smtpUrl) || !from) return { status: "skipped" as const };
 
   const date = new Intl.DateTimeFormat("en", {
     weekday: "long",
@@ -56,6 +57,27 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
     </div>`;
 
   try {
+    if (smtpUrl) {
+      const endpoint = new URL(smtpUrl);
+      if (!["smtp:", "smtps:"].includes(endpoint.protocol))
+        return { status: "failed" as const, safeError: "Email sandbox configuration is invalid." };
+      const nodemailer = await import("nodemailer");
+      const transport = nodemailer.default.createTransport({
+        url: smtpUrl,
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 8000,
+      });
+      const result = await transport.sendMail({
+        from,
+        to: input.to,
+        subject: `You're registered for ${input.eventName}`,
+        html: message,
+      });
+      return typeof result.messageId === "string" && result.messageId
+        ? { status: "accepted" as const, providerMessageId: result.messageId }
+        : { status: "failed" as const, safeError: "Email transport accepted no message reference." };
+    }
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {

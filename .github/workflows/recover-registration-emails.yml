@@ -22,6 +22,6 @@ jobs:
         run: |
           test -n "$CRON_SECRET"
           curl --fail --silent --show-error \
-            --max-time 15 --retry 1 --retry-delay 2 \
+            --connect-timeout 5 --max-time 25 \
             -H "Authorization: Bearer $CRON_SECRET" \
             "$CRON_URL?limit=3"

@@ -38,14 +38,6 @@ export async function PATCH(request: Request, { params }: Ctx) {
       { status: 400 },
     );
   const data = input.data;
-  if (
-    !mediaBelongsToOrganization(data.bannerUrl, org.id) ||
-    !mediaBelongsToOrganization(data.logoUrl, org.id)
-  )
-    return NextResponse.json(
-      { error: "Event imagery must belong to your organization." },
-      { status: 400 },
-    );
   if (new Date(data.endsAt) <= new Date(data.startsAt))
     return NextResponse.json(
       { error: "End time must be after the start time." },
@@ -57,6 +49,20 @@ export async function PATCH(request: Request, { params }: Ctx) {
   });
   if (!event)
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
+  const ownsMedia = async (value: string | null | undefined, previous: string | null) => {
+    if (value === previous && value && !value.startsWith("/api/uploads/") && !value.startsWith("/api/media/"))
+      return true;
+    if (value?.startsWith("/api/media/")) {
+      const id = value.slice("/api/media/".length);
+      return Boolean(await db.mediaAsset.findFirst({ where: { id, organizationId: org.id }, select: { id: true } }));
+    }
+    return mediaBelongsToOrganization(value, org.id);
+  };
+  if (!(await ownsMedia(data.bannerUrl, event.bannerUrl)) || !(await ownsMedia(data.logoUrl, event.logoUrl)))
+    return NextResponse.json(
+      { error: "Event imagery must belong to your organization." },
+      { status: 400 },
+    );
   if (!Number.isInteger(data.expectedRevision))
     return NextResponse.json(
       { error: "Reload this event before saving your changes." },

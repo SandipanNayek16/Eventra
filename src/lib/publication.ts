@@ -25,6 +25,28 @@ export const publishedPresentationSchema = z.object({
   tickets: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 
+export type PublishedPresentation = z.infer<typeof publishedPresentationSchema>;
+
+/**
+ * A missing snapshot is supported only for events published before snapshots
+ * were introduced. A present but invalid snapshot is always rejected.
+ */
+export function resolvePublishedPresentation(
+  snapshot: unknown,
+  legacyPresentation: unknown,
+) {
+  if (snapshot === null || snapshot === undefined) {
+    const legacy = publishedPresentationSchema.safeParse(legacyPresentation);
+    return legacy.success
+      ? { ok: true as const, data: legacy.data, legacy: true as const }
+      : { ok: false as const, legacy: true as const };
+  }
+  const parsed = publishedPresentationSchema.safeParse(snapshot);
+  return parsed.success
+    ? { ok: true as const, data: parsed.data, legacy: false as const }
+    : { ok: false as const, legacy: false as const };
+}
+
 const mediaRefsSchema = z.array(mediaUrl).max(100);
 const sectionMediaSchema = z.object({
   sectionMedia: z.array(z.object({ url: mediaUrl })).max(40).optional(),

@@ -1,11 +1,17 @@
 import { defineConfig, devices } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+const testDatabaseUrl = `file:./eventra-e2e-${randomUUID()}.db`;
+process.env.EVENTRA_E2E_DATABASE_URL = testDatabaseUrl;
 
 const testEnv = {
-  DATABASE_URL: "file:./test.db",
+  DATABASE_URL: testDatabaseUrl,
+  EVENTRA_E2E_DATABASE_URL: testDatabaseUrl,
   AUTH_SECRET: "eventra-playwright-only-secret-do-not-use-outside-tests",
   NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3100",
   EVENTRA_ENABLE_TEST_HOOKS: "1",
-  EVENTRA_TEST_EMAIL_TRANSPORT: "1",
+  SMTP_URL: "smtp://127.0.0.1:2525",
+  EMAIL_FROM: "EVENTRA Sandbox <events@eventra.test>",
 };
 
 export default defineConfig({

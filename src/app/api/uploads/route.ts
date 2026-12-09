@@ -1,32 +1,45 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { v2 as cloudinary } from "cloudinary";
 import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { normalizeUploadedImage } from "@/lib/image-upload";
 import { consumeTrustedAddressLimit, consumeRateLimit } from "@/lib/rate-limit";
 import { getOrganization, hasValidOrigin } from "@/lib/session";
 
 export const runtime = "nodejs";
 const maxBytes = 5 * 1024 * 1024;
+const maxRequestBytes = maxBytes + 64 * 1024;
 const root = resolve(process.cwd(), "var", "uploads");
 
-function detectImage(bytes: Uint8Array) {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
-    return { mime: "image/jpeg", extension: "jpg" };
-  if (
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47
-  )
-    return { mime: "image/png", extension: "png" };
-  if (
-    bytes.length >= 12 &&
-    String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
-    String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
-  )
-    return { mime: "image/webp", extension: "webp" };
-  return null;
+async function boundedForm(request: Request) {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxRequestBytes) {
+        await reader.cancel();
+        throw new Error("too-large");
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message === "too-large") throw error;
+    return null;
+  }
+  const body = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
+  const bounded = new Request(request.url, {
+    method: "POST",
+    headers: request.headers,
+    body,
+  });
+  return bounded.formData().catch(() => null);
 }
 
 export async function POST(request: Request) {
@@ -57,14 +70,22 @@ export async function POST(request: Request) {
       },
     );
 
-  const contentLength = Number(request.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > maxBytes + 64 * 1024)
+  const contentLength = request.headers.get("content-length");
+  if (contentLength && (!/^\d+$/.test(contentLength) || Number(contentLength) > maxRequestBytes))
     return NextResponse.json(
       { error: "Choose an image smaller than 5 MB." },
       { status: 413 },
     );
 
-  const form = await request.formData().catch(() => null);
+  let form: FormData | null;
+  try {
+    form = await boundedForm(request);
+  } catch {
+    return NextResponse.json(
+      { error: "Choose an image smaller than 5 MB." },
+      { status: 413 },
+    );
+  }
   const file = form?.get("file");
   if (!(file instanceof File) || file.size < 12 || file.size > maxBytes)
     return NextResponse.json(
@@ -80,44 +101,47 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const image = detectImage(bytes);
-  if (!image)
+  let normalized: Buffer;
+  try {
+    normalized = await normalizeUploadedImage(bytes);
+  } catch {
     return NextResponse.json(
       { error: "Upload a valid JPEG, PNG or WebP image." },
       { status: 415 },
     );
+  }
 
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   if (cloudName && apiKey && apiSecret) {
-    const timestamp = Math.floor(Date.now() / 1000);
-    const folder = `eventra/${organization.id}`;
-    const signature = createHash("sha1")
-      .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
-      .digest("hex");
-    const body = new FormData();
-    body.set(
-      "file",
-      new Blob([bytes], { type: image.mime }),
-      `event.${image.extension}`,
-    );
-    body.set("api_key", apiKey);
-    body.set("timestamp", String(timestamp));
-    body.set("folder", folder);
-    body.set("signature", signature);
     try {
-      const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
-        { method: "POST", body, signal: AbortSignal.timeout(15_000) },
+      cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret, secure: true });
+      const result = await cloudinary.uploader.upload(
+        `data:image/webp;base64,${normalized.toString("base64")}`,
+        {
+          resource_type: "image",
+          type: "authenticated",
+          folder: `eventra/${organization.id}`,
+          public_id: randomUUID(),
+          format: "webp",
+          overwrite: false,
+          timeout: 15_000,
+        },
       );
-      const result = await response.json();
-      if (!response.ok || typeof result.secure_url !== "string")
-        return NextResponse.json(
-          { error: "Image storage could not accept the upload." },
-          { status: 502 },
-        );
-      return NextResponse.json({ url: result.secure_url }, { status: 201 });
+      const asset = await db.mediaAsset.create({
+        data: {
+          organizationId: organization.id,
+          publicId: result.public_id,
+          format: "webp",
+          version: result.version,
+          byteSize: result.bytes,
+          width: result.width,
+          height: result.height,
+        },
+        select: { id: true },
+      });
+      return NextResponse.json({ url: `/api/media/${asset.id}` }, { status: 201 });
     } catch {
       return NextResponse.json(
         { error: "Image storage could not be reached." },
@@ -131,11 +155,11 @@ export async function POST(request: Request) {
       { status: 503 },
     );
 
-  const filename = `${randomUUID()}.${image.extension}`;
+  const filename = `${randomUUID()}.webp`;
   const directory = resolve(root, organization.id);
   try {
     await mkdir(directory, { recursive: true });
-    await writeFile(resolve(directory, filename), bytes, { flag: "wx" });
+    await writeFile(resolve(directory, filename), normalized, { flag: "wx" });
   } catch {
     return NextResponse.json(
       {
