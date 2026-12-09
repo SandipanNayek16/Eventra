@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
 
-let lastCleanup = 0;
+let lastCleanup = Date.now();
 
 export async function consumeRateLimit(
   key: string,
@@ -13,22 +14,23 @@ export async function consumeRateLimit(
   const resetAt = new Date(now.getTime() + windowMs);
   const keyHash = createHash("sha256").update(key).digest("hex");
   try {
-    const rows = await db.$queryRaw<
-      Array<{ count: number; resetAt: Date | string }>
-    >(Prisma.sql`
-      INSERT INTO "RateLimitBucket" ("keyHash", "count", "resetAt")
-      VALUES (${keyHash}, 1, ${resetAt})
-      ON CONFLICT ("keyHash") DO UPDATE SET
-        "count" = CASE WHEN "RateLimitBucket"."resetAt" <= ${now} THEN 1 ELSE "RateLimitBucket"."count" + 1 END,
-        "resetAt" = CASE WHEN "RateLimitBucket"."resetAt" <= ${now} THEN ${resetAt} ELSE "RateLimitBucket"."resetAt" END
-      RETURNING "count", "resetAt"
-    `);
-    if (now.getTime() - lastCleanup > 60_000) {
-      lastCleanup = now.getTime();
-      void db.rateLimitBucket
-        .deleteMany({ where: { resetAt: { lte: now } } })
-        .catch(() => {});
-    }
+    const rows = await withSqliteWriteQueue("database", async () => {
+      const result = await db.$queryRaw<
+        Array<{ count: number; resetAt: Date | string }>
+      >(Prisma.sql`
+        INSERT INTO "RateLimitBucket" ("keyHash", "count", "resetAt")
+        VALUES (${keyHash}, 1, ${resetAt})
+        ON CONFLICT ("keyHash") DO UPDATE SET
+          "count" = CASE WHEN "RateLimitBucket"."resetAt" <= ${now} THEN 1 ELSE "RateLimitBucket"."count" + 1 END,
+          "resetAt" = CASE WHEN "RateLimitBucket"."resetAt" <= ${now} THEN ${resetAt} ELSE "RateLimitBucket"."resetAt" END
+        RETURNING "count", "resetAt"
+      `);
+      if (now.getTime() - lastCleanup > 60_000) {
+        lastCleanup = now.getTime();
+        await db.rateLimitBucket.deleteMany({ where: { resetAt: { lte: now } } });
+      }
+      return result;
+    });
     const row = rows[0];
     if (!row)
       return {

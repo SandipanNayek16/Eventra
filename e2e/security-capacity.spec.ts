@@ -473,6 +473,7 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     ).toHaveLength(1);
     expect(
       categoryRaceStatuses.filter((status) => status === 409),
+      `Expected one successful reservation and nineteen sold-out responses; received ${categoryRaceStatuses.join(", ")}`,
     ).toHaveLength(19);
     const updated = await owner.get(`/api/events/${eventId}`);
     const { event: saved } = await updated.json();

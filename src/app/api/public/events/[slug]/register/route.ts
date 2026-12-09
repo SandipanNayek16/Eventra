@@ -5,6 +5,7 @@ import { fieldSchema } from "@/lib/validation";
 import { sendRegistrationConfirmation } from "@/lib/email";
 import { clientAddress, consumeRateLimit } from "@/lib/rate-limit";
 import { validateRegistrationAnswers } from "@/lib/registration-validation";
+import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
 import { createHash } from "node:crypto";
 
 const schema = z
@@ -176,77 +177,79 @@ export async function POST(
         !(Array.isArray(x.value) && x.value.length === 0),
     );
   try {
-    const registration = await db.$transaction(async (tx) => {
-      const eventSeat = await tx.event.updateMany({
-        where: {
-          id: event.id,
-          isPublished: true,
-          isClosed: false,
-          isCancelled: false,
-          startsAt: { gt: now },
-          registrationsCount: { lt: tx.event.fields.capacity },
-          formVersion: event.formVersion,
-          AND: [
-            {
-              OR: [
-                { registrationOpens: null },
-                { registrationOpens: { lte: now } },
-              ],
-            },
-            {
-              OR: [
-                { registrationCloses: null },
-                { registrationCloses: { gt: now } },
-              ],
-            },
-          ],
-        },
-        data: { registrationsCount: { increment: 1 } },
-      });
-      if (!eventSeat.count)
-        throw new Error("This event has reached its registration limit.");
-      const ticketSeat = await tx.ticketCategory.updateMany({
-        where: {
-          id: ticket.id,
-          eventId: event.id,
-          sold: { lt: tx.ticketCategory.fields.capacity },
-        },
-        data: { sold: { increment: 1 } },
-      });
-      if (!ticketSeat.count) throw new Error("This ticket category is full.");
-      return tx.registration.create({
-        data: {
-          publicId: `EV-${crypto.randomUUID().toUpperCase()}`,
-          eventId: event.id,
-          ticketId: ticket.id,
-          fullName,
-          email,
-          phone: typeof phoneValue === "string" ? phoneValue.trim() : "",
-          formSnapshot: fields.data,
-          idempotencyKeyHash: keyHash,
-          requestHash,
-          answers: {
-            create: registrationFields.map(({ f, value }) => ({
-              fieldId: f.id,
-              label: f.label,
-              value: Array.isArray(value) ? value.join(", ") : String(value),
-              valueJson: value,
-            })),
+    const registration = await withSqliteWriteQueue("database", () =>
+      db.$transaction(async (tx) => {
+        const eventSeat = await tx.event.updateMany({
+          where: {
+            id: event.id,
+            isPublished: true,
+            isClosed: false,
+            isCancelled: false,
+            startsAt: { gt: now },
+            registrationsCount: { lt: tx.event.fields.capacity },
+            formVersion: event.formVersion,
+            AND: [
+              {
+                OR: [
+                  { registrationOpens: null },
+                  { registrationOpens: { lte: now } },
+                ],
+              },
+              {
+                OR: [
+                  { registrationCloses: null },
+                  { registrationCloses: { gt: now } },
+                ],
+              },
+            ],
           },
-        },
-        select: {
-          id: true,
-          publicId: true,
-          fullName: true,
-          email: true,
-          createdAt: true,
-          event: {
-            select: { name: true, startsAt: true, venue: true, timeZone: true },
+          data: { registrationsCount: { increment: 1 } },
+        });
+        if (!eventSeat.count)
+          throw new Error("This event has reached its registration limit.");
+        const ticketSeat = await tx.ticketCategory.updateMany({
+          where: {
+            id: ticket.id,
+            eventId: event.id,
+            sold: { lt: tx.ticketCategory.fields.capacity },
           },
-          ticket: { select: { name: true } },
-        },
-      });
-    });
+          data: { sold: { increment: 1 } },
+        });
+        if (!ticketSeat.count) throw new Error("This ticket category is full.");
+        return tx.registration.create({
+          data: {
+            publicId: `EV-${crypto.randomUUID().toUpperCase()}`,
+            eventId: event.id,
+            ticketId: ticket.id,
+            fullName,
+            email,
+            phone: typeof phoneValue === "string" ? phoneValue.trim() : "",
+            formSnapshot: fields.data,
+            idempotencyKeyHash: keyHash,
+            requestHash,
+            answers: {
+              create: registrationFields.map(({ f, value }) => ({
+                fieldId: f.id,
+                label: f.label,
+                value: Array.isArray(value) ? value.join(", ") : String(value),
+                valueJson: value,
+              })),
+            },
+          },
+          select: {
+            id: true,
+            publicId: true,
+            fullName: true,
+            email: true,
+            createdAt: true,
+            event: {
+              select: { name: true, startsAt: true, venue: true, timeZone: true },
+            },
+            ticket: { select: { name: true } },
+          },
+        });
+      }),
+    );
     const emailSent = await sendRegistrationConfirmation({
       to: registration.email,
       name: registration.fullName,
