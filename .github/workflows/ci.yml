@@ -26,6 +26,23 @@ jobs:
       - run: npm run test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - name: Run npm run test:e2e with local SMTP capture
+        run: |
+          node scripts/email-sandbox.mjs > "$RUNNER_TEMP/eventra-email-sandbox.log" 2>&1 &
+          smtp_pid=$!
+          trap 'kill "$smtp_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 50); do
+            if node -e 'const net = require("node:net"); const socket = net.connect(2525, "127.0.0.1", () => { socket.end(); process.exit(0); }); socket.on("error", () => process.exit(1)); setTimeout(() => process.exit(1), 300);' >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 0.1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat "$RUNNER_TEMP/eventra-email-sandbox.log"
+            exit 1
+          fi
+          npm run test:e2e
         env:
           CI: true

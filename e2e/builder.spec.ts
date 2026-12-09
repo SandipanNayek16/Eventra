@@ -176,8 +176,14 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await page.getByRole("button", { name: "Complete free registration" }).click();
   await expect(page.locator(".public-form .error")).toContainText("Multiple choice is required");
   await page.getByRole("group", { name: /Multiple choice/ }).getByLabel("Second option").check();
+  const registrationResponse = page.waitForResponse((response) =>
+    response.url().endsWith(`/api/public/events/${event.slug}/register`) && response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "Complete free registration" }).click();
-  await expect(page).toHaveURL(/\/confirmation\/EV-/);
+  const submitted = await registrationResponse;
+  const submittedBody = await submitted.json();
+  expect(submitted.status(), JSON.stringify(submittedBody)).toBe(201);
+  await expect(page).toHaveURL(/\/confirmation\/EV-/, { timeout: 10000 });
   await page.goto(`/events/${eventId}/analytics`);
   await expect(page.getByRole("heading", { name: event.name })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Daily registrations" })).toBeVisible();

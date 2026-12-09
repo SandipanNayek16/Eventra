@@ -64,8 +64,14 @@ test("organizer publishes an event and attendees can register", async ({ page })
   await expect(page.getByRole("heading", { name: event.name })).toBeVisible();
   await page.locator(".public-form input").nth(0).fill("Ada Lovelace");
   await page.locator('.public-form input[type="email"]').fill(`ada-${suffix}@example.test`);
+  const registrationResponse = page.waitForResponse((response) =>
+    response.url().endsWith(`/api/public/events/${event.slug}/register`) && response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "Complete free registration" }).click();
-  await expect(page).toHaveURL(/\/confirmation\/EV-/);
+  const submitted = await registrationResponse;
+  const submittedBody = await submitted.json();
+  expect(submitted.status(), JSON.stringify(submittedBody)).toBe(201);
+  await expect(page).toHaveURL(/\/confirmation\/EV-/, { timeout: 10000 });
   await expect(page.getByRole("heading", { name: "Your place is confirmed." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your ticket is ready." })).toBeVisible();
   await page.screenshot({ path: `${output}/ticket-confirmation.png`, fullPage: true, animations: "disabled", style: "nextjs-portal { display:none!important; }" });

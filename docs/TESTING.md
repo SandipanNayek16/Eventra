@@ -16,7 +16,7 @@ npm run db:migrate:status
 npm audit --audit-level=moderate
 ```
 
-Playwright creates a unique `prisma/eventra-e2e-<uuid>.db` with exclusive-create semantics on each run. The reviewer seed uses `prisma/demo.db`; E2E never resets or connects to `dev.db`, `demo.db`, or shared `test.db`. Install Chromium with `npx playwright install chromium` before first use. Start `npm run email:sandbox` in another terminal before E2E; tests send through loopback SMTP and capture `.eml` files under ignored `work/email-captures/`.
+Playwright creates a unique `prisma/eventra-e2e-<uuid>.db` with exclusive-create semantics on each run. The reviewer seed uses `prisma/demo.db`; E2E never resets or connects to `dev.db`, `demo.db`, or shared `test.db`. Install Chromium with `npx playwright install chromium` before first use. Locally, start `npm run email:sandbox` in another terminal before E2E; GitHub Actions starts and readiness-checks the same loopback-only service in its E2E step. Tests capture `.eml` files under ignored `work/email-captures/` and do not send externally.
 
 `npm run db:migration-fixtures` creates an isolated populated SQLite fixture, applies the migrations and checks historical rows and timestamps. It intentionally leaves that fixture in `prisma/` for auditability.
 
