@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 type Confirmation = {
   to: string;
   name: string;
@@ -8,6 +10,30 @@ type Confirmation = {
   ticket: string;
   publicId: string;
 };
+
+export async function withEmailDeadline<T>(
+  operation: Promise<T>,
+  milliseconds: number,
+  onTimeout?: () => void,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => {
+          try {
+            onTimeout?.();
+          } finally {
+            reject(new Error("Email execution deadline exceeded."));
+          }
+        }, milliseconds);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => {
@@ -55,6 +81,10 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
       <p style="padding:14px;border:1px dashed #999;font-family:monospace">${escapeHtml(input.publicId)}</p>
       <p>Keep this registration ID for your records.</p>
     </div>`;
+  const messageId = `<eventra-${createHash("sha256")
+    .update(input.publicId)
+    .digest("hex")
+    .slice(0, 32)}@eventra.local>`;
 
   try {
     if (smtpUrl) {
@@ -68,48 +98,64 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
         greetingTimeout: 8000,
         socketTimeout: 8000,
       });
-      const result = await transport.sendMail({
-        from,
-        to: input.to,
-        subject: `You're registered for ${input.eventName}`,
-        html: message,
-      });
+      let transportClosed = false;
+      const closeTransport = () => {
+        if (transportClosed) return;
+        transportClosed = true;
+        transport.close();
+      };
+      const result = await withEmailDeadline(
+        transport.sendMail({
+          from,
+          to: input.to,
+          subject: `You're registered for ${input.eventName}`,
+          html: message,
+          messageId,
+        }),
+        7_500,
+        closeTransport,
+      ).finally(closeTransport);
       return typeof result.messageId === "string" && result.messageId
         ? { status: "accepted" as const, providerMessageId: result.messageId }
         : { status: "failed" as const, safeError: "Email transport accepted no message reference." };
     }
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `eventra-registration-${input.publicId}`,
-      },
-      body: JSON.stringify({
-        from,
-        to: [input.to],
-        subject: `You're registered for ${input.eventName}`,
-        html: message,
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) {
-      return {
-        status: "failed" as const,
-        safeError: `Email provider returned HTTP ${response.status}.`,
-      };
-    }
-    const payload: unknown = await response.json().catch(() => null);
-    const messageId =
-      payload && typeof payload === "object" && "id" in payload
-        ? payload.id
-        : null;
-    if (typeof messageId !== "string" || !messageId)
-      return {
-        status: "failed" as const,
-        safeError: "Email provider accepted no message reference.",
-      };
-    return { status: "accepted" as const, providerMessageId: messageId };
+    return await withEmailDeadline(
+      (async () => {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": `eventra-registration-${input.publicId}`,
+          },
+          body: JSON.stringify({
+            from,
+            to: [input.to],
+            subject: `You're registered for ${input.eventName}`,
+            html: message,
+          }),
+          signal: AbortSignal.timeout(7_000),
+        });
+        if (!response.ok) {
+          return {
+            status: "failed" as const,
+            safeError: `Email provider returned HTTP ${response.status}.`,
+          };
+        }
+        const payload: unknown = await response.json().catch(() => null);
+        const providerMessageId =
+          payload && typeof payload === "object" && "id" in payload
+            ? payload.id
+            : null;
+        if (typeof providerMessageId !== "string" || !providerMessageId)
+          return {
+            status: "failed" as const,
+            safeError: "Email provider accepted no message reference.",
+          };
+        return { status: "accepted" as const, providerMessageId };
+      })(),
+      7_500,
+    );
   } catch {
     return { status: "failed" as const, safeError: "Email provider timed out or was unreachable." };
   }

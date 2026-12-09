@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { mediaUrl } from "@/lib/validation";
+import { landingPageMediaUrls } from "@/lib/landing-sections";
 
 export const publishedPresentationSchema = z.object({
   name: z.string(),
@@ -48,21 +49,16 @@ export function resolvePublishedPresentation(
 }
 
 const mediaRefsSchema = z.array(mediaUrl).max(100);
-const sectionMediaSchema = z.object({
-  sectionMedia: z.array(z.object({ url: mediaUrl })).max(40).optional(),
-});
-
 export function publishedMediaReferences(presentation: unknown) {
   const parsed = publishedPresentationSchema.safeParse(presentation);
   if (!parsed.success) return [];
-  const pageMedia = sectionMediaSchema.safeParse(parsed.data.pageConfig);
+  const sectionMedia = landingPageMediaUrls(parsed.data.pageConfig)
+    .filter((value) => mediaUrl.safeParse(value).success);
   const candidates = [
     parsed.data.bannerUrl,
     parsed.data.logoUrl,
     parsed.data.organizationLogoUrl,
-    ...(pageMedia.success
-      ? (pageMedia.data.sectionMedia ?? []).map((asset) => asset.url)
-      : []),
+    ...sectionMedia,
   ].filter((value): value is string => typeof value === "string");
   return mediaRefsSchema.parse([...new Set(candidates)]);
 }

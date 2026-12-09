@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getOrganization } from "@/lib/session";
 import { eventSchema, mediaBelongsToOrganization } from "@/lib/validation";
+import { landingPageMediaUrls } from "@/lib/landing-sections";
 
 export async function GET() {
   const org = await getOrganization();
@@ -38,6 +39,8 @@ export async function POST(request: Request) {
       { error: "Event imagery must belong to your organization." },
       { status: 400 },
     );
+  if (!(await Promise.all(landingPageMediaUrls(data.pageConfig).map(ownsMedia))).every(Boolean))
+    return NextResponse.json({ error: "Section imagery must belong to your organization." }, { status: 400 });
   if (new Date(data.endsAt) <= new Date(data.startsAt))
     return NextResponse.json(
       { error: "End time must be after the start time." },

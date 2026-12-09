@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import ConfirmationMotion from "@/components/ConfirmationMotion";
 import { registrationPresentationSchema } from "@/lib/publication";
+import { ticketQrDataUrl } from "@/lib/ticket";
+import TicketActions from "@/components/TicketActions";
+import Image from "next/image";
 
 export const metadata: Metadata = {
   title: "Registration confirmed | Eventra",
@@ -37,6 +40,7 @@ export default async function Confirmation({
     },
   });
   if (!registration) notFound();
+  const qrDataUrl = await ticketQrDataUrl(publicId).catch(() => null);
   const storedPresentation = registrationPresentationSchema.safeParse(
     registration.presentationSnapshot,
   );
@@ -96,6 +100,16 @@ export default async function Confirmation({
         </p>
         <div className="registration-id">{registration.publicId}</div>
         <p className="help">Keep this registration ID for your records.</p>
+        <section className="confirmation-ticket-preview" aria-labelledby="ticket-heading">
+          <div className="ticket-preview-copy">
+            <span className="mono">EVENTRA / ADMISSION PASS</span>
+            <h2 id="ticket-heading">Your ticket is ready.</h2>
+            <p>{presentation.ticketName} · {presentation.eventName}</p>
+            <p className="ticket-preview-reference">{registration.publicId}</p>
+            <TicketActions publicId={registration.publicId} />
+          </div>
+          {qrDataUrl && <Image className="ticket-preview-qr" src={qrDataUrl} width={144} height={144} alt="Opaque ticket verification QR code" unoptimized />}
+        </section>
         <Link
           href={`/event/${presentation.eventSlug}`}
           className="button-secondary"

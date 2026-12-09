@@ -16,6 +16,7 @@ import { ArrowLeft, Eye, Plus, Save, Trash2 } from "lucide-react";
 import EventBuilderWorkspace from "@/components/EventBuilderWorkspace";
 import type { LandingEvent } from "@/components/EventLandingRenderer";
 import { migrateLegacyFormConfig } from "@/lib/validation";
+import type { StructuredLandingSection } from "@/lib/landing-sections";
 type Field = {
   id: string;
   label: string;
@@ -65,6 +66,7 @@ type Data = {
     highlights: string[];
     sections: string[];
     content: Record<string, string>;
+    structuredSections?: Record<string, StructuredLandingSection>;
     headingFont?: string;
     bodyFont?: string;
     headingWeight?: string;
@@ -1159,6 +1161,13 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                       href={`/events/${eventId}/participants`}
                     >
                       Manage participants →
+                    </Link>
+                    <Link
+                      className="button-secondary"
+                      href={`/events/${eventId}/analytics`}
+                      style={{ marginTop: 10 }}
+                    >
+                      Registration analytics →
                     </Link>
                   </section>
                 )}

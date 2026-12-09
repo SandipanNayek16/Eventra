@@ -46,8 +46,33 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await page.getByRole("button", { name: "Desktop viewport" }).click();
 
   await page.locator(".builder-section-select").filter({ hasText: "Schedule" }).click();
-  await page.getByLabel("Content").fill("Doors at six. First conversation at seven.");
+  await page.locator("#section-copy").fill("Doors at six. First conversation at seven.");
   await expect(page.locator(".builder-preview-well")).toContainText("Doors at six. First conversation at seven.");
+  const structuredSections = [
+    { name: "Schedule", fields: [["Session title", "Opening keynote"], ["Start time", "09:30"], ["End time", "10:15"], ["Speaker", "Avery North"], ["Description", "A conversation about thoughtful design."], ["Stage or venue", "Main Hall"]] },
+    { name: "Speakers & guests", fields: [["Name", "Avery North"], ["Designation", "Creative Director"], ["Organization", "North Studio"], ["Biography", "Avery leads the opening conversation."]] },
+    { name: "Sponsors", fields: [["Sponsor name", "Northstar"], ["Sponsorship tier", "Presenting partner"]] },
+    { name: "FAQs", fields: [["Question", "Is the venue accessible?"], ["Answer", "Step-free entry is available."]] },
+    { name: "Venue details", fields: [["Venue name", "North Hall"], ["Address", "1 Main Street"], ["Arrival instructions", "Use the south entrance."]] },
+    { name: "Contact information", fields: [["Organizer name", "North Studio"], ["Email", "hello@north.example"], ["Phone", "+1 415 555 0110"], ["Website", "https://north.example"]] },
+  ];
+  for (const section of structuredSections) {
+    await page.locator(".builder-section-select").filter({ hasText: section.name }).click();
+    const editor = page.locator(".structured-section-editor");
+    await editor.getByRole("button", { name: "Add item" }).click();
+    for (const [label, value] of section.fields) await editor.getByLabel(label).fill(value);
+  }
+  await expect(page.locator(".builder-preview-well")).toContainText("Opening keynote");
+  await expect(page.locator(".builder-preview-well")).toContainText("Avery North");
+  await expect(page.locator(".builder-preview-well")).toContainText("Northstar");
+  await expect(page.locator(".builder-preview-well")).toContainText("Is the venue accessible?");
+  await expect(page.locator(".builder-preview-well")).toContainText("Use the south entrance.");
+  await expect(page.locator(".builder-preview-well")).toContainText("hello@north.example");
+  await page.locator(".builder-section-select").filter({ hasText: "Schedule" }).click();
+  await page.getByRole("button", { name: "Duplicate item 1" }).click();
+  await expect(page.locator(".structured-item")).toHaveCount(2);
+  await page.getByRole("button", { name: "Remove item 2" }).click();
+  await expect(page.locator(".structured-item")).toHaveCount(1);
   await page.locator(".builder-add-menu summary").click();
   await page.getByRole("button", { name: "Custom text section" }).click();
   await expect(page.locator(".builder-section-row").filter({ hasText: "New section" })).toHaveCount(1);
@@ -62,17 +87,29 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   expect(await page.locator(".builder-section-row").allTextContents()).not.toEqual(beforeOrder);
   await page.getByRole("button", { name: "Undo last change" }).click();
   await expect.poll(() => page.locator(".builder-section-row").allTextContents()).toEqual(beforeOrder);
+
+  await page.getByRole("button", { name: "Custom text section" }).click();
+  await page.getByLabel("Section title").fill("Event highlights");
+  const highlightsEditor = page.locator(".structured-section-editor");
+  await highlightsEditor.getByRole("button", { name: "Add item" }).click();
+  await highlightsEditor.getByLabel("Highlight title").fill("A day for ideas");
+  await highlightsEditor.getByLabel("Description").fill("Meet the people shaping what comes next.");
+  await expect(page.locator(".builder-preview-well")).toContainText("A day for ideas");
+  const orderWithHighlights = await page.locator(".builder-section-row").allTextContents();
   await page.getByRole("button", { name: "Move About the event down" }).click();
-  expect(await page.locator(".builder-section-row").allTextContents()).not.toEqual(beforeOrder);
+  expect(await page.locator(".builder-section-row").allTextContents()).not.toEqual(orderWithHighlights);
   await page.getByRole("button", { name: "Undo last change" }).click();
-  await expect.poll(() => page.locator(".builder-section-row").allTextContents()).toEqual(beforeOrder);
+  await expect.poll(() => page.locator(".builder-section-row").allTextContents()).toEqual(orderWithHighlights);
 
   await expect(page.locator(".builder-save-state")).toContainText("Local draft saved", { timeout: 5000 });
   await page.reload();
   await expect(page.getByRole("heading", { name: "The Field Notes Assembly" })).toBeVisible();
   await expect(page.getByLabel("Heading font")).toHaveValue("Space Grotesk Variable");
   await page.locator(".builder-section-select").filter({ hasText: "Schedule" }).click();
-  await expect(page.getByLabel("Content")).toHaveValue("Doors at six. First conversation at seven.");
+  await expect(page.locator("#section-copy")).toHaveValue("Doors at six. First conversation at seven.");
+  await expect(page.getByLabel("Session title")).toHaveValue("Opening keynote");
+  await page.locator(".builder-section-select").filter({ hasText: "Speakers & guests" }).click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Avery North");
 
   await page.getByRole("tab", { name: /Registration form/ }).click();
   const palette = ["Short text", "Long text", "Email", "Phone", "Number", "Dropdown", "Single choice", "Multiple choice", "Date"];
@@ -117,6 +154,13 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await expect(page.locator("[data-landing-template]")).toHaveAttribute("data-landing-template", "editorial");
   await expect(page.locator(".public-hero h1")).toHaveText(previewTitle!);
   expect(await page.locator(".public-section h2").allTextContents()).toEqual(previewSections);
+  await expect(page.locator('.public-section[data-section-name="Schedule"]')).toContainText("Opening keynote");
+  await expect(page.locator('.public-section[data-section-name="Speakers & guests"]')).toContainText("Avery North");
+  await expect(page.locator('.public-section[data-section-name="Sponsors"]')).toContainText("Northstar");
+  await expect(page.locator('.public-section[data-section-name="FAQs"]')).toContainText("Is the venue accessible?");
+  await expect(page.locator('.public-section[data-section-name="Event highlights"]')).toContainText("A day for ideas");
+  await expect(page.locator('.public-section[data-section-name="Venue details"]')).toContainText("Use the south entrance.");
+  await expect(page.locator('.public-section[data-section-name="Contact information"]')).toContainText("hello@north.example");
   await page.screenshot({ path: `${output}/public-page.png`, fullPage: true });
 
   await page.getByLabel("Full name *").fill("Avery North");
@@ -134,6 +178,21 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await page.getByRole("group", { name: /Multiple choice/ }).getByLabel("Second option").check();
   await page.getByRole("button", { name: "Complete free registration" }).click();
   await expect(page).toHaveURL(/\/confirmation\/EV-/);
+  await page.goto(`/events/${eventId}/analytics`);
+  await expect(page.getByRole("heading", { name: event.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Daily registrations" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Daily registrations chart" })).toBeVisible();
+  const analyticsResponse = await page.request.get(`/api/events/${eventId}/analytics?range=all`);
+  const analytics = await analyticsResponse.json();
+  expect(analytics.registrationsAllTime).toBe(1);
+  expect(analytics.remainingSeats).toBe(analytics.capacity - 1);
+  await expect(page.locator(".analytics-metrics .metric-card").nth(2).locator("strong span"))
+    .toHaveText(String(analytics.remainingSeats));
+  await page.screenshot({ path: `${output}/analytics-desktop.png`, fullPage: true, animations: "disabled", style: "nextjs-portal { visibility:hidden!important }" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".analytics-filter")).toBeVisible();
+  await page.screenshot({ path: `${output}/analytics-mobile.png`, fullPage: true, animations: "disabled", style: "nextjs-portal { visibility:hidden!important }" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
   await page.goto(`/events/${eventId}`);
   await page.getByRole("tab", { name: /Registration form/ }).click();

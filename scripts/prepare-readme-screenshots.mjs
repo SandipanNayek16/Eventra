@@ -27,6 +27,11 @@ const captures = [
     output: "public-event.webp",
     height: 880,
   },
+  {
+    input: "outputs/eventra-builder-review/analytics-desktop.png",
+    output: "analytics.webp",
+    height: 820,
+  },
 ];
 
 for (const capture of captures) {

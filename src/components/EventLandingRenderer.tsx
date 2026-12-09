@@ -1,5 +1,8 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { ReactNode } from "react";
+import type { StructuredLandingSection } from "@/lib/landing-sections";
+import { structuredSectionSchema } from "@/lib/landing-sections";
 
 export type LandingTemplate = "editorial" | "poster" | "minimal";
 
@@ -25,6 +28,7 @@ export type LandingEvent = {
     highlights: string[];
     sections: string[];
     content?: Record<string, string>;
+    structuredSections?: Record<string, StructuredLandingSection>;
     headingFont?: string;
     bodyFont?: string;
     headingWeight?: string;
@@ -57,6 +61,70 @@ const fmt = (value: string, timeZone = "UTC") =>
     minute: "2-digit",
     timeZone,
   }).format(new Date(value));
+
+function safeLink(value?: string) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeImage(value?: string) {
+  if (!value) return null;
+  if (/^\/api\/(?:media\/[a-z0-9]{25}|uploads\/[a-z0-9]{20,32}\/[0-9a-f-]{36}\.(?:jpg|png|webp))$/.test(value)) return value;
+  return safeLink(value);
+}
+
+function StructuredSectionContent({ section }: { section: StructuredLandingSection }) {
+  if (section.kind === "schedule") return (
+    <div className="landing-structured-items landing-schedule-items">
+      {section.items.map((item) => <article className="landing-schedule-item" key={item.id}>
+        <span className="mono">{[item.startTime, item.endTime].filter(Boolean).join(" — ")}</span>
+        <div><h3>{item.title || "Session"}</h3><p>{[item.speaker, item.stage].filter(Boolean).join(" · ")}</p>{item.description && <p>{item.description}</p>}</div>
+      </article>)}
+    </div>
+  );
+  if (section.kind === "speakers") return (
+    <div className="landing-structured-items landing-people-grid">
+      {section.items.map((item) => <article className="landing-person-card" key={item.id}>
+        {safeImage(item.imageUrl) && <Image unoptimized loading="lazy" width={960} height={640} src={safeImage(item.imageUrl)!} alt={`${item.name || "Speaker"} portrait`} />}
+        <div><h3>{item.name || "Speaker"}</h3><p>{[item.designation, item.organization].filter(Boolean).join(" · ")}</p>{item.biography && <p>{item.biography}</p>}{safeLink(item.socialUrl) && <a href={safeLink(item.socialUrl)!} target="_blank" rel="noreferrer">Profile ↗</a>}</div>
+      </article>)}
+    </div>
+  );
+  if (section.kind === "sponsors") return (
+    <div className="landing-structured-items landing-sponsor-grid">
+      {section.items.map((item) => <article className="landing-sponsor-card" key={item.id}>
+        {safeImage(item.logoUrl) && <Image unoptimized loading="lazy" width={640} height={360} src={safeImage(item.logoUrl)!} alt={`${item.name || "Sponsor"} logo`} />}
+        <h3>{item.name || "Sponsor"}</h3>{item.tier && <span className="mono">{item.tier}</span>}
+        {safeLink(item.website) && <a href={safeLink(item.website)!} target="_blank" rel="noreferrer">Visit ↗</a>}
+      </article>)}
+    </div>
+  );
+  if (section.kind === "faqs") return (
+    <div className="landing-structured-items landing-faq-list">
+      {section.items.map((item) => <details key={item.id}><summary>{item.question || "Question"}</summary><p>{item.answer}</p></details>)}
+    </div>
+  );
+  if (section.kind === "highlights") return (
+    <div className="landing-structured-items landing-highlight-grid">
+      {section.items.map((item) => <article key={item.id}>{safeImage(item.imageUrl) && <Image unoptimized loading="lazy" width={960} height={640} src={safeImage(item.imageUrl)!} alt="" />}{item.title && <h3>{item.title}</h3>}{item.description && <p>{item.description}</p>}</article>)}
+    </div>
+  );
+  if (section.kind === "venue") return (
+    <div className="landing-structured-items landing-venue-list">
+      {section.items.map((item) => <article key={item.id}>{safeImage(item.imageUrl) && <Image unoptimized loading="lazy" width={960} height={640} src={safeImage(item.imageUrl)!} alt={`${item.name || "Venue"}`} />}<h3>{item.name || "Venue"}</h3>{item.address && <p>{item.address}</p>}{item.instructions && <p>{item.instructions}</p>}{safeLink(item.mapUrl) && <a href={safeLink(item.mapUrl)!} target="_blank" rel="noreferrer">Open map ↗</a>}</article>)}
+    </div>
+  );
+  return (
+    <div className="landing-structured-items landing-contact-list">
+      {section.items.map((item) => <article key={item.id}><h3>{item.name || "Event team"}</h3>{item.email && <a href={`mailto:${item.email}`}>{item.email}</a>}{item.phone && <a href={`tel:${item.phone.replace(/[^+\d]/g, "")}`}>{item.phone}</a>}{safeLink(item.website) && <a href={safeLink(item.website)!} target="_blank" rel="noreferrer">Website ↗</a>}</article>)}
+    </div>
+  );
+}
 
 function sectionBody(event: LandingEvent, section: string) {
   const normalized = section.toLowerCase();
@@ -193,8 +261,12 @@ export default function EventLandingRenderer({
               "Join us for a thoughtful gathering of people, ideas, and experiences."}
           </p>
           {event.pageConfig.sections.map((section, index) => (
-            <section
-              className="public-section"
+            (() => {
+              const parsedSection = structuredSectionSchema.safeParse(event.pageConfig.structuredSections?.[section]);
+              const structured = parsedSection.success ? parsedSection.data : null;
+              if (structured && !structured.visible) return null;
+              return <section
+              className={`public-section${structured ? ` landing-align-${structured.alignment} landing-bg-${structured.background} landing-space-${structured.spacing}` : ""}`}
               key={`${section}-${index}`}
               data-section-name={section}
             >
@@ -202,8 +274,9 @@ export default function EventLandingRenderer({
                 {String(index + 1).padStart(2, "0")}
               </span>
               <h2>{section}</h2>
-              <p>{sectionBody(event, section)}</p>
+              {structured?.items.length ? <StructuredSectionContent section={structured} /> : <p>{sectionBody(event, section)}</p>}
             </section>
+            })()
           ))}
         </article>
         <aside>

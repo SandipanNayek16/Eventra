@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getOrganization } from "@/lib/session";
 import { publishedMediaReferences } from "@/lib/publication";
+import { readBoundedResponse } from "@/lib/bounded-response";
 
 export const runtime = "nodejs";
 
@@ -65,12 +66,9 @@ export async function GET(
     if (!response.ok) return new Response(null, { status: 502 });
     const type = response.headers.get("content-type")?.split(";")[0];
     if (type !== "image/webp") return new Response(null, { status: 502 });
-    const declaredLength = Number(response.headers.get("content-length"));
-    if (Number.isFinite(declaredLength) && declaredLength > 8 * 1024 * 1024)
-      return new Response(null, { status: 502 });
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > 8 * 1024 * 1024) return new Response(null, { status: 502 });
-    return new NextResponse(bytes, {
+    const bytes = await readBoundedResponse(response, 8 * 1024 * 1024);
+    if (!bytes) return new Response(null, { status: 502 });
+    return new NextResponse(Buffer.from(bytes), {
       headers: {
         "Content-Type": "image/webp",
         "Content-Length": String(bytes.byteLength),

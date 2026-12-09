@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import EventLandingRenderer from "@/components/EventLandingRenderer";
 import EventRegistrationFields from "@/components/EventRegistrationFields";
+import type { StructuredLandingSection } from "@/lib/landing-sections";
 type Preview = {
   id: string;
   name: string;
@@ -28,6 +29,7 @@ type Preview = {
     highlights: string[];
     sections: string[];
     content: Record<string, string>;
+    structuredSections?: Record<string, StructuredLandingSection>;
   };
   formConfig: Array<{
     id: string;

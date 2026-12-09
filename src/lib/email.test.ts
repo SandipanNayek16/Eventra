@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sendRegistrationConfirmation } from "./email";
+import { sendRegistrationConfirmation, withEmailDeadline } from "./email";
 
 const confirmation = {
   to: "attendee@example.test",
@@ -18,6 +18,36 @@ afterEach(() => {
 });
 
 describe("registration confirmation transport", () => {
+  it("bounds the total transport operation and runs timeout cleanup", async () => {
+    const cleanup = vi.fn();
+    await expect(
+      withEmailDeadline(new Promise<never>(() => undefined), 5, cleanup),
+    ).rejects.toThrow("Email execution deadline exceeded.");
+    expect(cleanup).toHaveBeenCalledOnce();
+  });
+
+  it("rejects malformed SMTP transport configuration safely", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("SMTP_URL", "file:///etc/passwd");
+    vi.stubEnv("EMAIL_FROM", "EVENTRA <events@example.test>");
+    vi.stubEnv("EVENTRA_TEST_EMAIL_TRANSPORT", "0");
+    await expect(sendRegistrationConfirmation(confirmation)).resolves.toEqual({
+      status: "failed",
+      safeError: "Email sandbox configuration is invalid.",
+    });
+  });
+
+  it("records a safe failure when the email provider rejects a send", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("EMAIL_FROM", "EVENTRA <events@example.test>");
+    vi.stubEnv("EVENTRA_TEST_EMAIL_TRANSPORT", "0");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("rejected", { status: 503 })));
+    await expect(sendRegistrationConfirmation(confirmation)).resolves.toEqual({
+      status: "failed",
+      safeError: "Email provider returned HTTP 503.",
+    });
+  });
+
   it("uses a stable Resend idempotency key and accepted state", async () => {
     vi.stubEnv("RESEND_API_KEY", "re_test_key");
     vi.stubEnv("EMAIL_FROM", "EVENTRA <events@example.test>");

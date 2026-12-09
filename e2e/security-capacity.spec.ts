@@ -253,6 +253,19 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
       ...eventBody("Final Seat Gathering", "host@example.test"),
       expectedRevision: event.revision,
       bannerUrl: assetUrl,
+      pageConfig: {
+        ...eventBody("Final Seat Gathering", "host@example.test").pageConfig,
+        structuredSections: {
+          "Speakers & guests": {
+            kind: "speakers",
+            items: [{ id: "speaker-1", name: "Avery North", imageUrl: assetUrl }],
+            alignment: "left",
+            background: "default",
+            spacing: "comfortable",
+            visible: true,
+          },
+        },
+      },
       tickets: event.tickets.map((ticket: { id: string; name: string; capacity: number }) => ({ id: ticket.id, name: ticket.name, capacity: ticket.capacity })),
     };
     expect(
@@ -268,6 +281,24 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
           data: {
             ...eventBody("Foreign image", "host@example.test"),
             bannerUrl: assetUrl,
+          },
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await other.post("/api/events", {
+          data: {
+            ...eventBody("Foreign section image", "host@example.test"),
+            pageConfig: {
+              ...eventBody("Foreign section image", "host@example.test").pageConfig,
+              structuredSections: {
+                Speakers: {
+                  kind: "speakers",
+                  items: [{ id: "speaker-foreign", imageUrl: assetUrl }],
+                },
+              },
+            },
           },
         })
       ).status(),
@@ -307,6 +338,8 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     ]) {
       expect((await other.get(endpoint)).status(), endpoint).toBe(404);
     }
+    expect((await owner.get(`/api/events/${eventId}/analytics?range=all`)).status()).toBe(200);
+    expect((await other.get(`/api/events/${eventId}/analytics?range=all`)).status()).toBe(404);
     expect(
       (
         await other.post(`/api/events/${eventId}/publish`, {
@@ -353,6 +386,15 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
       ...eventWithOwnedImage,
       expectedRevision: publishedA.revision,
       bannerUrl: replacementUrl,
+      pageConfig: {
+        ...eventWithOwnedImage.pageConfig,
+        structuredSections: {
+          "Speakers & guests": {
+            ...eventWithOwnedImage.pageConfig.structuredSections["Speakers & guests"],
+            items: [{ id: "speaker-1", name: "Avery North", imageUrl: replacementUrl }],
+          },
+        },
+      },
     });
     expect(draftMedia.status()).toBe(200);
     expect((await anonymous.get(assetUrl)).status()).toBe(200);
@@ -370,6 +412,8 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     expect((await anonymous.get(replacementUrl)).status()).toBe(200);
     // Once the asset is in the published snapshot it is intentionally public.
     expect((await other.get(replacementUrl)).status()).toBe(200);
+    const publishedStructuredMedia = (await (await anonymous.get(`/api/public/events/${slug}`)).json()).event.pageConfig.structuredSections["Speakers & guests"].items[0].imageUrl;
+    expect(publishedStructuredMedia).toBe(replacementUrl);
     expect(
       (
         await owner.post(`/api/events/${eventId}/publish`, {

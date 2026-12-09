@@ -20,11 +20,13 @@ Eventra is a full-stack event management and free registration platform. It give
 
 ![Three-panel landing page builder](docs/screenshots/page-builder.webp)
 
-Regenerate detailed route and viewport evidence with `npm run test:e2e`; refresh these compressed README captures with `npm run screenshots:docs`.
+![Registration analytics dashboard](docs/screenshots/analytics.webp)
+
+The README contains five optimized product screenshots. Regenerate detailed route and viewport evidence with `npm run test:e2e`; refresh these compressed captures with `npm run screenshots:docs`.
 
 ## Local setup
 
-Requires Node.js 22.12+ and npm.
+Requires Node.js 22.16+ and npm. The SQLite online backup helper uses the built-in `node:sqlite` backup API, available from Node.js 22.16.
 
 Windows PowerShell:
 
@@ -82,7 +84,7 @@ Suggested reviewer walkthrough: sign in as the reviewer; open the published Desi
 | ------------------------------ | ----------- | ---------------------------------------------------- |
 | `DATABASE_URL`                 | Yes         | Prisma SQLite connection, default `file:./dev.db`    |
 | `AUTH_SECRET`                  | Yes         | Random secret (32+ characters) for signed sessions   |
-| `NEXT_PUBLIC_APP_URL`          | Recommended | Canonical app URL                                    |
+| `NEXT_PUBLIC_APP_URL`          | Required for QR tickets | Canonical app URL; use HTTPS in production |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional    | Send registration confirmation emails through Resend |
 | `SMTP_URL`                      | Optional    | Use SMTP; locally point it at the loopback capture sandbox |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional | Store event banners and logos; required for uploads in production |
@@ -104,6 +106,15 @@ erDiagram
 
 Events store structured page and form configuration as JSON. Ticket categories hold a capacity and an atomic sold counter. Events also keep an atomic registration counter so both event and category limits can be checked in a single write transaction. Registration answers retain typed JSON values and a form snapshot so historical responses remain readable. Additive SQLite migrations are tracked; inspect and baseline any database previously created with `db push` before switching it to migrations.
 
+## Product assumptions
+
+- Registration and ticket categories are free; the product does not take payments.
+- One completed registration reserves one place. Event-wide and per-category capacity limits both apply.
+- Event dates and analytics buckets use the event's selected IANA timezone.
+- Publishing snapshots page, form and ticket presentation. Capacity and registration availability remain live operational data.
+- The QR ticket reference is a random bearer-style capability. Anyone holding it can view ticket details and verify validity, so attendees should keep it private.
+- Each account belongs to one organization. Organization members can manage only that organization's records.
+
 ## Security and tenant model
 
 Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, SameSite=Lax cookie and is revoked on logout. All organizer APIs resolve the session on the server, then include `organizationId` in database lookups. Public event reads require `isPublished`; publish actions atomically snapshot public event presentation, typography, organizer identity, page, form and ticket labels while registration availability and capacity remain live. Editor saves use optimistic revision checks. Registrations validate against the published form, atomically reserve live capacity, and accept idempotency keys for safe retries. CSV output streams pages, identifies dynamic columns by stable field IDs, quotes cells, and neutralizes spreadsheet formula prefixes. See [docs/SECURITY.md](docs/SECURITY.md).
@@ -113,10 +124,13 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - Organization registration, login and logout.
 - Dashboard totals, upcoming events and recent registrations.
 - Event details, editable banner/logo uploads, public headline, highlights, editable page section copy and order, color theme, dynamic registration fields and ticket categories.
+- Structured schedule, speakers, sponsors, FAQs, highlights, venue and contact sections with ordered items, visibility/layout controls, uploads and live preview. Public and private preview share the same renderer.
 - Curated, self-hosted typography choices with independent heading/body fonts and weight controls; builder preview and public event share the same renderer.
 - Publish/unpublish and close registration; readable unique public slugs.
 - Event cancellation, private page preview, safe deletion for events with no registrations, dashboard past/upcoming groups.
 - Public event registration and registration ID confirmation.
+- Branded downloadable/printable QR tickets built from the registration-time snapshot; the QR only contains a random registration reference and the verifier reveals validity without attendee details.
+- Organization-scoped registration analytics: date filters, event-timezone trend buckets, ticket mix, capacity/remaining-seat metrics and recent activity.
 - Participant search and ticket filter, paginated answer details, protected email retry, and streamed CSV export.
 - Responsive marketing, dashboard and attendee interfaces with reduced-motion support.
 - An original React Three Fiber hero, a GSAP scroll story, and Motion-powered dashboard and registration feedback with reduced-motion and mobile fallbacks.
@@ -129,13 +143,16 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - For local email capture, run `npm run email:sandbox` and set `SMTP_URL=smtp://127.0.0.1:2525` plus `EMAIL_FROM=EVENTRA Sandbox <events@eventra.test>` in `.env`. Captured `.eml` messages are stored under ignored `work/email-captures/`; this sandbox does not deliver externally.
 - Draft media is private. Public authorization follows current published references; unpublishing removes EVENTRA's public authorization. Previously downloaded copies cannot be recalled, and external caches outside EVENTRA's control may persist.
 - The page/form builder supports drag-and-drop and accessible keyboard reorder controls.
-- Content sections are editable plain-text blocks; structured schedule sessions, speaker profiles, sponsor entries, FAQ records, and section image sets are not implemented.
+- Multi-image galleries, supported promotional video embeds, and a platform-administrator role are not implemented. Structured sections support a single image per item, not an event-wide gallery.
+- Advanced custom min/max validation rules and participant file uploads are not implemented.
 - No organization email verification/password reset or platform admin is included.
-- No QR ticket, analytics chart, or registration-over-time visualization is included.
+- A QR ticket download is available through the confirmation page. Its registration ID is a bearer-style capability; do not publish or log it. The confirmation page and PDF route use no-store/no-referrer protections.
+- Analytics only report registrations retained in the configured database. The chart bounds a range to 100,000 rows and explicitly labels truncation; it is not a warehouse/reporting system.
+- SMTP delivery cannot guarantee exactly-once delivery after an ambiguous acknowledgement; Resend retries use its idempotency key, but live external delivery is not verified.
 - Rate limits use hashed database buckets and per-email/account limits. Protected production routes fail closed unless ingress configuration supplies a trusted, single-address header. Block direct origin access and configure `TRUSTED_PROXY_IP_HEADER` before production traffic.
 - Production deployment is not configured or claimed. A PostgreSQL schema/migration, data transfer, provider verification, and concurrency validation are still required before multi-instance hosting.
 
-See [docs/INDEPENDENT_AUDIT_REMEDIATION.md](docs/INDEPENDENT_AUDIT_REMEDIATION.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for evidence and remaining work.
+See [docs/V5_FINAL_RELEASE_AUDIT.md](docs/V5_FINAL_RELEASE_AUDIT.md), [docs/INDEPENDENT_AUDIT_REMEDIATION.md](docs/INDEPENDENT_AUDIT_REMEDIATION.md), and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for evidence and remaining work.
 
 ## Quality commands
 

@@ -5,6 +5,7 @@ import { v2 as cloudinary } from "cloudinary";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { normalizeUploadedImage } from "@/lib/image-upload";
+import { cleanupOrganizationAsset } from "@/lib/cloudinary-cleanup";
 import { consumeTrustedAddressLimit, consumeRateLimit } from "@/lib/rate-limit";
 import { getOrganization, hasValidOrigin } from "@/lib/session";
 
@@ -115,34 +116,53 @@ export async function POST(request: Request) {
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   if (cloudName && apiKey && apiSecret) {
+    cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret, secure: true });
+    const generatedPublicId = randomUUID();
+    let uploaded: Awaited<ReturnType<typeof cloudinary.uploader.upload>>;
     try {
-      cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret, secure: true });
-      const result = await cloudinary.uploader.upload(
+      uploaded = await cloudinary.uploader.upload(
         `data:image/webp;base64,${normalized.toString("base64")}`,
         {
           resource_type: "image",
           type: "authenticated",
           folder: `eventra/${organization.id}`,
-          public_id: randomUUID(),
+          public_id: generatedPublicId,
           format: "webp",
           overwrite: false,
           timeout: 15_000,
         },
       );
+    } catch {
+      return NextResponse.json(
+        { error: "Image storage could not be reached." },
+        { status: 502 },
+      );
+    }
+    try {
       const asset = await db.mediaAsset.create({
         data: {
           organizationId: organization.id,
-          publicId: result.public_id,
+          publicId: uploaded.public_id,
           format: "webp",
-          version: result.version,
-          byteSize: result.bytes,
-          width: result.width,
-          height: result.height,
+          version: uploaded.version,
+          byteSize: uploaded.bytes,
+          width: uploaded.width,
+          height: uploaded.height,
         },
         select: { id: true },
       });
       return NextResponse.json({ url: `/api/media/${asset.id}` }, { status: 201 });
     } catch {
+      await cleanupOrganizationAsset(
+        uploaded.public_id,
+        organization.id,
+        (publicId) =>
+          cloudinary.uploader.destroy(publicId, {
+            resource_type: "image",
+            type: "authenticated",
+            invalidate: true,
+          }),
+      );
       return NextResponse.json(
         { error: "Image storage could not be reached." },
         { status: 502 },

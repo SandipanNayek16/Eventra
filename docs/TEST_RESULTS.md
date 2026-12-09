@@ -1,30 +1,29 @@
-# EVENTRA V4 test results
+# EVENTRA V5 test results
 
 **Verification date:** 2026-12-10<br>
-**Environment:** local Windows checkout, SQLite, Chromium; production build served by `next start` for smoke checks.
+**Environment:** local Windows checkout, Node.js 24.11.1, SQLite and Playwright Chromium. E2E and migration fixture databases were isolated under unique names.
 
 | Check | Result |
 |---|---|
-| `npm ci` | Passed; npm reported zero vulnerabilities. |
-| `npm run db:seed` | Passed after Prisma Client generation; reviewer and tenant-isolation demo accounts populated in isolated `prisma/demo.db`, with a verified backup before schema sync. |
+| `npm ci` | Passed; 510 packages installed, zero vulnerabilities reported. ESLint 9 emitted a deprecation notice. |
+| `npm run db:generate` | Passed; Prisma Client 6.19.3 generated. |
 | `npm run lint` | Passed. |
 | `npm run typecheck` | Passed. |
-| `npm run test` | Passed: 9 files, 36 tests. |
-| `npm run build` | Passed: optimized Next.js 16.5.1 production build. |
-| `npm run test:e2e` | Passed: 9 tests. |
-| Responsive browser audit | Passed: 121 observations (11 routes × 11 viewport configurations, 320×568 to 2560×1440); no overflow, visible unlabeled controls, browser errors, or failed application responses detected. |
-| Prisma validation | Passed. |
-| SQLite migration fixtures | Passed: populated historical fixture verified; all 9 migrations applied and status up to date in a separate unique fresh fixture. |
-| `npm audit --audit-level=moderate` | Passed: 0 vulnerabilities. |
-| Production server smoke | Passed: homepage, seeded public event, and public event API returned HTTP 200 from `next start`; disabled test hook returned 404. |
-| Screenshot gallery | Passed: four optimized screenshots regenerated under `docs/screenshots/`. |
+| `npm run test` | Passed: 16 test files, 63 tests. |
+| `npm run build` | Passed: optimized Next.js 16.5.1 build. Manifest includes analytics, ticket download and verification routes. |
+| `npm run test:e2e` | Passed: 9 tests. Two-organization access checks, final-seat concurrency, all seven structured section types, public/preview rendering, ticket PDF and verifier, analytics data, mobile builder and route sweep passed. |
+| Targeted screenshot rerun | Passed: builder workflow 1/1; analytics desktop/mobile captures wait for the metric animation to settle and hide the development overlay. |
+| Targeted ticket screenshot | Passed: registration/PDF workflow 1/1 after a contrast correction for the Print control. |
+| Responsive browser audit | Passed: 121 observations across the existing 11-route/11-viewport matrix. Analytics also has explicit desktop and mobile assertions/captures. |
+| `npx prisma validate` | Passed. |
+| `npm run db:migration-fixtures` | Passed: populated historical fixture validated; nine migrations applied and status checked on a separate new SQLite fixture. |
+| `npm audit --audit-level=moderate` | Passed: zero vulnerabilities reported. |
+| Local SMTP capture | Passed in E2E; registration email was captured by a loopback-only SMTP server. This does not verify external delivery. |
+| Production-build smoke | Local `next start` returned HTTP 200 for the homepage, reviewer public event, and public event API using GET-only requests against the untouched demo database. This is not a hosted deployment. |
+| Screenshot captures | PNGs generated for ticket confirmation, analytics desktop/mobile, builders, and visual route sweep. Five optimized README WebP captures are in `docs/screenshots/`. |
 
-## Browser evidence
+## Evidence limits
 
-Playwright captures and the generated gallery are under `outputs/eventra-production-audit/` on the local checkout. The directory is ignored by Git; the committed visual test regenerates the artifacts. This is not a real-device or hosted-browser certification. Four compressed reviewer screenshots are included under `docs/screenshots/`.
+No hosted provider or production environment was tested. Cloudinary and Resend credentials were unavailable. SQLite results do not establish PostgreSQL concurrency, multi-instance behavior, restore readiness or hosted ingress configuration. Full WCAG, assistive-technology, Lighthouse/Core Web Vitals, real-device GPU and sustained-load testing were not run. The demo seed was not rerun in V5; `demo.db` and `dev.db` were not modified.
 
-## Limits
-
-No PostgreSQL/Neon instance or hosted deployment was used. Resend, SMTP, and Cloudinary production credentials were unavailable, so external email delivery and Cloudinary upload behavior were not verified. The local SMTP capture sandbox accepted and captured E2E messages but did not deliver them externally. No Lighthouse, field Web Vitals, real-device GPU, screen-reader, full WCAG, or sustained load assessment was run.
-
-See [the final V4 audit](V4_FINAL_RELEASE_AUDIT.md) for finding-by-finding evidence and known risks.
+Full audit details: [V5 final release audit](V5_FINAL_RELEASE_AUDIT.md). Historical V3/V4 audits remain available and unchanged.

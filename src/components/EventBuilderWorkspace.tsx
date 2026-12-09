@@ -23,6 +23,8 @@ import EventLandingRenderer, {
 import EventRegistrationFields from "@/components/EventRegistrationFields";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { motionEase, motionTiming } from "@/lib/motion";
+import type { StructuredLandingSection } from "@/lib/landing-sections";
+import StructuredSectionEditor from "@/components/StructuredSectionEditor";
 
 export type BuilderPageConfig = {
   template: LandingTemplate;
@@ -30,6 +32,7 @@ export type BuilderPageConfig = {
   highlights: string[];
   sections: string[];
   content: Record<string, string>;
+  structuredSections?: Record<string, StructuredLandingSection>;
   headingFont?: string;
   bodyFont?: string;
   headingWeight?: string;
@@ -435,6 +438,11 @@ export default function EventBuilderWorkspace({
     )
       return;
     const next = nextName;
+    const structuredSections = { ...state.page.structuredSections };
+    if (structuredSections[oldName]) {
+      structuredSections[next] = structuredSections[oldName];
+      delete structuredSections[oldName];
+    }
     changePage({
       sections: state.page.sections.map((section) =>
         section === oldName ? next : section,
@@ -445,6 +453,7 @@ export default function EventBuilderWorkspace({
           value,
         ]),
       ),
+      structuredSections,
     });
     setSelectedSection(next);
   }
@@ -981,6 +990,16 @@ export default function EventBuilderWorkspace({
                   <span className="builder-char-count">
                     {(state.page.content[selectedSection] ?? "").length} / 5000
                   </span>
+                  <StructuredSectionEditor
+                    sectionName={selectedSection}
+                    value={state.page.structuredSections?.[selectedSection]}
+                    onChange={(value) => changePage({
+                      structuredSections: {
+                        ...state.page.structuredSections,
+                        [selectedSection]: value,
+                      },
+                    })}
+                  />
                   <div className="builder-inspector-divider" />
                   <label className="builder-label" htmlFor="page-headline">
                     Hero headline

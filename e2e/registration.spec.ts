@@ -1,8 +1,12 @@
 import { expect, request, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import sharp from "sharp";
 
+const output = "outputs/eventra-builder-review";
+
 test("organizer publishes an event and attendees can register", async ({ page }) => {
+  await mkdir(output, { recursive: true });
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `organizer-${suffix}@example.test`;
   const signup = await page.request.post("/api/auth/register", {
@@ -63,6 +67,24 @@ test("organizer publishes an event and attendees can register", async ({ page })
   await page.getByRole("button", { name: "Complete free registration" }).click();
   await expect(page).toHaveURL(/\/confirmation\/EV-/);
   await expect(page.getByRole("heading", { name: "Your place is confirmed." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your ticket is ready." })).toBeVisible();
+  await page.screenshot({ path: `${output}/ticket-confirmation.png`, fullPage: true, animations: "disabled", style: "nextjs-portal { display:none!important; }" });
+  const publicId = new URL(page.url()).pathname.split("/").at(-1)!;
+  const ticketDownload = await page.request.get(`/confirmation/${publicId}/ticket`);
+  expect(ticketDownload.status()).toBe(200);
+  expect(ticketDownload.headers()["content-type"]).toContain("application/pdf");
+  expect(Buffer.from(await ticketDownload.body()).subarray(0, 4).toString("ascii")).toBe("%PDF");
+  const verification = await page.request.get(`/api/tickets/verify/${publicId}`);
+  expect(verification.status()).toBe(200);
+  expect(await verification.json()).toEqual({ valid: true });
+  const invalidVerification = await page.request.get("/api/tickets/verify/EV-00000000-0000-4000-8000-000000000000");
+  expect(invalidVerification.status()).toBe(404);
+  expect(await invalidVerification.json()).toEqual({ valid: false });
+  const analyticsResponse = await page.request.get(`/api/events/${event.id}/analytics?range=all`);
+  expect(analyticsResponse.status()).toBe(200);
+  const analytics = await analyticsResponse.json();
+  expect(analytics).toMatchObject({ total: 1, registrationsAllTime: 1, utilization: 50 });
+  expect(analytics.ticketDistribution.find((item: { name: string }) => item.name === "General admission").count).toBe(1);
   const confirmationResponse = await page.request.get(page.url());
   expect(confirmationResponse.headers()["cache-control"]).toContain("no-store");
   expect(confirmationResponse.headers()["referrer-policy"]).toBe("no-referrer");
@@ -88,8 +110,8 @@ test("organizer publishes an event and attendees can register", async ({ page })
   });
   expect(draftChange.status()).toBe(200);
   await page.reload();
-  await expect(page.getByText(event.name, { exact: false })).toBeVisible();
-  await expect(page.getByText("General admission")).toBeVisible();
+  await expect(page.getByText(event.name, { exact: true })).toBeVisible();
+  await expect(page.locator(".confirmation-ticket-preview").getByText(`General admission · ${event.name}`, { exact: true })).toBeVisible();
   await expect(page.getByText("North Hall")).toBeVisible();
   await expect(page.getByText("Unpublished draft title")).toHaveCount(0);
 

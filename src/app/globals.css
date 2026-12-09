@@ -1538,6 +1538,102 @@ footer .brand {
   .landing-template-minimal .public-hero:before { background: linear-gradient(90deg,#efeee7f2,#efeee7b0 62%,#efeee738); }
   .landing-template-minimal .public-hero-content { width: 100%; }
 }
+
+.confirmation-ticket-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 144px;
+  align-items: center;
+  gap: 24px;
+  width: min(100%, 720px);
+  margin: 34px auto 26px;
+  padding: 28px;
+  border: 1px solid #343b31;
+  border-left: 4px solid var(--lime);
+  background: #10130f;
+  color: #f3f5ed;
+  text-align: left;
+}
+.ticket-preview-copy > .mono { color: var(--lime); font-size: 10px; letter-spacing: .16em; }
+.ticket-preview-copy h2 { margin: 12px 0 6px; color: #f3f5ed; font-size: clamp(22px, 3vw, 32px); }
+.ticket-preview-copy p { margin: 4px 0; color: #b4b9ae; }
+.ticket-preview-reference { margin-top: 16px !important; color: #eff3e9 !important; font: 12px ui-monospace, monospace; letter-spacing: .04em; }
+.ticket-preview-qr { display: block; width: 144px; height: 144px; padding: 8px; background: white; }
+.ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.ticket-actions .button-primary, .ticket-actions .button-secondary, .ticket-copy { min-height: 38px; }
+.confirmation-ticket-preview .ticket-actions .button-secondary { color: #e1e6dc; border-color: #69715f; }
+.confirmation-ticket-preview .ticket-actions .button-secondary:hover { background: #26352c; color: var(--lime); }
+.ticket-copy { display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid #384034; background: transparent; color: #d6dccf; cursor: pointer; }
+.ticket-copy:hover { border-color: var(--lime); color: var(--lime); }
+@media (max-width: 640px) {
+  .confirmation-ticket-preview { grid-template-columns: 1fr; gap: 20px; padding: 20px; }
+  .ticket-preview-qr { grid-row: 1; width: 128px; height: 128px; }
+}
+@media print {
+  body * { visibility: hidden !important; }
+  .confirmation-ticket-preview, .confirmation-ticket-preview * { visibility: visible !important; }
+  .confirmation-ticket-preview { position: absolute; top: 0; left: 0; width: 100%; margin: 0; border: 1px solid #222; background: white; color: #111; print-color-adjust: exact; }
+  .ticket-preview-copy h2, .ticket-preview-copy p, .ticket-preview-reference { color: #111 !important; }
+  .ticket-actions { display: none !important; }
+}
+
+.public-section.landing-bg-dark { padding: 34px 28px; background: #10130f; color: #edf1e8; }
+.public-section.landing-bg-dark h2, .public-section.landing-bg-dark h3 { color: #edf1e8; }
+.public-section.landing-bg-dark p, .public-section.landing-bg-dark a { color: #c5ccbe; }
+.public-section.landing-bg-light { padding: 34px 28px; background: #f0f0e9; color: #171914; }
+.public-section.landing-bg-light h2, .public-section.landing-bg-light h3 { color: #171914; }
+.public-section.landing-bg-accent { padding: 34px 28px; background: color-mix(in srgb, var(--event-accent) 12%, transparent); }
+.public-section.landing-align-center { text-align: center; }
+.public-section.landing-align-right { text-align: right; }
+.public-section.landing-space-compact { padding-top: 24px; padding-bottom: 24px; }
+.public-section.landing-space-spacious { padding-top: 64px; padding-bottom: 64px; }
+.landing-structured-items { display: grid; gap: 14px; margin-top: 22px; }
+.landing-schedule-item { display: grid; grid-template-columns: minmax(100px, .32fr) 1fr; gap: 20px; padding: 18px 0; border-top: 1px solid #84877b44; }
+.landing-schedule-item > .mono { color: var(--event-accent, #b8fc68); font-size: 11px; }
+.landing-schedule-item h3, .landing-person-card h3, .landing-sponsor-card h3, .landing-highlight-grid h3, .landing-venue-list h3, .landing-contact-list h3 { margin: 0 0 8px; font-size: 19px; }
+.landing-schedule-item p, .landing-person-card p, .landing-highlight-grid p, .landing-venue-list p { margin: 4px 0 10px; }
+.landing-people-grid, .landing-highlight-grid, .landing-venue-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.landing-person-card, .landing-highlight-grid article, .landing-venue-list article { min-width: 0; padding: 18px; border: 1px solid #858b7d33; background: #ffffff06; }
+.landing-person-card img, .landing-highlight-grid img, .landing-venue-list img { display: block; width: 100%; max-height: 260px; margin-bottom: 18px; object-fit: cover; }
+.landing-sponsor-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.landing-sponsor-card { display: grid; min-height: 170px; align-content: center; justify-items: center; gap: 8px; padding: 18px; border: 1px solid #858b7d33; text-align: center; }
+.landing-sponsor-card img { width: 100%; height: 72px; object-fit: contain; }
+.landing-sponsor-card .mono { color: #818779; font-size: 10px; text-transform: uppercase; }
+.landing-faq-list details { padding: 18px 0; border-top: 1px solid #858b7d55; }
+.landing-faq-list summary { font-weight: 600; cursor: pointer; }
+.landing-faq-list details p { margin: 12px 0 0; }
+.landing-contact-list article { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 16px 0; border-top: 1px solid #858b7d55; }
+.landing-contact-list h3 { flex-basis: 100%; }
+.landing-structured-items a { text-underline-offset: 3px; }
+@media (max-width: 620px) {
+  .landing-schedule-item { grid-template-columns: 1fr; gap: 8px; }
+  .landing-people-grid, .landing-highlight-grid, .landing-venue-list { grid-template-columns: 1fr; }
+}
+.analytics-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 22px; }
+.analytics-filter .field { min-width: 170px; margin: 0; }
+.analytics-filter .button-primary { min-height: 42px; }
+.analytics-metrics .metric-card > strong { display: block; padding: 10px 0 6px; font-size: 30px; letter-spacing: -.05em; }
+.analytics-capacity, .analytics-bar { overflow: hidden; height: 5px; border-radius: 5px; background: #ffffff15; }
+.analytics-capacity { margin-top: 8px; }
+.analytics-capacity span, .analytics-bar span { display: block; height: 100%; border-radius: inherit; background: var(--lime); transition: width .5s cubic-bezier(.22,1,.36,1); }
+.analytics-content { align-items: start; }
+.analytics-trend { min-width: 0; }
+.analytics-chart-frame svg { display: block; width: 100%; min-height: 180px; overflow: visible; }
+.analytics-grid-line { stroke: #929a892b; stroke-width: 1; }
+.analytics-chart-area { fill: #b8fc6818; }
+.analytics-chart-line { fill: none; stroke: var(--lime); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.analytics-chart-point { fill: #171b14; stroke: var(--lime); stroke-width: 2; }
+.analytics-chart-axis { display: flex; justify-content: space-between; color: #858d82; font: 10px ui-monospace, monospace; }
+.analytics-ticket-list { display: grid; gap: 20px; }
+.analytics-ticket-heading { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.analytics-ticket-heading span, .analytics-ticket-row small { color: #8d9589; font-size: 11px; }
+.analytics-ticket-row small { display: block; margin-top: 7px; }
+.analytics-bar { height: 4px; }
+.analytics-recent { margin-top: 20px; }
+@media (max-width: 720px) {
+  .analytics-filter { align-items: stretch; }
+  .analytics-filter .field, .analytics-filter .button-primary { width: 100%; }
+  .analytics-chart-frame svg { min-height: 150px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .builder-section-row, .builder-field-palette button, .builder-template-choice, .builder-page-frame, .builder-icon-button, .builder-device-switch button { transition-duration: 0.01ms !important; animation: none !important; }
 }
@@ -3284,4 +3380,30 @@ body {
   .settings-grid { grid-template-columns: 1fr; gap: 14px; }
   .settings-wide { grid-column: auto; }
   .settings-actions .button-primary { width: 100%; }
+}
+
+.analytics-metrics.metric-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.analytics-metrics .metric-card {
+  min-width: 0;
+  min-height: 124px;
+  padding: 18px 16px;
+}
+.analytics-metrics .metric-card > span {
+  display: block;
+  min-height: 26px;
+  font-size: 9px;
+  line-height: 1.35;
+  letter-spacing: 0.07em;
+  white-space: normal;
+}
+@media (max-width: 800px) {
+  .analytics-metrics.metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .analytics-metrics.metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .analytics-metrics .metric-card { min-height: 108px; padding: 14px 12px; }
+  .analytics-metrics .metric-card > span { min-height: 24px; font-size: 8px; }
 }

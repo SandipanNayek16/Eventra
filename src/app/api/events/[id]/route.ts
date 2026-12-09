@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getOrganization, hasValidOrigin } from "@/lib/session";
 import { eventSchema, mediaBelongsToOrganization } from "@/lib/validation";
+import { landingPageMediaUrls } from "@/lib/landing-sections";
 
 type Ctx = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, { params }: Ctx) {
@@ -63,6 +64,11 @@ export async function PATCH(request: Request, { params }: Ctx) {
       { error: "Event imagery must belong to your organization." },
       { status: 400 },
     );
+  const existingSectionMedia = new Set(landingPageMediaUrls(event.pageConfig));
+  if (!(await Promise.all(landingPageMediaUrls(data.pageConfig).map((value) =>
+    ownsMedia(value, existingSectionMedia.has(value) ? value : null),
+  ))).every(Boolean))
+    return NextResponse.json({ error: "Section imagery must belong to your organization." }, { status: 400 });
   if (!Number.isInteger(data.expectedRevision))
     return NextResponse.json(
       { error: "Reload this event before saving your changes." },

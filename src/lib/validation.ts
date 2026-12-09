@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { structuredSectionsSchema } from "@/lib/landing-sections";
 
 export const httpUrl = z
   .string()
@@ -214,6 +215,7 @@ export const eventSchema = z
       highlights: z.array(z.string().max(160)).max(8),
       sections: z.array(z.string().max(60)).max(12),
       content: z.record(z.string().max(60), z.string().max(5000)).default({}),
+      structuredSections: structuredSectionsSchema,
       headingFont: z.enum(["Space Grotesk Variable", "Manrope Variable", "DM Sans Variable", "Plus Jakarta Sans Variable", "Playfair Display"]).default("Playfair Display"),
       bodyFont: z.enum(["Space Grotesk Variable", "Manrope Variable", "DM Sans Variable", "Plus Jakarta Sans Variable", "Playfair Display"]).default("Manrope Variable"),
       headingWeight: z.enum(["400", "500", "600", "700"]).default("500"),
