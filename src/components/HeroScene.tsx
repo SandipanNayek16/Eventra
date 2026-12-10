@@ -7,10 +7,12 @@ const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform vec2 uPointer;
   uniform float uScroll;
+  uniform float uMorph;
   varying vec3 vNormal;
   varying vec3 vViewPosition;
   varying vec2 vUv;
   varying float vRipple;
+  varying float vMorph;
 
   void main() {
     vec3 p = position;
@@ -20,22 +22,35 @@ const vertexShader = /* glsl */ `
     float pointerRipple = exp(-pointerDistance * 2.15) * sin(pointerDistance * 9.0 - uTime * 1.8);
     float displacement = broadWave * 0.037 + fineWave * 0.012 + pointerRipple * 0.07;
     displacement += sin(p.x * 1.8 + uScroll * 2.6) * 0.026;
-    p += normal * displacement;
+    p += normal * displacement * (1.0 - uMorph * 0.82);
+    vec3 passPosition = vec3(
+      (uv.x - 0.5) * 2.15,
+      (uv.y - 0.5) * 1.14,
+      0.018 + sin(uv.x * 3.14159) * sin(uv.y * 3.14159) * 0.06
+    );
+    p = mix(p, passPosition, uMorph);
     vec4 viewPosition = modelViewMatrix * vec4(p, 1.0);
-    vNormal = normalize(normalMatrix * normal);
+    vNormal = normalize(normalMatrix * normalize(mix(normal, vec3(0.0, 0.0, 1.0), uMorph)));
     vViewPosition = -viewPosition.xyz;
     vUv = uv;
     vRipple = pointerRipple;
+    vMorph = uMorph;
     gl_Position = projectionMatrix * viewPosition;
   }
 `;
 
 const fragmentShader = /* glsl */ `
   uniform float uTime;
+  uniform vec2 uPointer;
   varying vec3 vNormal;
   varying vec3 vViewPosition;
   varying vec2 vUv;
   varying float vRipple;
+  varying float vMorph;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
 
   void main() {
     vec3 normal = normalize(vNormal);
@@ -45,15 +60,46 @@ const fragmentShader = /* glsl */ `
     float sheen = 0.5 + 0.5 * sin(vUv.x * 17.0 + vUv.y * 8.0 + uTime * 0.18);
     float edgeBand = pow(max(0.0, dot(reflect(vec3(-0.35, 0.5, -0.8), normal), viewDirection)), 20.0);
 
-    vec3 graphite = vec3(0.06, 0.09, 0.07);
-    vec3 silver = vec3(0.31, 0.40, 0.35);
-    vec3 lime = vec3(0.18, 0.34, 0.14);
-    vec3 seaGlass = vec3(0.04, 0.22, 0.20);
-    vec3 spectrum = mix(lime, seaGlass, smoothstep(0.08, 0.92, sheen));
-    vec3 color = mix(graphite, silver, smoothstep(0.48, 0.98, facing + edgeBand * 0.72));
-    color = mix(color, spectrum, clamp(fresnel * 0.34 + abs(vRipple) * 0.24, 0.0, 0.48));
-    color += silver * edgeBand * 0.24;
-    color *= 0.68 + sheen * 0.16;
+    vec3 reflected = reflect(-viewDirection, normal);
+    float softboxA = exp(-pow((reflected.x + 0.46) * 5.2, 2.0) - pow((reflected.y - 0.42) * 4.4, 2.0));
+    float softboxB = exp(-pow((reflected.x - 0.72) * 7.0, 2.0) - pow((reflected.y + 0.05) * 3.2, 2.0));
+    float softboxC = exp(-pow((reflected.x + 0.02) * 4.5, 2.0) - pow((reflected.y + 0.68) * 7.0, 2.0));
+    float darkCard = exp(-pow((reflected.x - 0.02) * 4.8, 2.0) - pow((reflected.y - 0.02) * 4.0, 2.0));
+    vec3 studio = mix(vec3(0.018, 0.026, 0.023), vec3(0.92, 0.97, 0.88), clamp(softboxA * 0.92 + softboxB * 0.72 + softboxC * 0.54, 0.0, 1.0));
+    studio = mix(studio, vec3(0.018, 0.038, 0.032), darkCard * 0.68);
+    float passMix = smoothstep(0.2, 0.84, vMorph);
+    float foilWave = 0.5 + 0.5 * sin(vUv.x * 12.0 - vUv.y * 5.0 + uTime * 0.42 + uPointer.x * 1.6);
+    float spectral = smoothstep(0.18, 0.86, foilWave + fresnel * 0.28);
+    vec3 graphite = vec3(0.035, 0.055, 0.05);
+    vec3 silver = vec3(0.43, 0.49, 0.45);
+    vec3 chrome = mix(vec3(0.12, 0.18, 0.17), vec3(0.82, 0.88, 0.77), smoothstep(0.34, 0.95, facing + edgeBand * 0.68));
+    vec3 metal = mix(graphite, studio, clamp(0.34 + softboxA * 0.48 + softboxB * 0.3 + edgeBand * 0.22, 0.0, 1.0));
+    metal = mix(metal, vec3(0.04, 0.28, 0.23), clamp(fresnel * 0.32 + abs(vRipple) * 0.18, 0.0, 0.42));
+    metal += silver * edgeBand * 0.3;
+    vec3 spectrum = mix(vec3(0.035, 0.4, 0.45), vec3(0.74, 0.92, 0.59), spectral);
+    float violetBand = pow(max(0.0, 1.0 - abs(foilWave - 0.54) * 3.2), 5.0);
+    spectrum = mix(spectrum, vec3(0.42, 0.38, 0.72), violetBand * 0.24);
+    spectrum = mix(spectrum, vec3(0.45, 0.78, 0.27), smoothstep(0.78, 0.99, foilWave) * 0.38);
+    vec3 color = mix(metal, mix(chrome, spectrum, 0.76), passMix);
+
+    float rule = 1.0 - smoothstep(0.0, 0.008, abs(vUv.y - 0.73));
+    float perforation = (1.0 - smoothstep(0.0, 0.004, abs(vUv.x - 0.765))) * step(0.62, fract(vUv.y * 31.0));
+    vec2 codeCell = floor((vUv - vec2(0.815, 0.27)) * vec2(76.0, 36.0));
+    float codeZone = step(0.815, vUv.x) * step(vUv.x, 0.955) * step(0.27, vUv.y) * step(vUv.y, 0.71);
+    float codeInk = step(0.58, hash(codeCell));
+    float finePrint = step(0.06, vUv.x) * step(vUv.x, 0.69) * step(0.18, vUv.y) * step(vUv.y, 0.21);
+    float printInk = max(rule, max(perforation, max(codeZone * codeInk, finePrint * step(0.72, fract(vUv.x * 83.0)))));
+    color = mix(color, vec3(0.025, 0.045, 0.04), printInk * passMix * 0.76);
+    color *= 0.72 + sheen * 0.15;
+
+    if (vMorph > 0.94) {
+      float radius = 0.035;
+      vec2 corner = abs(vUv - 0.5) - (vec2(0.5) - vec2(radius));
+      float roundedRect = length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) - radius;
+      bool leftNotch = vUv.x < 0.065 && length((vUv - vec2(0.0, 0.5)) * vec2(1.1, 1.0)) < 0.058;
+      bool rightNotch = vUv.x > 0.935 && length((vUv - vec2(1.0, 0.5)) * vec2(1.1, 1.0)) < 0.058;
+      if (roundedRect > 0.0 || leftNotch || rightNotch) discard;
+    }
 
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
@@ -108,17 +154,18 @@ function createRibbonGeometry() {
   for (let i = 0; i <= pathSegments; i += 1) {
     const t = (i / pathSegments) * Math.PI * 2;
     const center = new THREE.Vector3(
-      1.02 * Math.sin(t) + 0.2 * Math.sin(t * 3),
-      0.56 * Math.sin(t * 2),
-      0.36 * Math.cos(t * 2) + 0.12 * Math.sin(t * 3),
+      1.02 * Math.cos(t) + 0.18 * Math.cos(t * 3 + 0.4),
+      0.64 * Math.sin(t) + 0.18 * Math.sin(t * 3),
+      0.32 * Math.sin(t * 2) + 0.16 * Math.cos(t * 3),
     );
     const tangent = new THREE.Vector3(
-      1.02 * Math.cos(t) + 0.6 * Math.cos(t * 3),
-      1.12 * Math.cos(t * 2),
-      -0.72 * Math.sin(t * 2) + 0.36 * Math.cos(t * 3),
+      -1.02 * Math.sin(t) - 0.54 * Math.sin(t * 3 + 0.4),
+      0.64 * Math.cos(t) + 0.54 * Math.cos(t * 3),
+      0.64 * Math.cos(t * 2) - 0.48 * Math.sin(t * 3),
     ).normalize();
     const widthAxis = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 0, 1)).normalize();
     if (widthAxis.lengthSq() < 0.01) widthAxis.set(1, 0, 0);
+    widthAxis.applyAxisAngle(tangent, t);
     const halfWidth = 0.145 + (0.5 + 0.5 * Math.sin(t * 2.6 + 0.9)) * 0.11;
 
     for (let j = 0; j <= widthSegments; j += 1) {
@@ -171,6 +218,108 @@ function createTicketGeometry() {
     bevelThickness: 0.02,
     curveSegments: 12,
   });
+}
+
+function createTicketArtwork() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 960;
+  canvas.height = 512;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+
+  context.scale(0.8, 0.8);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = "rgba(18, 45, 33, .72)";
+  context.lineWidth = 2;
+  context.strokeRect(34, 34, 1132, 572);
+  context.font = "600 26px Arial, sans-serif";
+  context.fillStyle = "rgba(16, 39, 29, .88)";
+  context.fillText("EVENTRA  /  EXPERIENCE PORTAL", 72, 100);
+  context.font = "500 20px Arial, sans-serif";
+  context.fillStyle = "rgba(22, 51, 37, .72)";
+  context.fillText("ADMIT ONE     ·     SERIES 027", 72, 144);
+  context.font = "700 94px Arial, sans-serif";
+  context.fillStyle = "rgba(11, 29, 22, .94)";
+  context.fillText("ALL ACCESS", 72, 350);
+  context.font = "500 24px Arial, sans-serif";
+  context.fillStyle = "rgba(20, 48, 34, .8)";
+  context.fillText("A night made for being there.", 78, 405);
+  context.font = "600 18px Arial, sans-serif";
+  context.fillText("DOORS  /  19:30     ·     MUMBAI     ·     2027", 78, 542);
+
+  context.setLineDash([8, 10]);
+  context.strokeStyle = "rgba(240, 255, 229, .54)";
+  context.beginPath();
+  context.moveTo(916, 62);
+  context.lineTo(916, 578);
+  context.stroke();
+  context.setLineDash([]);
+  context.strokeStyle = "rgba(226, 255, 215, .8)";
+  context.lineWidth = 3;
+  for (let y = 0; y < 12; y += 1) {
+    for (let x = 0; x < 12; x += 1) {
+      const seed = (x * 17 + y * 29 + x * y * 7) % 11;
+      if (seed < 5 || (x < 3 && y < 3) || (x > 8 && y < 3) || (x < 3 && y > 8)) {
+        context.fillRect(958 + x * 12, 188 + y * 12, 7, 7);
+      }
+    }
+  }
+  context.font = "600 15px Arial, sans-serif";
+  context.fillStyle = "rgba(14, 36, 27, .78)";
+  context.fillText("VISUAL PASS / 027", 958, 378);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createStudioEnvironment() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 512;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+
+  const background = context.createLinearGradient(0, 0, 0, canvas.height);
+  background.addColorStop(0, "#18221e");
+  background.addColorStop(0.48, "#050807");
+  background.addColorStop(1, "#101714");
+  context.fillStyle = background;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  const panels = [
+    { x: 86, width: 116, color: "#e9f1e4" },
+    { x: 318, width: 44, color: "#91b8a1" },
+    { x: 566, width: 90, color: "#eff4e9" },
+    { x: 832, width: 68, color: "#b4cc9b" },
+  ];
+  for (const panel of panels) {
+    const gradient = context.createLinearGradient(panel.x - 50, 0, panel.x + panel.width + 50, 0);
+    gradient.addColorStop(0, "rgba(255,255,255,0)");
+    gradient.addColorStop(0.24, "rgba(255,255,255,.08)");
+    gradient.addColorStop(0.5, panel.color);
+    gradient.addColorStop(0.76, "rgba(255,255,255,.12)");
+    gradient.addColorStop(1, "rgba(255,255,255,0)");
+    context.fillStyle = gradient;
+    context.fillRect(panel.x - 50, 42, panel.width + 100, 428);
+  }
+
+  context.fillStyle = "rgba(5, 10, 8, .82)";
+  context.fillRect(188, 128, 74, 252);
+  context.fillRect(688, 86, 90, 340);
+  context.fillStyle = "rgba(195, 244, 130, .36)";
+  context.fillRect(0, 458, canvas.width, 3);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function addPass(scene: THREE.Scene, geometry: THREE.ExtrudeGeometry, material: THREE.Material, uniforms: { uTime: { value: number }; uPointer: { value: THREE.Vector2 } }, x: number, y: number, z: number, angle: number, scale: number) {
@@ -334,6 +483,8 @@ export default function HeroScene({
     }
 
     const scene = new THREE.Scene();
+    const studioEnvironment = createStudioEnvironment();
+    if (studioEnvironment) scene.environment = studioEnvironment;
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
     camera.position.set(0, 0, 5.55);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
@@ -390,6 +541,7 @@ export default function HeroScene({
       uTime: { value: 0 },
       uPointer: { value: new THREE.Vector2(0, 0) },
       uScroll: { value: 0 },
+      uMorph: { value: 0 },
     };
     const sculpture = new THREE.Group();
     sculpture.position.set(0.1, 0.02, 0.05);
@@ -423,10 +575,46 @@ export default function HeroScene({
       roughness: 0.24,
       clearcoat: 1,
       clearcoatRoughness: 0.18,
+      envMapIntensity: 1.25,
       iridescence: 0.78,
       iridescenceIOR: 1.25,
       iridescenceThicknessRange: [180, 520],
     });
+    const ticketArtwork = createTicketArtwork();
+    const ticketAssembly = new THREE.Group();
+    ticketAssembly.position.set(0, 0, 0.015);
+    ticketAssembly.scale.setScalar(1.48);
+    sculpture.add(ticketAssembly);
+    const ticketShellMaterial = new THREE.MeshPhysicalMaterial({
+      color: "#16221d",
+      metalness: 0.82,
+      roughness: 0.18,
+      clearcoat: 1,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 1.55,
+      iridescence: 0.9,
+      iridescenceIOR: 1.32,
+      iridescenceThicknessRange: [240, 640],
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const ticketShell = new THREE.Mesh(ticketGeometry, ticketShellMaterial);
+    ticketShell.position.z = -0.075;
+    ticketAssembly.add(ticketShell);
+    const ticketArtGeometry = new THREE.PlaneGeometry(1.42, 0.76);
+    const ticketArtMaterial = new THREE.MeshBasicMaterial({
+      map: ticketArtwork ?? undefined,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const ticketArt = new THREE.Mesh(ticketArtGeometry, ticketArtMaterial);
+    ticketArt.position.z = 0.105;
+    ticketArt.renderOrder = 2;
+    ticketAssembly.add(ticketArt);
     const passA = addPass(scene, ticketGeometry, ticketMaterial, uniforms, -0.82, 0.85, 0.7, -0.32, 0.36);
     const passB = addPass(scene, ticketGeometry, ticketMaterial, uniforms, 0.9, -0.78, -0.18, 0.4, 0.36);
     const particles = createParticles();
@@ -440,6 +628,7 @@ export default function HeroScene({
     let previousFrame = 0;
     let visible = true;
     let failed = false;
+    let lastReportedMorph = -1;
 
     const resize = () => {
       const { width, height } = container.getBoundingClientRect();
@@ -463,9 +652,10 @@ export default function HeroScene({
       posterUniforms.uPointerActive.value = 0;
     };
     const onScroll = () => {
-      const bounds = container.getBoundingClientRect();
-      const span = Math.max(1, window.innerHeight + bounds.height);
-      scrollTarget.value = THREE.MathUtils.clamp((window.innerHeight - bounds.top) / span, 0, 1);
+      const hero = container.closest<HTMLElement>(".hero");
+      const bounds = (hero ?? container).getBoundingClientRect();
+      const span = Math.max(1, bounds.height * 0.36);
+      scrollTarget.value = THREE.MathUtils.clamp(-bounds.top / span, 0, 1);
     };
     const onContextLost = (event: Event) => {
       event.preventDefault();
@@ -485,14 +675,27 @@ export default function HeroScene({
       uniforms.uPointer.value.copy(pointer);
       posterUniforms.uTime.value = elapsed;
       uniforms.uScroll.value = THREE.MathUtils.damp(uniforms.uScroll.value, scrollTarget.value, 2.4, delta);
-      sculpture.rotation.x = THREE.MathUtils.damp(sculpture.rotation.x, -pointer.y * 0.19 + uniforms.uScroll.value * 0.2, 2.8, delta);
-      sculpture.rotation.y = THREE.MathUtils.damp(sculpture.rotation.y, pointer.x * 0.24 + Math.sin(elapsed * 0.18) * 0.025, 2.8, delta);
-      sculpture.rotation.z = THREE.MathUtils.damp(sculpture.rotation.z, pointer.x * -0.09 + uniforms.uScroll.value * 0.15, 2.8, delta);
-      sculpture.position.y = Math.sin(elapsed * 0.36) * 0.035;
+      uniforms.uMorph.value = uniforms.uScroll.value * uniforms.uScroll.value * (3 - 2 * uniforms.uScroll.value);
+      const morph = uniforms.uMorph.value;
+      if (Math.abs(morph - lastReportedMorph) > 0.015) {
+        container.dataset.portalMorph = morph.toFixed(2);
+        lastReportedMorph = morph;
+      }
+      const reveal = THREE.MathUtils.smoothstep(morph, 0.6, 0.9);
+      ticketShellMaterial.opacity = reveal;
+      ticketArtMaterial.opacity = reveal;
+      sculpture.rotation.x = THREE.MathUtils.damp(sculpture.rotation.x, -pointer.y * 0.19 * (1 - morph * 0.72) + morph * -0.035, 2.8, delta);
+      sculpture.rotation.y = THREE.MathUtils.damp(sculpture.rotation.y, pointer.x * 0.24 * (1 - morph * 0.7) + morph * 0.1 + Math.sin(elapsed * 0.18) * 0.025, 2.8, delta);
+      sculpture.rotation.z = THREE.MathUtils.damp(sculpture.rotation.z, pointer.x * -0.09 * (1 - morph * 0.8) + morph * 0.025, 2.8, delta);
+      sculpture.position.y = Math.sin(elapsed * 0.36) * 0.035 * (1 - morph * 0.8);
       passA.group.position.y = 0.85 + Math.sin(elapsed * 0.42 + 1) * 0.055;
       passB.group.position.y = -0.78 + Math.sin(elapsed * 0.34 + 2.5) * 0.06;
       passA.group.rotation.y = -0.32 + Math.sin(elapsed * 0.28) * 0.06 + pointer.x * 0.05;
       passB.group.rotation.x = -0.18 + Math.cos(elapsed * 0.26) * 0.05 + pointer.y * 0.06;
+      passA.group.scale.setScalar(0.36 * (1 - morph * 0.76));
+      passB.group.scale.setScalar(0.36 * (1 - morph * 0.76));
+      ticketAssembly.rotation.y = pointer.x * 0.025 * (1 - morph);
+      ticketAssembly.rotation.x = -pointer.y * 0.018 * (1 - morph);
       particles.material.uniforms.uTime.value = elapsed;
       renderer.render(scene, camera);
       frameId = window.requestAnimationFrame(render);
@@ -546,6 +749,7 @@ export default function HeroScene({
       pointerSurface.removeEventListener("pointermove", onPointerMove);
       pointerSurface.removeEventListener("pointerleave", onPointerLeave);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+      delete container.dataset.portalMorph;
       ribbonGeometry.dispose();
       ribbonMaterial.dispose();
       posterGeometry.dispose();
@@ -554,6 +758,11 @@ export default function HeroScene({
       posterPlaceholder.dispose();
       ticketGeometry.dispose();
       ticketMaterial.dispose();
+      ticketShellMaterial.dispose();
+      ticketArtGeometry.dispose();
+      ticketArtMaterial.dispose();
+      ticketArtwork?.dispose();
+      studioEnvironment?.dispose();
       passA.extraMaterials.forEach((material) => material.dispose());
       passB.extraMaterials.forEach((material) => material.dispose());
       for (const child of [...passA.group.children, ...passB.group.children]) {

@@ -26,7 +26,21 @@ export default function HeroSceneLoader() {
       ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
     let observer: IntersectionObserver | undefined;
     const node = host.current;
+    const syncFallbackMorph = () => {
+      if (!node) return;
+      const hero = node.closest<HTMLElement>(".hero");
+      if (!hero || motion.matches) {
+        node.style.setProperty("--portal-progress", "0");
+        node.style.setProperty("--portal-remaining", "0.55");
+        return;
+      }
+      const bounds = hero.getBoundingClientRect();
+      const progress = Math.min(1, Math.max(0, -bounds.top / Math.max(1, bounds.height * 0.36)));
+      node.style.setProperty("--portal-progress", progress.toFixed(3));
+      node.style.setProperty("--portal-remaining", (0.55 * (1 - progress)).toFixed(3));
+    };
     const updateMode = () => {
+      syncFallbackMorph();
       setReducedMotion(motion.matches);
       if (motion.matches || mobile.matches || coarsePointer.matches || constrainedDevice || !node) {
         observer?.disconnect();
@@ -53,11 +67,16 @@ export default function HeroSceneLoader() {
       }
     };
     updateMode();
+    syncFallbackMorph();
+    window.addEventListener("scroll", syncFallbackMorph, { passive: true });
+    window.addEventListener("resize", syncFallbackMorph, { passive: true });
     motion.addEventListener("change", updateMode);
     mobile.addEventListener("change", updateMode);
     coarsePointer.addEventListener("change", updateMode);
     return () => {
       observer?.disconnect();
+      window.removeEventListener("scroll", syncFallbackMorph);
+      window.removeEventListener("resize", syncFallbackMorph);
       motion.removeEventListener("change", updateMode);
       mobile.removeEventListener("change", updateMode);
       coarsePointer.removeEventListener("change", updateMode);
@@ -86,9 +105,8 @@ export default function HeroSceneLoader() {
       data-cursor="explore"
       aria-hidden="true"
     >
-      <div className="hero-object-fallback">
-        <span className="hero-orb-ticket" />
-      </div>
+      <div className="hero-object-fallback" />
+      <span className="hero-orb-ticket" />
       {enabled && !failed && (
         <HeroSceneBoundary onFailure={markFailed}>
           <Suspense fallback={null}>

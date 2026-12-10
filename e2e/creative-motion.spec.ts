@@ -18,6 +18,13 @@ test("cinematic opening, horizontal event story, and mobile fallback", async ({ 
   await page.screenshot({ path: `${evidence}/marketing-hero-desktop.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
   if (await page.locator(".hero-scene canvas").count()) {
     const canvas = page.locator(".hero-scene canvas");
+    const scene = page.locator(".hero-scene-canvas");
+    await expect.poll(async () => Number(await scene.getAttribute("data-portal-morph"))).toBeLessThan(0.08);
+    await page.evaluate(() => window.scrollTo(0, window.innerHeight * 0.35));
+    await expect.poll(async () => Number(await scene.getAttribute("data-portal-morph"))).toBeGreaterThan(0.9);
+    await page.screenshot({ path: `${evidence}/portal-to-pass-morph.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(async () => Number(await scene.getAttribute("data-portal-morph"))).toBeLessThan(0.08);
     await page.evaluate(() => {
       (window as Window & { eventraCanvasPointer?: boolean }).eventraCanvasPointer = false;
       document.querySelector(".hero-scene")?.addEventListener("pointermove", () => {
@@ -51,6 +58,23 @@ test("cinematic opening, horizontal event story, and mobile fallback", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(story).not.toHaveClass(/is-horizontal/);
+  const mobilePortal = page.locator(".hero-scene");
+  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 0.35));
+  await expect.poll(() => mobilePortal.evaluate((node) => Number.parseFloat(getComputedStyle(node).getPropertyValue("--portal-progress")))).toBeGreaterThan(0.9);
+  const mobileTicket = mobilePortal.locator(".hero-orb-ticket");
+  await expect.poll(() => mobileTicket.evaluate((node) => Number.parseFloat(getComputedStyle(node).opacity))).toBeGreaterThan(0.9);
+  const ticketBounds = await mobileTicket.boundingBox();
+  expect(ticketBounds).not.toBeNull();
+  expect(ticketBounds!.x).toBeGreaterThanOrEqual(0);
+  expect(ticketBounds!.x + ticketBounds!.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: `${evidence}/portal-mobile-morph.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator(".event-collection-grid .event-edition")).toHaveCount(3);
   await page.screenshot({ path: `${evidence}/marketing-mobile-refined.png`, fullPage: true, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator(".hero-scene canvas")).toHaveCount(0);
+  await expect(page.locator(".hero-object-fallback")).toBeVisible();
+  await page.screenshot({ path: `${evidence}/marketing-reduced-motion.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
 });

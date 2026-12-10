@@ -1,0 +1,12 @@
+{
+  "sampleFrames": 180,
+  "medianFrameIntervalMs": 16.7,
+  "p95FrameIntervalMs": 16.7,
+  "medianRafCadenceFps": 59.9,
+  "devicePixelRatio": 1,
+  "viewport": "1440x900",
+  "canvasCount": 1,
+  "rawResourceBytes": 1094729,
+  "pageErrors": [],
+  "note": "Production-build Chromium rAF cadence sample; cadence is not a GPU-only frame-time measurement."
+}
