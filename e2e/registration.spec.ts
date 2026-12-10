@@ -67,10 +67,19 @@ test("organizer publishes an event and attendees can register", async ({ page })
   const registrationResponse = page.waitForResponse((response) =>
     response.url().endsWith(`/api/public/events/${event.slug}/register`) && response.request().method() === "POST",
   );
+  let freshAttemptRecoveryProbes = 0;
+  page.on("request", (observed) => {
+    if (
+      observed.url().endsWith(`/api/public/events/${event.slug}/register`) &&
+      observed.method() === "GET"
+    )
+      freshAttemptRecoveryProbes += 1;
+  });
   await page.getByRole("button", { name: "Complete free registration" }).click();
   const submitted = await registrationResponse;
   const submittedBody = await submitted.json();
   expect(submitted.status(), JSON.stringify(submittedBody)).toBe(201);
+  expect(freshAttemptRecoveryProbes).toBe(0);
   await expect(page).toHaveURL(/\/confirmation\/[A-Za-z0-9_-]{43}$/, { timeout: 10000 });
   await expect(page.getByRole("heading", { name: "Your place is confirmed." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your ticket is ready." })).toBeVisible();

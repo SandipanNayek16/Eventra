@@ -24,6 +24,10 @@ Eventra is a full-stack event management and free registration platform. It give
 
 The README contains five optimized product screenshots. Regenerate detailed route and viewport evidence with `npm run test:e2e`; refresh these compressed captures with `npm run screenshots:docs`.
 
+## Final demo recording
+
+[Watch the captioned browser walkthrough](docs/demo/eventra-final-demo.webm) (**3:04.56, 1920×1080, silent**). It visibly covers organization signup, event creation and publishing, attendee registration, confirmation email capture, the downloadable ticket, QR verification, participant export and analytics. Narration text and timecodes are in [the demo script](docs/DEMO_SCRIPT.md). The recording uses isolated local SQLite and a loopback SMTP sandbox; it is not a hosted deployment or external email test.
+
 ## Local setup
 
 Requires Node.js 22.16+ and npm. The SQLite online backup helper uses the built-in `node:sqlite` backup API, available from Node.js 22.16.
@@ -170,7 +174,7 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - Rate limits use hashed database buckets and per-email/account limits. Protected production routes fail closed unless ingress configuration supplies a trusted, single-address header. Block direct origin access and configure `TRUSTED_PROXY_IP_HEADER` before production traffic.
 - Production deployment is not configured or claimed. A PostgreSQL schema/migration, data transfer, provider verification, and concurrency validation are still required before multi-instance hosting.
 
-See [docs/V7_FINAL_RELEASE_VERIFICATION.md](docs/V7_FINAL_RELEASE_VERIFICATION.md) for this release pass, [docs/V6_FINAL_RELEASE_AUDIT.md](docs/V6_FINAL_RELEASE_AUDIT.md) and earlier audits for historical evidence, and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for current status. The checked-in 3m27s silent demo capture is [`docs/demo/eventra-demo-v6.webm`](docs/demo/eventra-demo-v6.webm). It demonstrates the builder, form, registration, ticket and analytics paths, but account creation, event creation and publishing are prepared before recording and are not visibly demonstrated. A narration script is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md); it is text only, with no recorded audio. The assignment has not been submitted and no official hiring score is claimed.
+See [docs/V7_FINAL_RELEASE_VERIFICATION.md](docs/V7_FINAL_RELEASE_VERIFICATION.md) for this release pass, [docs/V6_FINAL_RELEASE_AUDIT.md](docs/V6_FINAL_RELEASE_AUDIT.md) and earlier audits for historical evidence, and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for current status. The earlier V6 capture remains archived at [`docs/demo/eventra-demo-v6.webm`](docs/demo/eventra-demo-v6.webm); it omitted visible account creation, event creation and publishing. The final replacement is linked above and its prepared narration is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), with no recorded audio. The assignment has not been submitted and no official hiring score is claimed.
 
 ## Quality commands
 
@@ -199,7 +203,7 @@ npm run smoke:production
 
 The loopback exception is enabled only by the smoke process itself. A hosted production URL must use HTTPS. Local production mode does not support media uploads without Cloudinary credentials; local development upload behavior has separate E2E coverage.
 
-For a captioned local product walkthrough, keep the SMTP capture service running and run `npm run demo:record` after the same production build. It creates a new isolated SQLite database, records the main dashboard, builder, public registration, ticket and analytics path, saves the WebM at `docs/demo/eventra-demo-v6.webm`, and saves the sample ticket under `outputs/eventra-demo-v6/`. The supplied V6 capture is silent and 3 minutes 27 seconds long. Its scripted setup creates an account, event, published page and initial registration before capture, so it does not visibly show those mandatory setup/publishing steps. It is a local product capture, not a hosted deployment or external email demonstration. The narration in `docs/DEMO_SCRIPT.md` is a prepared script, not recorded audio.
+`npm run demo:record` makes a fresh captioned walkthrough at `docs/demo/eventra-final-demo.webm`. It starts its own development server and loopback SMTP capture, uses a unique isolated SQLite database, and performs signup, event creation/configuration, publication and registration through the browser UI. A read-only event lookup supplies the public slug after publishing. The current silent capture is 3:04.56 at 1920×1080; its prepared narration has not been recorded. The local email sandbox does not deliver externally. Recreating the ticket preview also requires Poppler's `pdftoppm` command; this is a recording utility, not an application runtime dependency. See [the full demo script and reviewer walkthrough](docs/DEMO_SCRIPT.md). The older V6 capture remains available as historical evidence, but it omitted the visible signup and publish steps.
 
 ## Deployment
 

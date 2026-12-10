@@ -14,9 +14,9 @@ Updated: 2026-12-10
 | Email and confirmation | Implemented; local SMTP capture verified | Confirmation and retry use the shared registration presentation resolver. External Resend/SMTP provider delivery is not verified. |
 | Event media | Implemented locally; provider path unverified | Gallery uploads reuse the owned media pipeline; local media is private by organization and public only through published references. Production uploads require configured Cloudinary credentials. |
 | Security and migrations | Local checks passed | Zod route validation, tenant isolation and rate limits, additive migration, historical populated fixture and isolated fresh migration checks. Hosted ingress remains unverified. |
-| Quality checks | V7 final verification in progress | Current command results will be recorded in [V7 release verification](docs/V7_FINAL_RELEASE_VERIFICATION.md). SQLite local operation only; hosted PostgreSQL is unverified. |
+| Quality checks | V7 final verification passed locally | Lint, typecheck, 76 unit tests and 9 E2E tests passed; the production build and isolated SQLite workflows are recorded in [V7 release verification](docs/V7_FINAL_RELEASE_VERIFICATION.md). Hosted PostgreSQL is unverified. |
 | Responsive review | Browser checks passed; accessibility partial | Desktop/mobile screenshots and 121 route/viewport observations across 11 widths. A full WCAG/assistive-technology and device-lab audit was not performed. |
-| Reviewer demo | Local credentials and narration script ready; recording incomplete as full workflow evidence | Reviewer seed targets only `prisma/demo.db`; the 3m27s silent capture omits visible signup, event creation and publishing because setup occurred before recording. No narration audio exists. |
+| Reviewer demo | Complete browser workflow recorded | [`docs/demo/eventra-final-demo.webm`](docs/demo/eventra-final-demo.webm) is a captioned 3:04.56 silent recording at 1920×1080. It visibly covers signup, event creation and publishing through registration, email sandbox, ticket/QR, participants/CSV and analytics. Narration remains text only. The separate reviewer seed targets only `prisma/demo.db`. |
 | Production deployment | Not deployed | No hosted database, hosting, trusted ingress, Cloudinary or Resend credentials were available. |
 
 ## Intentionally unimplemented
@@ -28,7 +28,7 @@ Updated: 2026-12-10
 ## Submission blockers and limitations
 
 - Live deployment, PostgreSQL migration/concurrency, hosted proxy configuration, external provider verification, backup restore drill, full WCAG, Lighthouse/Core Web Vitals and production load tests remain outstanding.
-- The supplied 3m27s demo is captioned but has no voice-over; add spoken narration if the evaluator expects it.
+- The final demo is captioned and silent; the prepared narration has not been recorded.
 - No official hiring score is claimed.
 
 See [V7 final release verification](docs/V7_FINAL_RELEASE_VERIFICATION.md), [V6 final release audit](docs/V6_FINAL_RELEASE_AUDIT.md), [assignment compliance](docs/ASSIGNMENT_COMPLIANCE.md), and [test results](docs/TEST_RESULTS.md). The V3 audit disclosed that `prisma/dev.db` was reset during an earlier diagnostic and its former records could not be recovered. V7 verification uses unique isolated test databases and does not modify or delete `prisma/dev.db` or `prisma/demo.db`.

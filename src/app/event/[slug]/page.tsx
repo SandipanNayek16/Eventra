@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import EventLandingRenderer from "@/components/EventLandingRenderer";
@@ -77,6 +77,7 @@ export default function PublicEvent() {
       return "";
     }
   });
+  const recoveryKeyOnLoad = useRef(requestKey);
   const loadEvent = useCallback(async (quiet = false) => {
     try {
       const response = await fetch(`/api/public/events/${slug}`, {
@@ -115,7 +116,7 @@ export default function PublicEvent() {
     };
   }, [loadEvent]);
   useEffect(() => {
-    if (!requestKey) return;
+    if (!requestKey || requestKey !== recoveryKeyOnLoad.current) return;
     let active = true;
     void fetch(`/api/public/events/${slug}/register`, {
       method: "GET",

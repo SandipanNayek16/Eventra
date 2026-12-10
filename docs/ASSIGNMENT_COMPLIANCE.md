@@ -1,6 +1,6 @@
 # EVENTRA hiring assignment compliance
 
-**Source:** `Event Platform Hiring Assignment.pdf`. Local evidence and unverified deployment claims are separated below. See [V6 final release audit](V6_FINAL_RELEASE_AUDIT.md) and [test results](TEST_RESULTS.md).
+**Source:** `Event Platform Hiring Assignment.pdf`. Local evidence and unverified deployment claims are separated below. See [V7 final release verification](V7_FINAL_RELEASE_VERIFICATION.md) and [test results](TEST_RESULTS.md); prior audit reports remain preserved.
 
 | Requirement | Status | Evidence / remaining gap |
 |---|---|---|
@@ -29,4 +29,4 @@ These are fictional local-only credentials. Run `npm run db:seed`, then set `DAT
 
 ## Submission readiness
 
-Mandatory application workflows have local test evidence, including a fresh local production-build smoke. The captioned 3m27s silent screen recording is available at [`demo/eventra-demo-v6.webm`](demo/eventra-demo-v6.webm); it was created against a new isolated SQLite database and local production build. Its setup creates the account, event, published page and initial registration before capture; it does not visibly demonstrate those steps. A timed narration script is in [DEMO_SCRIPT.md](DEMO_SCRIPT.md), but no audio has been recorded. SQLite local operation was tested; PostgreSQL and hosted production infrastructure were not. Cloudinary, Resend and hosted ingress remain unverified. A live deployment has not been made and the assignment has not been submitted. No official hiring score is claimed. See the current [V7 release verification](V7_FINAL_RELEASE_VERIFICATION.md); prior audit reports are preserved.
+The captioned browser recording at [`demo/eventra-final-demo.webm`](demo/eventra-final-demo.webm) visibly covers the mandatory signup, event creation, page/form setup, publishing and attendee registration workflow, followed by ticket/QR, participant management and analytics. It is a silent 1920×1080 local SQLite recording with local SMTP capture; the narration is prepared text only. The application also passed a local production-build smoke. SQLite local operation was tested; PostgreSQL and hosted production infrastructure were not. Cloudinary, Resend and hosted ingress remain unverified. A live deployment has not been made and the assignment has not been submitted. No official hiring score is claimed. See [V7 release verification](V7_FINAL_RELEASE_VERIFICATION.md); historical audit reports are preserved.

@@ -1,6 +1,53 @@
-# Reviewer demo walkthrough
+# EVENTRA demo recording and reviewer walkthrough
 
-Use the isolated local reviewer database. From PowerShell:
+## Final recording
+
+The complete, captioned browser walkthrough is [`demo/eventra-final-demo.webm`](demo/eventra-final-demo.webm). The WebM was inspected in Chromium: 1920×1080, 3:04.56, one video track and no audio track (35,099,722 bytes). The captions are on-screen; the narration below is prepared text and has not been recorded.
+
+The workflow creates the organization, event, page, form and registration through the visible browser UI. The recorder makes a read-only request for the saved event slug after publishing so it can open the public route. It uses a unique SQLite database and a loopback-only SMTP capture sandbox, with fictional attendee data. It is not a hosted deployment or external email test.
+
+| Approx. time | On-screen step |
+|---|---|
+| 00:00 | EVENTRA marketing page and scroll story |
+| 00:17 | Organization signup |
+| 00:25 | Workspace dashboard |
+| 00:34 | Event details |
+| 00:39 | Banner and logo uploads |
+| 00:48 | Page template, typography, copy and section order |
+| 00:59 | Registration field and live validation |
+| 01:09 | Ticket categories and event capacity |
+| 01:16 | Saved draft |
+| 01:21 | Visible publish action |
+| 01:30 | Public event page after organizer sign-out |
+| 01:43 | Attendee registration |
+| 01:52 | Private confirmation and separate QR credential |
+| 02:01 | Captured local confirmation email; private URL redacted |
+| 02:08 | Downloaded PDF ticket, rendered for visual review |
+| 02:23 | Public QR validity check |
+| 02:24 | Organizer sign-in |
+| 02:28 | Dashboard with registration activity |
+| 02:35 | Participant search, ticket filter and saved answer |
+| 02:43 | CSV export |
+| 02:49 | Registration analytics and accessible data table |
+| 02:58–03:04.56 | Close |
+
+The current file is silent. Do not describe it as voice-over or claim audio was recorded.
+
+## Prepared narration (not recorded)
+
+- **00:00–00:17 — Marketing:** “EVENTRA helps event teams shape a public experience, manage registration and understand attendance in one place. The marketing page introduces the event journey with an editorial visual system and a scroll-led story.”
+- **00:17–00:34 — Workspace:** “I’ll create a new organization through the signup page. The workspace dashboard is the home for event operations and registration activity.”
+- **00:34–00:48 — Event setup:** “I’m adding the event’s date, venue and organizer details, then uploading its banner and mark through the event editor.”
+- **00:48–00:59 — Page builder:** “The builder lets the organizer choose a page direction, tune typography, edit the event story and reorder sections. The public page and preview share the same renderer.”
+- **00:59–01:21 — Form, tickets and publish:** “The registration form keeps the attendee identity fields and adds a required dietary question with a live minimum-length rule. Event and ticket capacities are configured before publishing. The draft is saved, reviewed and published from the organizer screen.”
+- **01:21–01:52 — Public event and registration:** “I sign out before opening the public event page, so this view is unauthenticated. Maya chooses a Community pass, completes the required fields and receives a private confirmation. The printed registration reference and public QR are separate from the private confirmation and PDF download credentials.”
+- **01:52–02:23 — Email and ticket:** “The email shown here was accepted by the local SMTP sandbox; it was not sent to an external provider. The downloadable PDF uses the saved attendee and event details. The QR check returns ticket validity without exposing private registration details.”
+- **02:23–02:58 — Organizer operations:** “Back in the workspace, the organizer searches and filters attendees, inspects the saved response and downloads a CSV. Analytics show registrations over time, ticket mix and capacity with a data table.”
+- **02:58–03:04.56 — Close:** “This is a local SQLite demonstration with a local email sandbox. PostgreSQL, hosted infrastructure and external media or email services have not been verified.”
+
+## Reviewer walkthrough
+
+For the separate seeded reviewer database, use PowerShell:
 
 ```powershell
 npm ci
@@ -17,7 +64,7 @@ In one terminal, start the loopback email capture service:
 npm run email:sandbox
 ```
 
-In a second terminal, run the app using the same database and email values:
+In a second terminal:
 
 ```powershell
 $env:DATABASE_URL = "file:./demo.db"
@@ -28,37 +75,14 @@ npm run dev
 
 Sign in at `http://localhost:3000` with `reviewer@eventra.demo` / `Eventra-Demo-Only-2026!`.
 
-1. Review dashboard metrics, organization settings and the published Northstar Design Weekend.
-2. In the builder, switch among distinct templates and desktop/tablet/mobile previews. Edit the structured schedule, speakers, sponsor, FAQ and venue sections; adjust an image gallery, captions/alt text/layout, and the promotional video URL/thumbnail.
-3. Review the registration form. Add a supported field and a custom rule; use preview validation, then save and publish.
-4. Open `/event/northstar-design-weekend-demo`, register, inspect confirmation, then download the PDF. Show the independent QR verifier and the accessible cancellation/validity state.
-5. Open event analytics; change the date range and use “View chart data.” Inspect ticket distribution, remaining seats and event-timezone counts.
-6. Open Participants, inspect historical answer snapshots, and export CSV. Show the `.eml` file captured by the loopback SMTP service.
-7. Sign out and sign in as `second@eventra.demo` with the same demo-only password. Open its separate City Table and demonstrate organization isolation.
+1. Review the dashboard, organization settings and published Northstar Design Weekend.
+2. In the builder, switch templates and desktop/tablet/mobile previews. Edit the schedule, speakers, sponsor, FAQ and venue sections; inspect gallery and promotional video controls.
+3. Review the registration form, add a supported field and a validation rule, then save and publish.
+4. Open `/event/northstar-design-weekend-demo`, register, inspect confirmation and download the PDF. Check the independent QR verifier and cancellation/validity presentation.
+5. Open analytics, change the date range and inspect the accessible chart data, ticket distribution and remaining capacity.
+6. Open Participants, inspect historical answer snapshots, export CSV and view the `.eml` captured by the loopback SMTP service.
+7. Sign out and sign in as `second@eventra.demo` with the same demo-only password. Open its separate City Table event to inspect tenant isolation.
 
-## Suggested 3–5 minute recording order for a future complete walkthrough
+These fictional credentials are for local review only. Do not reuse them in production. The local SMTP sandbox captures messages without external delivery. Production media uploads require Cloudinary credentials. SQLite local operation has been tested; PostgreSQL and hosted production infrastructure have not.
 
-- 0:00–0:25 — Marketing identity and responsive page; explain the product in one sentence.
-- 0:25–1:40 — Dashboard, builder canvas, switch templates/device previews, structured section, gallery and video controls.
-- 1:40–2:15 — Dynamic form field and validation rule; save/publish.
-- 2:15–3:00 — Public registration, confirmation and ticket PDF/QR verification.
-- 3:00–3:35 — Analytics with accessible table and attendee export.
-- 3:35–4:00 — Mention tenant separation, local email sandbox, and production/deployment limits.
-
-## Narration script for the existing V6 recording
-
-The existing file is a captioned, **silent** 3m27s local capture. This is a prepared voice-over script only; it has not been recorded or muxed into the video. Timing is approximate and follows the visible recording sequence.
-
-- **0:00–0:17 — Marketing:** “EVENTRA gives event teams one place to shape an event page, collect registrations, and understand attendance. The public experience is designed to carry the event’s identity from the first impression through registration.”
-- **0:17–0:34 — Workspace:** “Inside the workspace, the dashboard brings event activity and registration performance together. For this walkthrough, the review account and event were prepared in an isolated local database.”
-- **0:34–1:34 — Page builder:** “The page builder brings the event story and its structure into a responsive canvas. I can inspect the schedule, switch the device preview, and add gallery and video sections. The editor preview and published page use the same renderer.”
-- **1:34–1:46 — Form builder:** “Registration fields can be configured with validation constraints and readable feedback, so the public form collects the information the event team needs.”
-- **1:46–2:10 — Public page and registration:** “The published event page presents the event details and registration form together. Submitting the form reserves a place against the event’s available capacity.”
-- **2:10–2:40 — Confirmation and ticket:** “After registration, the attendee sees a private confirmation and can download a ticket generated from the saved registration details. The printed reference, confirmation link, PDF download and QR verification each serve a separate purpose.”
-- **2:40–3:05 — Analytics:** “The analytics view reports registrations, ticket mix and capacity. The chart also provides a data table so the same values are available without relying on the visualization.”
-- **3:05–3:20 — Participants:** “The participant view preserves submitted answers and supports a CSV export for event operations.”
-- **3:20–3:27 — Close:** “This capture runs locally with SQLite and a local email sandbox. It is not a hosted deployment, and external email or media services are not being demonstrated.”
-
-**Coverage limitation:** the recording script creates the organization account, event, published page and initial registration by API before video capture begins. The visible recording therefore does not demonstrate organization signup, event creation or the publishing action, even though the app and local tests cover them. Do not present this recording as complete visual evidence of the full mandatory assignment workflow. A complete submission video needs those steps recorded in the browser.
-
-The recording is [`demo/eventra-demo-v6.webm`](demo/eventra-demo-v6.webm); its sample ticket is under `outputs/eventra-demo-v6/`. It uses fictional data in a unique isolated database and does not represent a hosted deployment. SMTP captures messages locally and does not deliver externally. Gallery uploads in production require configured Cloudinary credentials.
+To recreate the final recording, run `npm run demo:record`. The script uses a unique isolated SQLite file, starts and stops its own local server and SMTP sandbox, and saves the video at `docs/demo/eventra-final-demo.webm`. It requires Chromium from Playwright and Poppler's `pdftoppm` command for the in-video PDF preview. Generated intermediate captures and reviewer email files are ignored by Git.
