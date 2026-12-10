@@ -125,13 +125,13 @@ export default function PublicEvent() {
       .then(async (response) => {
         if (!response.ok) return;
         const result = await response.json();
-        if (active && result.registration?.publicId) {
+        if (active && result.registration?.confirmationToken) {
           try {
             sessionStorage.removeItem(`eventra-registration:${slug}`);
           } catch {
             // Storage can be unavailable in private browsing; server recovery still works.
           }
-          router.replace(`/confirmation/${result.registration.publicId}`);
+          router.replace(`/confirmation/${result.registration.confirmationToken}`);
         }
       })
       .catch(() => undefined);
@@ -217,7 +217,7 @@ export default function PublicEvent() {
     } catch {
       // Confirmation can proceed without browser storage.
     }
-    router.push(`/confirmation/${x.registration.publicId}`);
+    router.push(`/confirmation/${x.registration.confirmationToken}`);
   }
   if (!event)
     return (

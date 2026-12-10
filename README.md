@@ -84,7 +84,7 @@ Suggested reviewer walkthrough: sign in as the reviewer; open the published Desi
 | ------------------------------ | ----------- | ---------------------------------------------------- |
 | `DATABASE_URL`                 | Yes         | Prisma SQLite connection, default `file:./dev.db`    |
 | `AUTH_SECRET`                  | Yes         | Random secret (32+ characters) for signed sessions   |
-| `NEXT_PUBLIC_APP_URL`          | Required for QR tickets | Canonical app URL; use HTTPS in production |
+| `NEXT_PUBLIC_APP_URL`          | Required for confirmation links and QR tickets | Canonical app URL; use HTTPS in production |
 | `EVENTRA_ALLOW_INSECURE_LOCAL_TICKETS` | Local production smoke only | Set to `1` only for loopback HTTP (`localhost` or `127.0.0.1`); never enable it for a hosted origin |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional    | Send registration confirmation emails through Resend |
 | `SMTP_URL`                      | Optional    | Use SMTP; locally point it at the loopback capture sandbox |
@@ -99,13 +99,27 @@ Do not commit `.env`. The repository includes `.env.example` only.
 ```mermaid
 erDiagram
   Organization ||--o{ Event : owns
+  Organization ||--o{ MediaAsset : stores
   Event ||--o{ TicketCategory : offers
   Event ||--o{ Registration : receives
   TicketCategory ||--o{ Registration : selected_for
   Registration ||--o{ RegistrationAnswer : stores
+  RateLimitBucket {
+    string keyHash PK
+    int count
+    datetime resetAt
+  }
+  Registration {
+    string publicId UK
+    string confirmationToken UK
+    string verificationToken UK
+    string ticketDownloadToken UK
+  }
 ```
 
-Events store structured page and form configuration as JSON. Ticket categories hold a capacity and an atomic sold counter. Events also keep an atomic registration counter so both event and category limits can be checked in a single write transaction. Registration answers retain typed JSON values and a form snapshot so historical responses remain readable. Separate nullable QR-verification and private-ticket download tokens were added by an additive migration; historical rows receive missing tokens lazily on an authorized confirmation visit. Additive SQLite migrations are tracked; inspect and baseline any database previously created with `db push` before switching it to migrations.
+The diagram shows the persisted ownership and registration relations; each of the four registration identifiers/credentials is unique, and the three private tokens are nullable for historical compatibility.
+
+Events store structured page and form configuration as JSON. Ticket categories hold a capacity and an atomic sold counter. Events also keep an atomic registration counter so both event and category limits can be checked in a single write transaction. Registration answers retain typed JSON values and a form snapshot so historical responses remain readable. Human-readable registration references are separate from private confirmation, QR-verification and PDF download tokens. An additive migration adds the private confirmation token without rewriting registrations; historical rows receive missing private tokens during idempotency recovery or an authorized organizer email retry. Existing `db push` databases must be backed up and migration-baseline reviewed before switching to tracked migrations.
 
 ## Product assumptions
 
@@ -149,13 +163,14 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - The page/form builder supports drag-and-drop and accessible keyboard reorder controls.
 - A platform-administrator role and private participant file-upload field are not implemented.
 - No organization email verification/password reset or platform admin is included.
-- QR verification, confirmation-page access and PDF download each use separate high-entropy tokens. Historical registrations receive missing tokens lazily when accessed through the authorized confirmation route. Protect private confirmation/download tokens and avoid logging them; responses use no-store/no-referrer protections.
+- Human-readable registration references and QR verification tokens do not authorize confirmation details or PDF downloads. Confirmation and download each require their own high-entropy private token. Historical records can receive missing tokens through idempotency recovery or an authorized organizer email retry; old confirmation links based on printed references must be reissued by an organizer. Protect private tokens and avoid logging them; responses use no-store/no-referrer protections.
+- Unicode ticket rendering embeds Noto fonts and checks actual glyph coverage. Unsupported glyphs are marked in the PDF and the original identity is attached as UTF-8 text; coverage is script- and font-dependent, not universal.
 - Analytics only report registrations retained in the configured database. The chart bounds a range to 100,000 rows and explicitly labels truncation; it is not a warehouse/reporting system.
 - SMTP delivery cannot guarantee exactly-once delivery after an ambiguous acknowledgement; Resend retries use its idempotency key, but live external delivery is not verified.
 - Rate limits use hashed database buckets and per-email/account limits. Protected production routes fail closed unless ingress configuration supplies a trusted, single-address header. Block direct origin access and configure `TRUSTED_PROXY_IP_HEADER` before production traffic.
 - Production deployment is not configured or claimed. A PostgreSQL schema/migration, data transfer, provider verification, and concurrency validation are still required before multi-instance hosting.
 
-See [docs/V6_FINAL_RELEASE_AUDIT.md](docs/V6_FINAL_RELEASE_AUDIT.md), [docs/INDEPENDENT_AUDIT_REMEDIATION.md](docs/INDEPENDENT_AUDIT_REMEDIATION.md), and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for evidence and remaining work. The captioned 3–5 minute demo capture is checked in at [`docs/demo/eventra-demo-v6.webm`](docs/demo/eventra-demo-v6.webm); the assignment has not been submitted and no official hiring score is claimed.
+See [docs/V7_FINAL_RELEASE_VERIFICATION.md](docs/V7_FINAL_RELEASE_VERIFICATION.md) for this release pass, [docs/V6_FINAL_RELEASE_AUDIT.md](docs/V6_FINAL_RELEASE_AUDIT.md) and earlier audits for historical evidence, and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for current status. The checked-in 3m27s silent demo capture is [`docs/demo/eventra-demo-v6.webm`](docs/demo/eventra-demo-v6.webm). It demonstrates the builder, form, registration, ticket and analytics paths, but account creation, event creation and publishing are prepared before recording and are not visibly demonstrated. A narration script is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md); it is text only, with no recorded audio. The assignment has not been submitted and no official hiring score is claimed.
 
 ## Quality commands
 
@@ -184,7 +199,7 @@ npm run smoke:production
 
 The loopback exception is enabled only by the smoke process itself. A hosted production URL must use HTTPS. Local production mode does not support media uploads without Cloudinary credentials; local development upload behavior has separate E2E coverage.
 
-For a captioned local product walkthrough, keep the SMTP capture service running and run `npm run demo:record` after the same production build. It creates a new isolated SQLite database, records the main dashboard, builder, public registration, ticket and analytics path, saves the WebM at `docs/demo/eventra-demo-v6.webm`, and saves the sample ticket under `outputs/eventra-demo-v6/`. The supplied V6 capture is silent and 3 minutes 27 seconds long. It is a local product capture, not a hosted deployment or external email demonstration.
+For a captioned local product walkthrough, keep the SMTP capture service running and run `npm run demo:record` after the same production build. It creates a new isolated SQLite database, records the main dashboard, builder, public registration, ticket and analytics path, saves the WebM at `docs/demo/eventra-demo-v6.webm`, and saves the sample ticket under `outputs/eventra-demo-v6/`. The supplied V6 capture is silent and 3 minutes 27 seconds long. Its scripted setup creates an account, event, published page and initial registration before capture, so it does not visibly show those mandatory setup/publishing steps. It is a local product capture, not a hosted deployment or external email demonstration. The narration in `docs/DEMO_SCRIPT.md` is a prepared script, not recorded audio.
 
 ## Deployment
 

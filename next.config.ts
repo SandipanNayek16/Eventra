@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
-    "/confirmation/*/ticket": ["./public/ticket-fonts/*.ttf"],
+    "/api/tickets/download/*": ["./public/ticket-fonts/*.ttf"],
   },
   turbopack: {
     rules: {

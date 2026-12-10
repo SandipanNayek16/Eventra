@@ -11,25 +11,16 @@ import { opaqueTicketTokenPattern } from "@/lib/ticket-access";
 export const runtime = "nodejs";
 
 export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ publicId: string }> },
+  _request: Request,
+  { params }: { params: Promise<{ ticketDownloadToken: string }> },
 ) {
-  const { publicId } = await params;
-  const query = new URL(request.url).searchParams;
-  const authorized = z.object({
-    publicId: z.string().regex(/^EV-[A-F0-9-]{36}$/),
-    downloadToken: z.string().regex(opaqueTicketTokenPattern),
-  }).safeParse({
-    publicId,
-    downloadToken: query.get("download"),
-  });
-  if (!authorized.success)
+  const { ticketDownloadToken } = await params;
+  const token = z.string().regex(opaqueTicketTokenPattern).safeParse(ticketDownloadToken);
+  if (!token.success)
     return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
-  const registration = await db.registration.findFirst({
-    where: {
-      publicId: authorized.data.publicId,
-      ticketDownloadToken: authorized.data.downloadToken,
-    },
+
+  const registration = await db.registration.findUnique({
+    where: { ticketDownloadToken: token.data },
     select: {
       publicId: true,
       verificationToken: true,
@@ -56,15 +47,12 @@ export async function GET(
     registration.ticketId,
     registration.event.publishedRevision ?? 1,
   );
-  const resolved = resolveRegistrationPresentation(
-    registration.presentationSnapshot,
-    legacyPresentation,
-  );
+  const resolved = resolveRegistrationPresentation(registration.presentationSnapshot, legacyPresentation);
   if (!resolved.ok)
     return NextResponse.json({ error: "Saved registration details are unavailable." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
   try {
     const pdf = await renderRegistrationTicket({
-      publicId: registration.publicId,
+      reference: registration.publicId,
       verificationToken: registration.verificationToken,
       fullName: registration.fullName,
       presentation: resolved.data,

@@ -50,7 +50,19 @@ export async function GET(
   const [registrations, total] = await Promise.all([
     db.registration.findMany({
       where,
-      include: { ticket: { select: { name: true } }, answers: true },
+      select: {
+        id: true,
+        publicId: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        createdAt: true,
+        ticketId: true,
+        emailStatus: true,
+        confirmationToken: true,
+        ticket: { select: { name: true } },
+        answers: true,
+      },
       orderBy: { createdAt: "desc" },
       take: pageSize,
       skip: (page - 1) * pageSize,
@@ -58,7 +70,10 @@ export async function GET(
     db.registration.count({ where }),
   ]);
   return NextResponse.json({
-    registrations,
+    registrations: registrations.map(({ confirmationToken, ...registration }) => ({
+      ...registration,
+      needsSecureLink: !confirmationToken,
+    })),
     page,
     pageSize,
     total,

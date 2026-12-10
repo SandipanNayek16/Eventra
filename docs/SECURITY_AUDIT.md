@@ -1,4 +1,4 @@
-# EVENTRA V6 security review
+# EVENTRA V7 security review
 
 **Scope:** source review and local API/browser checks. This is not an external penetration test or hosted-service certification. See [test evidence](TEST_RESULTS.md) and [prior remediation notes](INDEPENDENT_AUDIT_REMEDIATION.md).
 
@@ -19,9 +19,9 @@
 
 ## Ticket credential separation and privacy
 
-- Each registration has independent high-entropy nullable `verificationToken` and `ticketDownloadToken` values plus the private confirmation reference. The tokens are generated lazily for historical rows on authorized access; the migration is additive and preserves existing registrations.
+- Each registration has a human-readable `publicId` plus independent high-entropy nullable `confirmationToken`, `verificationToken` and `ticketDownloadToken` values. The additive V7 migration preserves every registration and answer. Historical missing credentials are generated during idempotency recovery or an authorized organizer email retry.
 - The QR contains only the verification token. Its rate-limited endpoint returns validity/cancelled state without attendee PII. Possession of that token does not grant confirmation or PDF download access.
-- Confirmation uses its own opaque reference. The PDF route additionally requires the separate download token. Responses use no-store and referrer protections. Avoid logging any of these credentials.
+- Confirmation uses only its private confirmation token; the PDF route requires the separate download token. Neither the printed `publicId` nor QR verification token authorizes either private resource. Responses use no-store and referrer protections. Avoid logging private credentials.
 - The shared registration-presentation resolver uses a valid stored snapshot, documented legacy fallback only when no snapshot exists, and a controlled failure when an existing snapshot is malformed. It does not substitute private draft details.
 - Cancellation invalidates ticket verification. Authorized historical registration details remain readable and ticket states reflect cancellation.
 
@@ -38,7 +38,7 @@
 - Email content is escaped. Confirmation/retry uses the same immutable registration presentation snapshot. SMTP operations have bounded execution, but standard SMTP cannot guarantee exactly-once delivery after ambiguous acknowledgements. External Resend, provider webhooks and bounce handling are not verified.
 - Rate limit buckets are hashed and persisted. Client forwarding headers are ignored unless a trusted single-address header is configured; protected production routes fail closed when trusted ingress identity is missing.
 - `TRUSTED_PROXY_IP_HEADER` must only be enabled if ingress overwrites the configured header and blocks direct origin access. Hosted behavior has not been checked.
-- SQLite migrations include the V6 additive ticket-token migration. Populated historical fixture and fresh isolated 10-migration fixture passed. PostgreSQL migration, pooling and deployed isolation checks remain outstanding.
+- SQLite migrations include the V6 ticket-token migration and V7 private confirmation-token migration. The final isolated migration fixture applies 11 migrations to fresh SQLite and preserves populated historical registrations. PostgreSQL migration, pooling and deployed isolation checks remain outstanding.
 - `npm audit --audit-level=moderate` reported zero vulnerabilities; Prisma schema validation passed.
 
 ## Known security limitations
@@ -48,4 +48,4 @@
 - Platform administrator and private participant uploads are not implemented. Organization deactivation and administrative moderation are therefore absent.
 - Demo credentials are fictional and for local review only; never reuse them in production.
 
-See [V6 final release audit](V6_FINAL_RELEASE_AUDIT.md) for full release status. Earlier V3/V4/V5 audits are preserved as historical records.
+Historical V3–V6 audits remain preserved. See [V7 final release verification](V7_FINAL_RELEASE_VERIFICATION.md) for the current command results and release limitations.

@@ -106,6 +106,7 @@ model TicketCategory {
 model Registration {
   id                     String               @id @default(cuid())
   publicId               String               @unique
+  confirmationToken      String?              @unique
   verificationToken      String?              @unique
   ticketDownloadToken    String?              @unique
   eventId                String

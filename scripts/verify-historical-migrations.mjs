@@ -11,7 +11,7 @@ const migrationDirectories = (await readdir(migrationRoot, { withFileTypes: true
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   .sort();
-assert.equal(migrationDirectories.length, 10, "Expected the original nine migrations and the additive private ticket-token migration.");
+assert.equal(migrationDirectories.length, 11, "Expected the original nine migrations plus additive media and private ticket-token migrations.");
 const databaseUrl = `file:./eventra-migration-${randomUUID()}.db`;
 const databasePath = await createEmptyTestDatabase(databaseUrl, "eventra-migration-");
 const database = new DatabaseSync(databasePath);
@@ -67,7 +67,7 @@ try {
   const published = database.prepare(`SELECT publishedEventConfig FROM Event WHERE id='event-historical'`).get();
   const draft = database.prepare(`SELECT publishedEventConfig FROM Event WHERE id='event-draft'`).get();
   const eventConfig = JSON.parse(published.publishedEventConfig);
-  const registration = database.prepare(`SELECT emailStatus, emailProviderMessageId, presentationSnapshot, verificationToken, ticketDownloadToken FROM Registration WHERE id='registration-historical'`).get();
+  const registration = database.prepare(`SELECT emailStatus, emailProviderMessageId, presentationSnapshot, confirmationToken, verificationToken, ticketDownloadToken FROM Registration WHERE id='registration-historical'`).get();
   const ticket = database.prepare(`SELECT sold FROM TicketCategory WHERE id='ticket-historical'`).get();
   const answer = database.prepare(`SELECT value FROM RegistrationAnswer WHERE id='answer-historical'`).get();
   const integrity = database.prepare("PRAGMA quick_check").get();
@@ -86,6 +86,7 @@ try {
   assert.equal(registration.emailStatus, "accepted");
   assert.equal(registration.emailProviderMessageId, "legacy-provider-id");
   assert.equal(registration.presentationSnapshot, null);
+  assert.equal(registration.confirmationToken, null, "Historical confirmation credentials remain absent until a secure recovery path rotates them.");
   assert.equal(registration.verificationToken, null, "Historical QR credentials remain absent until safely rotated.");
   assert.equal(registration.ticketDownloadToken, null, "Historical downloads receive a distinct token on authorized access.");
   assert.equal(ticket.sold, 1);

@@ -1,10 +1,12 @@
 import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import { sendRegistrationConfirmation } from "@/lib/email";
 import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
 import {
   createRegistrationPresentation,
   resolveRegistrationPresentation,
 } from "@/lib/publication";
+import { ensureTicketAccessTokens } from "@/lib/ticket-access";
 
 const maxAttempts = 5;
 const leaseMilliseconds = 90_000;
@@ -21,7 +23,10 @@ export type RegistrationEmailState =
 
 export async function deliverRegistrationEmail(
   registrationId: string,
-  { force = false }: { force?: boolean } = {},
+  {
+    force = false,
+    allowLegacyLinkResend = false,
+  }: { force?: boolean; allowLegacyLinkResend?: boolean } = {},
 ) {
   const configured = hasEmailProvider();
   const now = new Date();
@@ -53,7 +58,7 @@ export async function deliverRegistrationEmail(
   }
 
   const leaseExpiresAt = new Date(now.getTime() + leaseMilliseconds);
-  const eligibility = force
+  const eligibility: Prisma.RegistrationWhereInput[] = force
     ? [
         { emailStatus: "pending" },
         { emailStatus: "failed" },
@@ -72,14 +77,31 @@ export async function deliverRegistrationEmail(
         { emailStatus: "skipped" },
         { emailStatus: "sending", emailLeaseExpiresAt: { lte: now } },
       ];
+  if (force && allowLegacyLinkResend)
+    eligibility.push({
+      emailStatus: { in: ["accepted", "delivered"] },
+      confirmationToken: null,
+    });
   let claimed = 0;
   try {
     const result = await withSqliteWriteQueue("database", () =>
       db.registration.updateMany({
         where: {
           id: registrationId,
-          emailAttemptCount: { lt: maxAttempts },
-          OR: eligibility,
+          AND: [
+            {
+              OR: [
+                { emailAttemptCount: { lt: maxAttempts } },
+                ...(force && allowLegacyLinkResend
+                  ? [{
+                      emailStatus: { in: ["accepted", "delivered"] },
+                      confirmationToken: null,
+                    }]
+                  : []),
+              ],
+            },
+            { OR: eligibility },
+          ],
         },
         data: {
           emailStatus: "sending",
@@ -125,7 +147,13 @@ export async function deliverRegistrationEmail(
     registration.presentationSnapshot,
     legacyPresentation,
   );
-  const outcome = resolvedPresentation.ok
+  let credentials: Awaited<ReturnType<typeof ensureTicketAccessTokens>> = null;
+  try {
+    credentials = await ensureTicketAccessTokens(registration.id);
+  } catch {
+    // Preserve the registration and report an email failure without exposing credentials.
+  }
+  const outcome = resolvedPresentation.ok && credentials
     ? await sendRegistrationConfirmation({
         to: registration.email,
         name: registration.fullName,
@@ -134,11 +162,14 @@ export async function deliverRegistrationEmail(
         timeZone: resolvedPresentation.data.timeZone,
         venue: resolvedPresentation.data.venue,
         ticket: resolvedPresentation.data.ticketName,
-        publicId: registration.publicId,
+        reference: registration.publicId,
+        confirmationToken: credentials.confirmationToken,
       })
     : {
         status: "failed" as const,
-        safeError: "Saved registration details are malformed; no email was sent.",
+        safeError: resolvedPresentation.ok
+          ? "Private confirmation access could not be initialized; no email was sent."
+          : "Saved registration details are malformed; no email was sent.",
       };
   const status = outcome.status;
   const safeError = outcome.status === "failed" ? outcome.safeError : null;

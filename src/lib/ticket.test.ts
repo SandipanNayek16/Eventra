@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inflateSync } from "node:zlib";
 import { PDFDocument } from "pdf-lib";
 import { renderRegistrationTicket, ticketQrDataUrl, verificationUrl } from "./ticket";
 
@@ -70,7 +71,7 @@ describe("registration ticket", () => {
     };
     const bytes = await renderRegistrationTicket({
       verificationToken,
-      publicId: confirmationToken,
+      reference: "EV-00000000-0000-4000-8000-000000000000",
       fullName: "ঋতুপর্ণা সেন · हिन्दी · José García",
       presentation: longPresentation,
     });
@@ -83,11 +84,32 @@ describe("registration ticket", () => {
     expect(pdf.getPages()[0].getHeight()).toBe(340);
   });
 
+  it("preserves an unsupported attendee glyph in the attached UTF-8 ticket details", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://eventra.example");
+    vi.stubEnv("NODE_ENV", "production");
+    const originalName = "Ada \uE000 Lovelace";
+    const bytes = await renderRegistrationTicket({
+      verificationToken,
+      reference: "EV-00000000-0000-4000-8000-000000000000",
+      fullName: originalName,
+      presentation,
+    });
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getSubject()).toContain(originalName);
+    const raw = Buffer.from(bytes);
+    const marker = raw.indexOf(Buffer.from("/Type /EmbeddedFile"));
+    const streamStartToken = raw.indexOf(Buffer.from("stream\n"), marker);
+    const streamStart = streamStartToken + Buffer.from("stream\n").length;
+    const streamEnd = raw.indexOf(Buffer.from("endstream"), streamStart);
+    const attachment = inflateSync(raw.subarray(streamStart, streamEnd)).toString("utf8");
+    expect(attachment).toContain("Attendee: " + originalName);
+  });
+
   it("marks a cancelled event on the ticket itself", async () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://eventra.example");
     const bytes = await renderRegistrationTicket({
       verificationToken,
-      publicId: confirmationToken,
+      reference: "EV-00000000-0000-4000-8000-000000000000",
       fullName: "Ada Lovelace",
       presentation,
       isCancelled: true,

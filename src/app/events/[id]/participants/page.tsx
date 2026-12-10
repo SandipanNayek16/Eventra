@@ -12,6 +12,7 @@ type Registration = {
   createdAt: string;
   ticketId: string;
   emailStatus: string;
+  needsSecureLink: boolean;
   ticket: { name: string };
   answers: Array<{ id: string; label: string; value: string }>;
 };
@@ -85,7 +86,11 @@ export default function Participants({
       setData((current) =>
         current.map((item) =>
           item.id === registration.id
-            ? { ...item, emailStatus: result.status ?? "accepted" }
+            ? {
+                ...item,
+                emailStatus: result.status ?? "accepted",
+                needsSecureLink: result.status === "accepted" ? false : item.needsSecureLink,
+              }
             : item,
         ),
       );
@@ -234,7 +239,7 @@ export default function Participants({
                                       ? "Pending"
                                       : "Failed"}
                           </p>
-                          {["failed", "skipped"].includes(r.emailStatus) && (
+                          {(r.needsSecureLink || ["failed", "skipped"].includes(r.emailStatus)) && (
                             <button
                               className="button-secondary"
                               type="button"
@@ -243,7 +248,9 @@ export default function Participants({
                             >
                               {retryingId === r.id
                                 ? "Retrying…"
-                                : "Retry confirmation email"}
+                                : r.needsSecureLink
+                                  ? "Send secure confirmation link"
+                                  : "Retry confirmation email"}
                             </button>
                           )}
                           {r.answers.map((a) => (

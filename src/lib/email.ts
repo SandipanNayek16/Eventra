@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { publicAppUrl } from "@/lib/public-links";
 
 type Confirmation = {
   to: string;
@@ -8,7 +9,8 @@ type Confirmation = {
   timeZone?: string;
   venue: string;
   ticket: string;
-  publicId: string;
+  reference: string;
+  confirmationToken: string;
 };
 
 export async function withEmailDeadline<T>(
@@ -54,7 +56,7 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
   )
     return {
       status: "accepted" as const,
-      providerMessageId: `test-${input.publicId}`,
+      providerMessageId: `test-${input.reference}`,
     };
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
@@ -71,6 +73,16 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
     timeZone: input.timeZone ?? "UTC",
     timeZoneName: "short",
   }).format(input.startsAt);
+  let confirmationUrl: string;
+  try {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(input.confirmationToken))
+      return { status: "failed" as const, safeError: "Confirmation link credential is invalid." };
+    confirmationUrl = publicAppUrl(
+      "/confirmation/" + encodeURIComponent(input.confirmationToken),
+    );
+  } catch {
+    return { status: "failed" as const, safeError: "Confirmation link configuration is invalid." };
+  }
   const message = `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#171717">
       <p style="letter-spacing:2px;font-size:11px;color:#557b2b">EVENTRA · YOU’RE ON THE LIST</p>
@@ -78,11 +90,15 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
       <p>Your place at <strong>${escapeHtml(input.eventName)}</strong> is confirmed.</p>
       <p>${escapeHtml(date)}${input.venue ? ` · ${escapeHtml(input.venue)}` : ""}</p>
       <p>Pass: ${escapeHtml(input.ticket)}</p>
-      <p style="padding:14px;border:1px dashed #999;font-family:monospace">${escapeHtml(input.publicId)}</p>
+      <p style="padding:14px;border:1px dashed #999;font-family:monospace">${escapeHtml(input.reference)}</p>
       <p>Keep this registration ID for your records.</p>
+      <p><a href="${escapeHtml(confirmationUrl)}" style="display:inline-block;padding:12px 18px;background:#171717;color:#ffffff;text-decoration:none">View private confirmation</a></p>
     </div>`;
+  const privateDeliveryKey = createHash("sha256")
+    .update(input.reference + ":" + input.confirmationToken)
+    .digest("hex");
   const messageId = `<eventra-${createHash("sha256")
-    .update(input.publicId)
+    .update(privateDeliveryKey)
     .digest("hex")
     .slice(0, 32)}@eventra.local>`;
 
@@ -126,7 +142,7 @@ export async function sendRegistrationConfirmation(input: Confirmation) {
           headers: {
             Authorization: `Bearer ${apiKey}`,
             "Content-Type": "application/json",
-            "Idempotency-Key": `eventra-registration-${input.publicId}`,
+            "Idempotency-Key": `eventra-registration-${privateDeliveryKey}`,
           },
           body: JSON.stringify({
             from,

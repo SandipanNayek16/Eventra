@@ -254,7 +254,7 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   const submitted = await registrationResponse;
   const submittedBody = await submitted.json();
   expect(submitted.status(), JSON.stringify(submittedBody)).toBe(201);
-  await expect(page).toHaveURL(/\/confirmation\/EV-/, { timeout: 10000 });
+  await expect(page).toHaveURL(/\/confirmation\/[A-Za-z0-9_-]{43}$/, { timeout: 10000 });
   await page.goto(`/events/${eventId}/analytics`);
   await expect(page.getByRole("heading", { name: event.name })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Daily registrations" })).toBeVisible();

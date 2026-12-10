@@ -11,6 +11,7 @@ import {
   type PDFPage,
 } from "pdf-lib";
 import type { RegistrationPresentation } from "@/lib/publication";
+import { publicAppUrl } from "@/lib/public-links";
 
 type IndicFontName =
   | "NotoSans"
@@ -61,11 +62,30 @@ function loadFontBytes(names: Iterable<IndicFontName>) {
 function fontSupports(font: PDFFont | undefined, text: string) {
   if (!font) return false;
   try {
-    font.encodeText(text);
-    return true;
+    const visibleText = Array.from(text)
+      .filter((character) => !isNonRenderingControl(character.codePointAt(0) ?? 0))
+      .join("");
+    const supported = new Set(font.getCharacterSet());
+    return (
+      Array.from(visibleText).every((character) =>
+        supported.has(character.codePointAt(0) ?? 0),
+      ) &&
+      (visibleText.length === 0 || (font.encodeText(visibleText), true))
+    );
   } catch {
     return false;
   }
+}
+
+function isNonRenderingControl(codePoint: number) {
+  return (
+    codePoint === 0x00ad ||
+    codePoint === 0x200c ||
+    codePoint === 0x200d ||
+    codePoint === 0xfeff ||
+    (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
+    (codePoint >= 0xe0100 && codePoint <= 0xe01ef)
+  );
 }
 
 async function embedTicketFonts(
@@ -364,38 +384,9 @@ function drawUnicodeBlock(
 export function verificationUrl(verificationToken: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(verificationToken))
     throw new Error("Ticket verification token is invalid.");
-  const configured = process.env.NEXT_PUBLIC_APP_URL;
-  if (!configured) throw new Error("EVENTRA app URL is not configured.");
-  let base: URL;
-  try {
-    base = new URL(configured);
-  } catch {
-    throw new Error("EVENTRA app URL is invalid.");
-  }
-  if (
-    base.username ||
-    base.password ||
-    base.search ||
-    base.hash ||
-    base.pathname !== "/"
-  )
-    throw new Error("EVENTRA app URL must be a canonical origin.");
-
-  const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
-  const loopback = loopbackHosts.has(base.hostname.toLowerCase());
-  if (base.protocol !== "https:") {
-    if (base.protocol !== "http:" || !loopback)
-      throw new Error("EVENTRA public URLs must use HTTPS.");
-    const localProductionAllowed =
-      process.env.NODE_ENV !== "production" ||
-      process.env.EVENTRA_ALLOW_INSECURE_LOCAL_TICKETS === "1";
-    if (!localProductionAllowed)
-      throw new Error("Enable the loopback ticket-test exception to use HTTP in production.");
-  }
-  return new URL(
+  return publicAppUrl(
     "/api/tickets/verify/" + encodeURIComponent(verificationToken),
-    base.origin,
-  ).toString();
+  );
 }
 
 export async function ticketQrDataUrl(verificationToken: string) {
@@ -409,12 +400,12 @@ export async function ticketQrDataUrl(verificationToken: string) {
 
 export async function renderRegistrationTicket(input: {
   verificationToken: string;
-  publicId: string;
+  reference: string;
   fullName: string;
   presentation: RegistrationPresentation;
   isCancelled?: boolean;
 }) {
-  const { verificationToken, publicId, fullName, presentation } = input;
+  const { verificationToken, reference, fullName, presentation } = input;
   const doc = await PDFDocument.create();
   const fonts = await embedTicketFonts(doc, [
     fullName,
@@ -515,7 +506,7 @@ export async function renderRegistrationTicket(input: {
   page.drawImage(png, { x: 542, y: 99, width: 112, height: 112 });
   page.drawText("SCAN TO VERIFY", { x: 550, y: 75, size: 7, font: regular, color: lime });
   page.drawText("REFERENCE", { x: 548, y: 54, size: 6, font: regular, color: muted });
-  const reference = drawUnicodeBlock(page, publicId, {
+  const referenceDrawing = drawUnicodeBlock(page, reference, {
     x: 548,
     y: 42,
     maxWidth: 140,
@@ -526,14 +517,15 @@ export async function renderRegistrationTicket(input: {
     fonts,
     color: pale,
   });
-  if (reference.truncated) detailsNeedAttachment.push("Registration reference: " + publicId);
+  if (referenceDrawing.truncated || referenceDrawing.unsupported || referenceDrawing.outlined)
+    detailsNeedAttachment.push("Registration reference: " + reference);
   if (detailsNeedAttachment.length) {
     page.drawText("Full original text in attached details.", {
       x: 520, y: 24, size: 6, font: regular, color: muted, maxWidth: 160,
     });
     const allDetails = [
       "EVENTRA ticket details",
-      "Registration reference: " + publicId,
+      "Registration reference: " + reference,
       "Attendee: " + fullName,
       "Event: " + presentation.eventName,
       "Ticket: " + presentation.ticketName,

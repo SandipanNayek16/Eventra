@@ -20,7 +20,8 @@ const confirmation = {
   timeZone: "Asia/Kolkata",
   venue: "North Hall",
   ticket: "Early bird",
-  publicId: "EV-12345678",
+  reference: "EV-12345678",
+  confirmationToken: "c".repeat(43),
 };
 
 beforeEach(() => {
@@ -29,6 +30,7 @@ beforeEach(() => {
   vi.stubEnv("EMAIL_FROM", "EVENTRA Sandbox <events@example.test>");
   vi.stubEnv("EVENTRA_TEST_EMAIL_TRANSPORT", "0");
   vi.stubEnv("NODE_ENV", "test");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://eventra.example");
   transport.sendMail.mockReset();
   transport.close.mockReset();
   createTransport.mockClear();

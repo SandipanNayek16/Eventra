@@ -173,14 +173,31 @@ try {
   assert.notEqual(registrationResult.registration.emailStatus, "failed");
   assert.notEqual(registrationResult.registration.emailStatus, "skipped");
 
-  await eventPage.goto(`${origin}/confirmation/${registrationResult.registration.publicId}`, { waitUntil: "networkidle" });
+  const reference = registrationResult.registration.reference;
+  const confirmationToken = registrationResult.registration.confirmationToken;
+  assert.match(reference, /^EV-[A-F0-9-]{36}$/);
+  assert.match(confirmationToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(registrationResult.registration.publicId, undefined);
+  assert.equal(registrationResult.registration.verificationToken, undefined);
+  assert.equal(registrationResult.registration.ticketDownloadToken, undefined);
+  await eventPage.goto(`${origin}/confirmation/${confirmationToken}`, { waitUntil: "networkidle" });
   assert.match(await eventPage.locator("body").innerText(), /Your place is confirmed/);
   await eventPage.screenshot({ path: path.join(output, "registration-confirmation.png"), fullPage: true });
   const verificationToken = await eventPage.locator("img[data-verification-token]").getAttribute("data-verification-token");
   assert.match(verificationToken ?? "", /^[A-Za-z0-9_-]{43}$/);
-  assert.equal((await context.request.get(`${origin}/confirmation/${verificationToken}`, { headers })).status(), 404, "QR verification token must not grant confirmation access");
   const downloadPath = await eventPage.getByRole("link", { name: "Download ticket" }).getAttribute("href");
   assert.ok(downloadPath);
+  const downloadPathToken = new URL(downloadPath, origin).pathname.split("/").at(-1);
+  assert.match(downloadPathToken ?? "", /^[A-Za-z0-9_-]{43}$/);
+  assert.equal((await context.request.get(`${origin}/confirmation/${reference}`, { headers })).status(), 404, "printed registration reference must not grant confirmation access");
+  assert.equal((await context.request.get(`${origin}/confirmation/${verificationToken}`, { headers })).status(), 404, "QR verification token must not grant confirmation access");
+  assert.equal((await context.request.get(`${origin}/confirmation/${downloadPathToken}`, { headers })).status(), 404, "PDF download token must not grant confirmation access");
+  assert.notEqual(downloadPathToken, confirmationToken);
+  assert.notEqual(downloadPathToken, verificationToken);
+  assert.notEqual(downloadPathToken, reference);
+  assert.equal((await context.request.get(`${origin}/api/tickets/download/${reference}`, { headers })).status(), 404, "printed reference must not grant PDF access");
+  assert.equal((await context.request.get(`${origin}/api/tickets/download/${confirmationToken}`, { headers })).status(), 404, "confirmation token must not grant PDF access");
+  assert.equal((await context.request.get(`${origin}/api/tickets/download/${verificationToken}`, { headers })).status(), 404, "QR token must not grant PDF access");
   const pdfResponse = await context.request.get(new URL(downloadPath, origin).toString(), { headers });
   assert.equal(pdfResponse.status(), 200, "ticket download");
   const pdf = Buffer.from(await pdfResponse.body());
@@ -189,7 +206,7 @@ try {
 
   const verification = await json(await context.request.get(`${origin}/api/tickets/verify/${verificationToken}`, { headers }), 200, "QR verification");
   assert.deepEqual(verification, { valid: true });
-  const wrongDownload = await context.request.get(`${origin}/confirmation/${registrationResult.registration.publicId}/ticket?download=${verificationToken}`, { headers });
+  const wrongDownload = await context.request.get(`${origin}/api/tickets/download/${verificationToken}`, { headers });
   assert.equal(wrongDownload.status(), 404, "verification token must not authorize PDF download");
 
   const analytics = await json(await context.request.get(`${origin}/api/events/${eventId}/analytics?range=all`, { headers }), 200, "registration analytics API");
@@ -206,7 +223,7 @@ try {
     ticketBytes: pdf.byteLength,
     emailStatus: registrationResult.registration.emailStatus,
     analyticsRegistrations: analytics.registrationsAllTime,
-    ticketAndQrTokensSeparated: true,
+    referenceConfirmationDownloadAndQrCredentialsSeparated: true,
   }, null, 2));
 } finally {
   await context?.close();

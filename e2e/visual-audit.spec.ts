@@ -149,7 +149,7 @@ test("audit every major route at all assignment viewport sizes", async ({ page }
     ["private-preview", `/events/${event.id}/preview`],
     ["participants", `/events/${event.id}/participants`],
     ["public-event", `/event/${event.slug}`],
-    ["confirmation", `/confirmation/${registration.publicId}`],
+    ["confirmation", `/confirmation/${registration.confirmationToken}`],
   ] as const;
   for (const viewport of auditViewports) {
     for (const [label, path] of routes) {

@@ -13,7 +13,7 @@ import TicketActions from "@/components/TicketActions";
 import Image from "next/image";
 
 export const metadata: Metadata = {
-  title: "Registration confirmed | Eventra",
+  title: "Registration status | Eventra",
   robots: { index: false, follow: false, noarchive: true },
 };
 
@@ -22,9 +22,9 @@ export default async function Confirmation({
 }: {
   params: Promise<{ publicId: string }>;
 }) {
-  const { publicId } = await params;
+  const { publicId: confirmationToken } = await params;
   const registration = await db.registration.findUnique({
-    where: { publicId },
+    where: { confirmationToken },
     include: {
       event: {
         select: {
@@ -88,8 +88,9 @@ export default async function Confirmation({
         ? error.message
         : "The local ticket configuration could not be verified.";
   }
-  const emailMessage =
-    registration.emailStatus === "accepted"
+  const emailMessage = registration.event.isCancelled
+    ? "This event was cancelled. Your saved registration remains available, but the ticket is not valid for admission."
+    : registration.emailStatus === "accepted"
       ? "Your confirmation email was accepted by the email provider. Delivery is not confirmed yet."
       : registration.emailStatus === "delivered"
         ? "Your confirmation email was delivered."
@@ -105,30 +106,58 @@ export default async function Confirmation({
           <span className="brand-mark">e</span> eventra
           <span className="lime">.</span>
         </Link>
-        <span className="mono">YOU’RE ON THE LIST</span>
+        <span className="mono">{registration.event.isCancelled ? "REGISTRATION STATUS" : "YOU’RE ON THE LIST"}</span>
       </header>
-      <ConfirmationMotion>
+      {registration.event.isCancelled ? (
+        <section className="confirmation cancellation-state" aria-labelledby="confirmation-heading">
+        <span className="mono">EVENT / CANCELLED</span>
+        <h1 id="confirmation-heading">This event has been cancelled.</h1>
+        <p>
+          Your saved registration for <strong>{presentation.eventName}</strong> remains available, but this ticket is not valid for admission.
+        </p>
+        <p className="help" role="status" aria-live="polite">{emailMessage}</p>
+        <p>
+          {new Intl.DateTimeFormat("en", {
+            dateStyle: "full",
+            timeStyle: "short",
+            timeZone: presentation.timeZone,
+          }).format(new Date(presentation.startsAt))}
+          {presentation.venue ? ` · ${presentation.venue}` : ""}
+        </p>
+        <div className="registration-id">{registration.publicId}</div>
+        <p className="help">Keep this registration reference for your records.</p>
+        <section className="confirmation-ticket-preview" aria-labelledby="ticket-heading">
+          <div className="ticket-preview-copy">
+            <span className="mono">EVENTRA / ADMISSION PASS</span>
+            <h2 id="ticket-heading">Cancelled · not valid for admission.</h2>
+            <p>{presentation.ticketName} · {presentation.eventName}</p>
+            <p className="ticket-preview-reference">{registration.publicId}</p>
+            <TicketActions
+              reference={registration.publicId}
+              downloadToken={downloadToken}
+              unavailableReason={ticketUnavailableReason}
+            />
+          </div>
+          {qrDataUrl && <Image className="ticket-preview-qr" src={qrDataUrl} width={144} height={144} alt="Ticket verification QR code; this ticket is cancelled" data-verification-token={verificationToken ?? undefined} unoptimized />}
+        </section>
+        <Link href={`/event/${presentation.eventSlug}`} className="button-secondary">
+          Return to event
+        </Link>
+        </section>
+      ) : <ConfirmationMotion>
         <div className="brand-mark">✓</div>
         <span className="mono">
-          {registration.event.isCancelled
-            ? "EVENT / CANCELLED"
-            : resolved.legacy
-              ? "HISTORICAL REGISTRATION"
-              : "YOU’RE IN"}
+          {resolved.legacy ? "HISTORICAL REGISTRATION" : "YOU’RE IN"}
         </span>
         <h1>
-          {registration.event.isCancelled
-            ? "This event has been cancelled."
-            : resolved.legacy
+          {resolved.legacy
               ? "Your historical registration."
               : "Your place is confirmed."}
         </h1>
         <p>
-          {registration.event.isCancelled
-            ? <>Your saved registration for <strong>{presentation.eventName}</strong> remains available, but this ticket is no longer valid for admission.</>
-            : <>Your place at <strong>{presentation.eventName}</strong> is confirmed. We’ve saved a {presentation.ticketName} for you.</>}
+          <>Your place at <strong>{presentation.eventName}</strong> is confirmed. We’ve saved a {presentation.ticketName} for you.</>
         </p>
-        {resolved.legacy && !registration.event.isCancelled && (
+        {resolved.legacy && (
           <p className="help" role="status">
             This record uses the event’s preserved published details from before registration snapshots were introduced.
           </p>
@@ -157,7 +186,7 @@ export default async function Confirmation({
             <p>{presentation.ticketName} · {presentation.eventName}</p>
             <p className="ticket-preview-reference">{registration.publicId}</p>
             <TicketActions
-              publicId={registration.publicId}
+              reference={registration.publicId}
               downloadToken={downloadToken}
               unavailableReason={ticketUnavailableReason}
             />
@@ -170,7 +199,7 @@ export default async function Confirmation({
         >
           Return to event
         </Link>
-      </ConfirmationMotion>
+      </ConfirmationMotion>}
     </main>
   );
 }

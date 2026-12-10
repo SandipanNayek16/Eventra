@@ -4,18 +4,18 @@ import { useState } from "react";
 import { Check, Copy, Download, Printer } from "lucide-react";
 
 export default function TicketActions({
-  publicId,
+  reference,
   downloadToken,
   unavailableReason,
 }: {
-  publicId: string;
+  reference: string;
   downloadToken: string | null;
   unavailableReason: string | null;
 }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(publicId);
+      await navigator.clipboard.writeText(reference);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -27,7 +27,7 @@ export default function TicketActions({
       {downloadToken && !unavailableReason ? (
         <a
           className="button-primary"
-          href={"/confirmation/" + encodeURIComponent(publicId) + "/ticket?download=" + encodeURIComponent(downloadToken)}
+          href={"/api/tickets/download/" + encodeURIComponent(downloadToken)}
         >
           <Download size={15} /> Download ticket
         </a>

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { db, send } = vi.hoisted(() => ({
+const { db, send, ensureTokens } = vi.hoisted(() => ({
   db: {
     registration: {
       updateMany: vi.fn(),
@@ -9,10 +9,12 @@ const { db, send } = vi.hoisted(() => ({
     },
   },
   send: vi.fn(),
+  ensureTokens: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({ db }));
 vi.mock("./email", () => ({ sendRegistrationConfirmation: send }));
+vi.mock("./ticket-access", () => ({ ensureTicketAccessTokens: ensureTokens }));
 vi.mock("./sqlite-write-queue", () => ({
   withSqliteWriteQueue: async (_key: string, operation: () => Promise<unknown>) => operation(),
 }));
@@ -23,7 +25,8 @@ const registration = {
   id: "registration-1",
   email: "attendee@example.test",
   fullName: "Ada Lovelace",
-  publicId: "EV-00000000-0000-4000-8000-000000000000",
+  reference: "EV-00000000-0000-4000-8000-000000000000",
+  confirmationToken: "c".repeat(43),
   ticketId: "ticket-1",
   presentationSnapshot: null,
   emailAttemptCount: 1,
@@ -64,6 +67,11 @@ beforeEach(() => {
   db.registration.findUnique.mockReset().mockResolvedValue(registration);
   db.registration.findMany.mockReset().mockResolvedValue([{ id: registration.id }]);
   send.mockReset().mockResolvedValue({ status: "accepted", providerMessageId: "smtp-id" });
+  ensureTokens.mockReset().mockResolvedValue({
+    confirmationToken: registration.confirmationToken,
+    verificationToken: "v".repeat(43),
+    ticketDownloadToken: "d".repeat(43),
+  });
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -77,6 +85,7 @@ describe("registration email lifecycle", () => {
       name: "Ada Lovelace",
       eventName: "Field Notes",
       ticket: "General",
+      confirmationToken: registration.confirmationToken,
     }));
     expect(db.registration.updateMany).toHaveBeenCalledTimes(3);
   });
@@ -84,7 +93,7 @@ describe("registration email lifecycle", () => {
   it("claims an expired sending lease and increments its attempt count once", async () => {
     await deliverRegistrationEmail(registration.id);
     const claim = db.registration.updateMany.mock.calls[0][0];
-    expect(claim.where.OR).toContainEqual(expect.objectContaining({
+    expect(claim.where.AND[1].OR).toContainEqual(expect.objectContaining({
       emailStatus: "sending",
       emailLeaseExpiresAt: { lte: expect.any(Date) },
     }));

@@ -1,6 +1,6 @@
 # Deployment strategy
 
-No hosted deployment is configured or claimed. For the assignment review, EVENTRA retains SQLite, which is permitted by the brief. The selected hosting strategy, if deployed, is a **single Node.js web-service instance with a persistent disk for SQLite**, plus Cloudinary for durable public media and Resend for email. This avoids an unverified database-provider rewrite.
+No hosted deployment is configured or claimed. Local SQLite operation is tested; PostgreSQL and hosted production infrastructure have not been tested. For a future assignment deployment, EVENTRA could retain SQLite on a single Node.js web-service instance with a persistent disk, plus Cloudinary for durable public media and Resend for email. Do not treat this plan as a verified deployment.
 
 ## Persistent SQLite requirements
 
@@ -10,7 +10,7 @@ No hosted deployment is configured or claimed. For the assignment review, EVENTR
 - Take scheduled consistent backups and document a restore drill. Do not treat a container image or ephemeral disk as a backup.
 - Keep uploaded media in Cloudinary for production; local `var/uploads` is development-only.
 - Configure `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, a verified email transport, Cloudinary credentials and the trusted ingress header.
-- Set `NEXT_PUBLIC_APP_URL` to the public canonical origin (HTTPS in production); QR ticket PDFs embed a verification endpoint under this origin.
+- Set `NEXT_PUBLIC_APP_URL` to the public canonical origin (HTTPS in production); private confirmation links and QR ticket PDFs use this origin.
 - Set `TRUSTED_PROXY_IP_HEADER` to exactly `x-real-ip` or `x-vercel-forwarded-for`. Ingress must overwrite the selected header on every request, discard caller-supplied values, and block direct access to the app origin. Do not trust generic forwarded-header chains.
 - Set GitHub repository variable `EVENTRA_CRON_URL` to the deployed `/api/cron/recover-registration-emails` URL and secret `CRON_SECRET` to the same strong scheduler token. The checked-in workflow runs every 15 minutes and requests a batch of at most three.
 
@@ -28,7 +28,7 @@ npm run db:migrate:deploy
 npm run dev
 ```
 
-The SQLite migration history currently contains 10 additive migrations, including the event-media, structured landing-page and private ticket-token changes. `npm run db:migration-fixtures` validated a populated historical fixture and applied all 10 migrations to a separate fresh isolated database. Existing databases created using `db push` must be backed up and migration-baseline reviewed before conversion. Production deployment, restore operations, ingress, Cloudinary, Resend and hosting behavior remain unverified. Standard SMTP does not guarantee exactly-once delivery when a provider acknowledgement is ambiguous.
+The SQLite migration history currently contains 11 additive migrations, including the event-media, structured landing-page, private ticket-token and private confirmation-token changes. `npm run db:migration-fixtures` validates a populated historical fixture and a separate fresh isolated database. Local SQLite operation has been tested; PostgreSQL schema/migrations and hosted production infrastructure have not. Existing databases created using `db push` must be backed up and migration-baseline reviewed before conversion. Production deployment, restore operations, ingress, Cloudinary, Resend and hosting behavior remain unverified. Standard SMTP does not guarantee exactly-once delivery when a provider acknowledgement is ambiguous.
 
 ## Local production smoke
 

@@ -14,12 +14,35 @@ import { validateRegistrationAnswers } from "@/lib/registration-validation";
 import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
 import { deliverRegistrationEmail } from "@/lib/email-lifecycle";
 import { createHash } from "node:crypto";
-import { createOpaqueTicketToken } from "@/lib/ticket-access";
+import {
+  createOpaqueTicketToken,
+  ensureTicketAccessTokens,
+} from "@/lib/ticket-access";
 import { waitAtRegistrationTestBarrier } from "@/lib/registration-test-barrier";
 import {
   createRegistrationPresentation,
   resolvePublishedPresentation,
 } from "@/lib/publication";
+
+async function privateRegistrationResult(registration: {
+  id: string;
+  publicId: string;
+  createdAt: Date;
+  emailStatus?: string;
+}) {
+  const credentials = await ensureTicketAccessTokens(registration.id);
+  if (!credentials) throw new Error("Registration credentials are unavailable.");
+  return {
+    registration: {
+      reference: registration.publicId,
+      confirmationToken: credentials.confirmationToken,
+      createdAt: registration.createdAt,
+      ...(registration.emailStatus
+        ? { emailStatus: registration.emailStatus }
+        : {}),
+    },
+  };
+}
 
 const schema = z
   .object({
@@ -121,17 +144,23 @@ export async function GET(
     );
   const registration = await db.registration.findFirst({
     where: { eventId: event.id, idempotencyKeyHash: keyHash },
-    select: { publicId: true, createdAt: true },
+    select: { id: true, publicId: true, createdAt: true },
   });
-  return registration
-    ? NextResponse.json(
-        { registration },
-        { headers: { "Cache-Control": "no-store" } },
-      )
-    : new Response(null, {
-        status: 404,
-        headers: { "Cache-Control": "no-store" },
-      });
+  if (!registration)
+    return new Response(null, {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  try {
+    return NextResponse.json(await privateRegistrationResult(registration), {
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Registration recovery is temporarily unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 }
 
 export async function POST(
@@ -179,7 +208,7 @@ export async function POST(
     if (!keyHash) return null;
     const prior = await db.registration.findFirst({
       where: { eventId: event.id, idempotencyKeyHash: keyHash },
-      select: { publicId: true, createdAt: true, requestHash: true },
+      select: { id: true, publicId: true, createdAt: true, requestHash: true },
     });
     if (!prior) return null;
     if (prior.requestHash !== requestHash)
@@ -187,10 +216,17 @@ export async function POST(
         { error: "This registration request key was already used." },
         { status: 409 },
       );
-    return NextResponse.json(
-      { registration: { publicId: prior.publicId, createdAt: prior.createdAt } },
-      { status: 200 },
-    );
+    try {
+      return NextResponse.json(await privateRegistrationResult(prior), {
+        status: 200,
+        headers: { "Cache-Control": "no-store" },
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "Registration recovery is temporarily unavailable." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
   };
   const replayResponse = await replay();
   if (replayResponse) return replayResponse;
@@ -363,7 +399,7 @@ export async function POST(
         if (keyHash) {
           const prior = await tx.registration.findFirst({
             where: { eventId: event.id, idempotencyKeyHash: keyHash },
-            select: { publicId: true, createdAt: true, requestHash: true },
+            select: { id: true, publicId: true, createdAt: true, requestHash: true },
           });
           if (prior) {
             if (prior.requestHash !== requestHash)
@@ -454,6 +490,7 @@ export async function POST(
         const registration = await tx.registration.create({
           data: {
             publicId: `EV-${crypto.randomUUID().toUpperCase()}`,
+            confirmationToken: createOpaqueTicketToken(),
             verificationToken: createOpaqueTicketToken(),
             ticketDownloadToken: createOpaqueTicketToken(),
             eventId: event.id,
@@ -478,6 +515,7 @@ export async function POST(
           select: {
             id: true,
             publicId: true,
+            confirmationToken: true,
             fullName: true,
             email: true,
             createdAt: true,
@@ -492,13 +530,8 @@ export async function POST(
     );
     if (reservation.kind === "replay")
       return NextResponse.json(
-        {
-          registration: {
-            publicId: reservation.registration.publicId,
-            createdAt: reservation.registration.createdAt,
-          },
-        },
-        { status: 200 },
+        await privateRegistrationResult(reservation.registration),
+        { status: 200, headers: { "Cache-Control": "no-store" } },
       );
     const registration = reservation.registration;
     let emailStatus = "pending";
@@ -509,14 +542,8 @@ export async function POST(
       console.error("Registration email lifecycle could not be completed.");
     }
     return NextResponse.json(
-      {
-        registration: {
-          publicId: registration.publicId,
-          createdAt: registration.createdAt,
-          emailStatus,
-        },
-      },
-      { status: 201 },
+      await privateRegistrationResult({ ...registration, emailStatus }),
+      { status: 201, headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
     const code =
@@ -526,7 +553,7 @@ export async function POST(
       try {
         const prior = await db.registration.findFirst({
           where: { eventId: event.id, idempotencyKeyHash: keyHash },
-          select: { publicId: true, createdAt: true, requestHash: true },
+          select: { id: true, publicId: true, createdAt: true, requestHash: true },
         });
         if (prior) {
           if (prior.requestHash !== requestHash)
@@ -535,13 +562,8 @@ export async function POST(
               { status: 409 },
             );
           return NextResponse.json(
-            {
-              registration: {
-                publicId: prior.publicId,
-                createdAt: prior.createdAt,
-              },
-            },
-            { status: 200 },
+            await privateRegistrationResult(prior),
+            { status: 200, headers: { "Cache-Control": "no-store" } },
           );
         }
       } catch {

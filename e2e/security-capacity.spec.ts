@@ -839,9 +839,14 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
     expect(firstRegistrationResponse.registration.email).toBeUndefined();
     expect(firstRegistrationResponse.registration.fullName).toBeUndefined();
     expect(retryAttempt.status()).toBe(200);
-    expect((await retryAttempt.json()).registration.publicId).toBe(
-      firstRegistrationResponse.registration.publicId,
+    expect((await retryAttempt.json()).registration.reference).toBe(
+      firstRegistrationResponse.registration.reference,
     );
+    expect((await retryAttempt.json()).registration.confirmationToken).toBe(
+      firstRegistrationResponse.registration.confirmationToken,
+    );
+    expect(firstRegistrationResponse.registration.verificationToken).toBeUndefined();
+    expect(firstRegistrationResponse.registration.ticketDownloadToken).toBeUndefined();
     const concurrentInput = {
       ...registrationInput,
       answers: {
@@ -862,8 +867,8 @@ test("tenant boundaries, invalid public submissions, event states, and concurren
       concurrentIdempotent.map((response) => response.status()).sort(),
     ).toEqual([200, 201]);
     expect(
-      (await concurrentIdempotent[0].json()).registration.publicId,
-    ).toBe((await concurrentIdempotent[1].json()).registration.publicId);
+      (await concurrentIdempotent[0].json()).registration.confirmationToken,
+    ).toBe((await concurrentIdempotent[1].json()).registration.confirmationToken);
     expect(
       (
         await owner.post(`/api/events/${idempotentEvent.id}/publish`, {

@@ -1,46 +1,38 @@
-# EVENTRA V6 release readiness
+# EVENTRA V7 release readiness
 
-**Decision:** verified for local assignment review, including a captioned 3m27s demo recording; production deployment is not certified and the assignment has not been submitted.
+**Decision:** application changes passed the final local verification against SQLite. This does not certify a hosted production deployment or complete the assignment submission evidence: the existing silent 3m27s recording does not visibly show signup, event creation, or publishing.
+
+See [V7 final release verification](V7_FINAL_RELEASE_VERIFICATION.md) for exact command results. Earlier V3–V6 audit reports are preserved as historical records.
 
 ## Verified locally on 2026-12-10
 
 | Check | Result |
 |---|---|
-| Clean dependency install | `npm ci` passed earlier in the V6 cycle; 510 packages installed, zero vulnerabilities reported at install. |
-| Prisma generation / validation | `npm run db:generate` and `npx prisma validate` passed. |
-| Lint / typecheck | `npm run lint` and `npm run typecheck` passed. |
-| Unit suite | 72 tests passed across 16 files. |
-| Production build | Next.js 16.5.1/Turbopack optimized build passed. |
-| E2E suite | 9/9 passed in 1.7 minutes with uniquely named SQLite database. Includes builder, gallery/video, advanced validation, tenant isolation, ticket authorization, analytics, final-seat contention and route audit. |
-| Migration fixtures | Populated historical fixture passed; all 10 migrations applied to a new isolated SQLite fixture. |
-| Dependency audit | `npm audit --audit-level=moderate`: zero moderate-or-higher findings. |
-| Local production smoke | Fresh isolated migration + local production server passed signup, event publish, registration, SMTP capture, confirmation, PDF download, QR verification separation, analytics API and responsive checks. |
-| Demo recording | `npm run demo:record` produced a captioned, silent 3m27s screen walkthrough on an isolated local production build. |
-| Visual review | README screenshots refreshed. Public page, builder, analytics, dashboard, marketing, ticket PDF and confirmation were visually inspected; route sweep checks desktop, tablet and mobile widths. |
+| Lint | `npm run lint` passed. |
+| Type check | `npm run typecheck` passed. |
+| Unit suite | `npm run test`: 76 tests passed across 17 files. |
+| Production build | `npm run build` passed with Next.js 16.5.1/Turbopack. |
+| Browser E2E | `npm run test:e2e`: 9/9 passed in 2.6 minutes, including privacy, tenant isolation, concurrency, builder and responsive route audit. |
+| Migration fixtures | `npm run db:migration-fixtures` passed against populated historical and fresh isolated SQLite databases; all 11 migrations applied. |
+| Prisma schema | `npx prisma validate` passed. |
+| Dependency audit | `npm audit --audit-level=moderate`: zero vulnerabilities. |
+| Production smoke | `npm run smoke:production` passed on a local production build and isolated SQLite database with local SMTP capture. Confirmation, PDF, QR and reference credentials were distinct. |
 
-Detailed results and exact limits: [test results](TEST_RESULTS.md).
+All test databases were isolated and uniquely named. The shared development and reviewer demo databases were not reset, deleted, overwritten, or migrated by this pass.
 
-## V6 work verified
+## Release fixes
 
-- QR verification token, private confirmation credential and ticket download credential are separate. QR returns validity only and cannot authorize private confirmation/PDF. Historical rows get missing credentials lazily without deleting or rewriting registration answers.
-- Server PDF rendering preserves tested Bengali, Hindi, accented Latin, and test fixture text; bounded layout protects QR and page edges. Local production URL permits HTTP only on loopback under the explicit smoke-only exception; hosted URLs must be HTTPS.
-- Confirmation, email, retry and ticket presentation share the registration snapshot resolver. Malformed snapshots return controlled errors; only missing legacy snapshots use compatibility fallback.
-- Cancellation state is visible on confirmation and invalidates QR verification while authorized historical responses remain readable.
-- Analytics have an accessible date/count table alongside the visual chart.
-- Event gallery supports multiple owned images, reordering, removal, replacement, captions, alt text, masonry/grid/filmstrip, and keyboard/mobile lightbox. Video links accept allowlisted YouTube/Vimeo formats and click-to-load embed.
-- Custom form constraints work in builder preview, public form and server API.
-- Shared development and reviewer demo databases were left untouched by V6 verification.
+- Added an additive nullable private confirmation token. Printed registration references and public QR verification credentials cannot retrieve private confirmation details or authorize PDF downloads.
+- Kept independent confirmation, QR verification and PDF download tokens; migrated historical rows lazily on idempotency recovery or authorized organizer email retry.
+- Replaced celebratory confirmation UI with neutral cancellation messaging while retaining historical details and authorized ticket access.
+- Checked font glyph coverage in ticket output and preserved unsupported original identity text in a UTF-8 attachment; support remains dependent on embedded fonts and scripts.
+- Reviewed setup, environment example, ER diagram, reviewer instructions, email sandbox, feature/omission matrices, limitations, deployment notes and demo link.
 
-## Remaining before a hosted release
+## Submission and deployment limits
 
-- No live deployment, hosted database, PostgreSQL migration/concurrency test, trusted ingress overwrite check, or persistent backup/restore drill was performed.
-- Cloudinary and Resend behavior was not tested using real provider credentials. The local production smoke used the SMTP sandbox and no Cloudinary upload.
-- Full WCAG/assistive-technology, Lighthouse/Core Web Vitals, physical-device GPU, load and independent penetration tests remain outstanding.
-- Platform admin and private participant file upload remain omitted. Email verification/password reset are not included.
-- The supplied recording has captions but no voice-over. Add spoken narration if the evaluator expects it. No official hiring score is supplied.
-
-## Database safety
-
-Migration tests and application smoke use unique isolated SQLite paths, not `prisma/dev.db` or `prisma/demo.db`. Historical fixture validation includes populated old-schema rows. V6 did not reset, delete, or sync any shared database. The V3 report's earlier unrecoverable diagnostic reset of `dev.db` remains documented for transparency.
-
-See [V6 audit](V6_FINAL_RELEASE_AUDIT.md), [security review](SECURITY_AUDIT.md), [deployment notes](DEPLOYMENT.md), and [assignment compliance](ASSIGNMENT_COMPLIANCE.md).
+- Reviewer seed and fictional local-only credentials are documented in [README](../README.md) and [assignment compliance](ASSIGNMENT_COMPLIANCE.md). Seed data is scoped to `prisma/demo.db` and creates a safety backup before schema sync.
+- The 3m27s WebM at `demo/eventra-demo-v6.webm` is silent and captioned. `DEMO_SCRIPT.md` contains prepared narration text, not recorded audio. The capture pre-creates the organization, event, published page and initial registration before video starts; it therefore does **not** visually prove the complete mandatory workflow. Record a replacement that shows those actions before treating the video evidence as complete.
+- Local SQLite operation is tested. PostgreSQL migrations/concurrency and hosted production infrastructure are not tested. No live deployment was made.
+- Cloudinary and Resend were not verified with external credentials. SMTP was tested only with the local capture sandbox.
+- Full WCAG/assistive-technology, physical-device, load, backup-restore and independent penetration testing remain outstanding. Platform administrator and participant file-upload fields remain intentionally omitted.
+- No official hiring score is claimed.
