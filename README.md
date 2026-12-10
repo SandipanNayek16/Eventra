@@ -93,7 +93,9 @@ Suggested reviewer walkthrough: sign in as the reviewer; open the published Desi
 | `EVENTRA_ALLOW_INSECURE_LOCAL_TICKETS` | Local production smoke only | Set to `1` only for loopback HTTP (`localhost` or `127.0.0.1`); never enable it for a hosted origin |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional    | Send registration confirmation emails through Resend |
 | `SMTP_URL`                      | Optional    | Use SMTP; locally point it at the loopback capture sandbox |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional | Store event banners and logos; required for uploads in production |
+| `BLOB_STORE_ID` | Vercel production | Connect a private Vercel Blob store to the project for event banners, galleries, and organization logos. Vercel injects this and provides OIDC authorization. |
+| `BLOB_READ_WRITE_TOKEN` | Optional | Alternative Blob credential for non-Vercel hosting. Keep it server-side. |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional | Alternative authenticated media provider; takes precedence when all three are configured. |
 | `CRON_SECRET`                  | Optional    | Protect the pending registration-email recovery endpoint |
 | `TRUSTED_PROXY_IP_HEADER`      | Required for protected production routes | Set to `x-real-ip` or `x-vercel-forwarded-for` only when ingress overwrites it and direct origin access is blocked |
 
@@ -161,7 +163,7 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - Participant search and ticket filter, paginated answer details, protected email retry, and streamed CSV export.
 - Responsive marketing, dashboard and attendee interfaces with reduced-motion support.
 - An original React Three Fiber hero, a GSAP scroll story, and Motion-powered dashboard and registration feedback with reduced-motion and mobile fallbacks.
-- Uploads are decoded, dimension-bounded and re-encoded to metadata-stripped WebP. Local media is private by organization and public only while referenced by a published event. Cloudinary uses authenticated uploads behind an ownership-aware proxy; the hosted provider path is not verified without credentials.
+- Uploads are decoded, dimension-bounded and re-encoded to metadata-stripped WebP. Local media is private by organization and public only while referenced by a published event. Vercel production can use private Blob assets behind the same ownership-aware proxy; Cloudinary remains an alternative authenticated provider.
 - Local review can capture generated confirmation messages over SMTP without sending them externally.
 
 ## Not implemented / limitations
@@ -206,7 +208,7 @@ npm run email:sandbox
 npm run smoke:production
 ```
 
-The loopback exception is enabled only by the smoke process itself. A hosted production URL must use HTTPS. Local production mode does not support media uploads without Cloudinary credentials; local development upload behavior has separate E2E coverage.
+The loopback exception is enabled only by the smoke process itself. A hosted production URL must use HTTPS. Local development media uploads use the filesystem; hosted uploads require a connected private Vercel Blob store or Cloudinary credentials.
 
 `npm run demo:record` makes a fresh captioned walkthrough at `docs/demo/eventra-final-demo.webm`. It starts its own development server and loopback SMTP capture, uses a unique isolated SQLite database, and performs signup, event creation/configuration, publication and registration through the browser UI. A read-only event lookup supplies the public slug after publishing. The current silent capture is 3:04.56 at 1920×1080; its prepared narration has not been recorded. The local email sandbox does not deliver externally. Recreating the ticket preview also requires Poppler's `pdftoppm` command; this is a recording utility, not an application runtime dependency. See [the full demo script and reviewer walkthrough](docs/DEMO_SCRIPT.md). The older V6 capture remains available as historical evidence, but it omitted the visible signup and publish steps.
 

@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { del, put } from "@vercel/blob";
 import { v2 as cloudinary } from "cloudinary";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { normalizeUploadedImage } from "@/lib/image-upload";
 import { cleanupOrganizationAsset } from "@/lib/cloudinary-cleanup";
+import { cleanupOrganizationBlob } from "@/lib/blob-cleanup";
 import { consumeTrustedAddressLimit, consumeRateLimit } from "@/lib/rate-limit";
 import { getOrganization, hasValidOrigin } from "@/lib/session";
 
@@ -142,6 +144,7 @@ export async function POST(request: Request) {
       const asset = await db.mediaAsset.create({
         data: {
           organizationId: organization.id,
+          provider: "cloudinary",
           publicId: uploaded.public_id,
           format: "webp",
           version: uploaded.version,
@@ -169,9 +172,50 @@ export async function POST(request: Request) {
       );
     }
   }
+  if (process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN) {
+    const pathname = `eventra/${organization.id}/${randomUUID()}.webp`;
+    let uploaded: Awaited<ReturnType<typeof put>>;
+    try {
+      uploaded = await put(pathname, normalized, {
+        access: "private",
+        addRandomSuffix: false,
+        allowOverwrite: false,
+        contentType: "image/webp",
+        maximumSizeInBytes: 8 * 1024 * 1024,
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "Image storage could not be reached." },
+        { status: 502 },
+      );
+    }
+    try {
+      const metadata = await import("sharp").then(({ default: sharp }) => sharp(normalized).metadata());
+      const asset = await db.mediaAsset.create({
+        data: {
+          organizationId: organization.id,
+          provider: "vercel-blob",
+          publicId: uploaded.pathname,
+          format: "webp",
+          version: 1,
+          byteSize: normalized.byteLength,
+          width: metadata.width ?? 0,
+          height: metadata.height ?? 0,
+        },
+        select: { id: true },
+      });
+      return NextResponse.json({ url: `/api/media/${asset.id}` }, { status: 201 });
+    } catch {
+      await cleanupOrganizationBlob(uploaded.pathname, organization.id, (path) => del(path));
+      return NextResponse.json(
+        { error: "Image storage could not be reached." },
+        { status: 502 },
+      );
+    }
+  }
   if (process.env.NODE_ENV === "production")
     return NextResponse.json(
-      { error: "Configure Cloudinary before uploading images in production." },
+      { error: "Connect a private Vercel Blob store or configure Cloudinary before uploading images in production." },
       { status: 503 },
     );
 

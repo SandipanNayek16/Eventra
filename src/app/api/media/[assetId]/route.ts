@@ -1,9 +1,11 @@
 import { v2 as cloudinary } from "cloudinary";
+import { get } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getOrganization } from "@/lib/session";
 import { publishedMediaReferences } from "@/lib/publication";
 import { readBoundedResponse } from "@/lib/bounded-response";
+import { isOrganizationBlobPath } from "@/lib/blob-cleanup";
 
 export const runtime = "nodejs";
 
@@ -35,6 +37,27 @@ export async function GET(
     });
     if (!isPublished) return new Response(null, { status: 404 });
   }
+
+  if (asset.provider === "vercel-blob") {
+    if (!isOrganizationBlobPath(asset.publicId, asset.organizationId))
+      return new Response(null, { status: 404 });
+    try {
+      const blob = await get(asset.publicId, { access: "private" });
+      if (!blob || blob.statusCode !== 200 || blob.blob.contentType !== "image/webp" || blob.blob.size > 8 * 1024 * 1024)
+        return new Response(null, { status: 404 });
+      return new Response(blob.stream, {
+        headers: {
+          "Content-Type": "image/webp",
+          "Content-Length": String(blob.blob.size),
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    } catch {
+      return new Response(null, { status: 502 });
+    }
+  }
+  if (asset.provider !== "cloudinary") return new Response(null, { status: 404 });
 
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
   const apiKey = process.env.CLOUDINARY_API_KEY;
