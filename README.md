@@ -93,8 +93,8 @@ Suggested reviewer walkthrough: sign in as the reviewer; open the published Desi
 | `EVENTRA_ALLOW_INSECURE_LOCAL_TICKETS` | Local production smoke only | Set to `1` only for loopback HTTP (`localhost` or `127.0.0.1`); never enable it for a hosted origin |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional    | Send registration confirmation emails through Resend |
 | `SMTP_URL`                      | Optional    | Use SMTP; locally point it at the loopback capture sandbox |
-| `BLOB_STORE_ID` | Vercel production | Connect a private Vercel Blob store to the project for event banners, galleries, and organization logos. Vercel injects this and provides OIDC authorization. |
-| `BLOB_READ_WRITE_TOKEN` | Optional | Alternative Blob credential for non-Vercel hosting. Keep it server-side. |
+| `BLOB_STORE_ID` | Vercel OIDC | Connect a private Vercel Blob store to the project for event banners, galleries, and organization logos. Vercel supplies the store ID and short-lived OIDC authorization. |
+| `BLOB_READ_WRITE_TOKEN` | Optional | Supported for token-based Vercel Blob connections and non-Vercel hosting. Vercel adds it when needed; keep it server-side. |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional | Alternative authenticated media provider; takes precedence when all three are configured. |
 | `CRON_SECRET`                  | Optional    | Protect the pending registration-email recovery endpoint |
 | `TRUSTED_PROXY_IP_HEADER`      | Required for protected production routes | Set to `x-real-ip` or `x-vercel-forwarded-for` only when ingress overwrites it and direct origin access is blocked |
