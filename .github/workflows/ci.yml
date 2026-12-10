@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run db:prepare
       - run: npm run db:generate
+      - run: npm run db:generate:postgres
       - run: npm run db:push
       - run: npm run lint
       - run: npm run typecheck
