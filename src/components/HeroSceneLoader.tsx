@@ -14,20 +14,30 @@ export default function HeroSceneLoader() {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    const report = (state: "loading" | "ready" | "fallback") => {
+      document.documentElement.dataset.eventraHeroSceneState = state;
+      window.dispatchEvent(new Event("eventra:hero-scene"));
+    };
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const mobile = window.matchMedia("(max-width: 680px)");
+    const coarsePointer = window.matchMedia("(pointer: coarse)");
+    const constrainedDevice =
+      (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
+      ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
     let observer: IntersectionObserver | undefined;
     const node = host.current;
     const updateMode = () => {
       setReducedMotion(motion.matches);
-      if (motion.matches || mobile.matches || !node) {
+      if (motion.matches || mobile.matches || coarsePointer.matches || constrainedDevice || !node) {
         observer?.disconnect();
         observer = undefined;
         setActive(false);
         setEnabled(false);
         setReady(false);
+        report("fallback");
         return;
       }
+      report("loading");
       if (!observer && "IntersectionObserver" in window) {
         observer = new IntersectionObserver(
           ([entry]) => {
@@ -37,17 +47,35 @@ export default function HeroSceneLoader() {
           { rootMargin: "140px 0px" },
         );
         observer.observe(node);
+      } else if (!("IntersectionObserver" in window)) {
+        setActive(true);
+        setEnabled(true);
       }
     };
     updateMode();
     motion.addEventListener("change", updateMode);
     mobile.addEventListener("change", updateMode);
+    coarsePointer.addEventListener("change", updateMode);
     return () => {
       observer?.disconnect();
       motion.removeEventListener("change", updateMode);
       mobile.removeEventListener("change", updateMode);
+      coarsePointer.removeEventListener("change", updateMode);
     };
   }, []);
+
+  const markReady = () => {
+    setReady(true);
+    document.documentElement.dataset.eventraHeroSceneState = "ready";
+    window.dispatchEvent(new Event("eventra:hero-scene"));
+  };
+
+  const markFailed = () => {
+    setReady(false);
+    setFailed(true);
+    document.documentElement.dataset.eventraHeroSceneState = "fallback";
+    window.dispatchEvent(new Event("eventra:hero-scene"));
+  };
 
   return (
     <div
@@ -55,19 +83,20 @@ export default function HeroSceneLoader() {
       className={`hero-scene ${ready && !failed ? "hero-scene-ready" : ""}`}
       data-scene-active={active ? "true" : "false"}
       data-scene-ready={ready ? "true" : "false"}
+      data-cursor="explore"
       aria-hidden="true"
     >
       <div className="hero-object-fallback">
         <span className="hero-orb-ticket" />
       </div>
       {enabled && !failed && (
-        <HeroSceneBoundary onFailure={() => setFailed(true)}>
+        <HeroSceneBoundary onFailure={markFailed}>
           <Suspense fallback={null}>
             <HeroScene
               active={active}
               reducedMotion={reducedMotion}
-              onReady={() => setReady(true)}
-              onFailure={() => { setReady(false); setFailed(true); }}
+              onReady={markReady}
+              onFailure={markFailed}
             />
           </Suspense>
         </HeroSceneBoundary>

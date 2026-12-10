@@ -1,6 +1,8 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowDownRight,
+  ArrowLeft,
   ArrowUpRight,
   ArrowRight,
   CalendarDays,
@@ -10,6 +12,7 @@ import {
 import MagneticLink from "@/components/MagneticLink";
 import HeroSceneLoader from "@/components/HeroSceneLoader";
 import MarketingMotion from "@/components/MarketingMotion";
+import BrandOpening from "@/components/BrandOpening";
 
 const photo =
   "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=2000&q=85";
@@ -44,7 +47,7 @@ export default function Home() {
       <section className="hero">
         <picture className="hero-image">
           <source media="(max-width: 680px)" srcSet={photoMobile} />
-          <img src={photo} alt="" fetchPriority="high" decoding="async" />
+          <img src={photo} alt="" fetchPriority="high" decoding="async" crossOrigin="anonymous" />
         </picture>
         <div className="hero-vignette" />
         <HeroSceneLoader />
@@ -52,7 +55,7 @@ export default function Home() {
           <span className="eyebrow hero-eyebrow">
             <span className="eyebrow-dot" /> THE NEXT CHAPTER OF GATHERING
           </span>
-          <h1>
+          <h1 aria-label="Make it a moment.">
             <span className="hero-line"><span className="hero-line-inner">MAKE IT</span></span>
             <span className="hero-line"><span className="hero-line-inner">A <em>moment.</em></span></span>
           </h1>
@@ -81,7 +84,7 @@ export default function Home() {
           E<span>®</span>
         </div>
       </section>
-      <section className="intro" id="about" data-reveal>
+      <section className="intro" id="about" data-reveal="copy">
         <div className="section-kicker">
           <span>01 / THE PLATFORM</span>
           <span>EXPERIENCES START HERE.</span>
@@ -104,7 +107,7 @@ export default function Home() {
         </div>
       </section>
       <section className="story-section" id="experience">
-        <div className="story-heading" data-reveal>
+        <div className="story-heading" data-reveal="line">
           <span className="section-kicker">02 / FROM FIRST SPARK TO FULL ROOM</span>
           <h2>One good idea.<br /><em>Every detail in place.</em></h2>
         </div>
@@ -127,7 +130,7 @@ export default function Home() {
             </article>
           </div>
           <div className="story-stage">
-            <picture className="showcase-photo">
+            <picture className="showcase-photo" data-cursor="view">
               <source media="(max-width: 680px)" srcSet={storyPhotoMobile} />
               <img src={storyPhoto} alt="" loading="lazy" decoding="async" />
             </picture>
@@ -173,7 +176,48 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <section className="feature-strip" id="platform" data-reveal>
+      <section className="event-collection" id="gatherings">
+        <div className="event-collection-head" data-reveal="line">
+          <span className="section-kicker">03 / ROOMS WORTH WALKING INTO</span>
+          <h2>Different nights.<br /><em>One shared feeling.</em></h2>
+          <p>From the first light on stage to the last question in the room, create a place for people to be there together.</p>
+        </div>
+        <div className="event-collection-story" data-horizontal-story>
+          <div className="event-collection-window" data-horizontal-window>
+          <div className="event-collection-grid" data-horizontal-track>
+          <Link className="event-edition event-edition-main" href="/signup" data-cursor="view" aria-label="Create a live music event">
+            <Image src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1600&q=84" alt="A live music crowd in dramatic stage light" width={1600} height={1200} loading="lazy" decoding="async" unoptimized />
+            <span className="event-edition-index">01 / LIVE CULTURE</span>
+            <span className="event-edition-title">Sound<br /><em>in the open.</em></span>
+            <span className="event-edition-link">MAKE A NIGHT OF IT <ArrowUpRight size={14} /></span>
+          </Link>
+          <Link className="event-edition event-edition-small event-edition-talk" href="/signup" data-cursor="view" aria-label="Create a gathering for ideas">
+            <Image src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=82" alt="A contemporary conference space prepared for a gathering" width={1200} height={900} loading="lazy" decoding="async" unoptimized />
+            <span className="event-edition-index">02 / IDEAS IN PERSON</span>
+            <span className="event-edition-title">A room<br />for what’s next.</span>
+            <span className="event-edition-link">BRING PEOPLE TOGETHER <ArrowUpRight size={14} /></span>
+          </Link>
+          <Link className="event-edition event-edition-small event-edition-arts" href="/signup" data-cursor="view" aria-label="Create a cultural event">
+            <Image src="https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1200&q=82" alt="A festival audience gathered beneath an open sky" width={1200} height={900} loading="lazy" decoding="async" unoptimized />
+            <span className="event-edition-index">03 / CULTURE IN MOTION</span>
+            <span className="event-edition-title">Make space<br />for wonder.</span>
+            <span className="event-edition-link">START WITH AN IDEA <ArrowUpRight size={14} /></span>
+          </Link>
+          </div>
+          </div>
+          <div className="event-collection-controls" aria-label="Event story controls">
+            <span className="event-collection-index" data-collection-index aria-live="polite">01 / 03</span>
+            <div className="event-collection-progress" role="progressbar" aria-label="Event story progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} data-collection-progress>
+              <span />
+            </div>
+            <div className="event-collection-buttons">
+              <button type="button" data-collection-prev aria-label="Previous event story"><ArrowLeft size={17} /></button>
+              <button type="button" data-collection-next aria-label="Next event story"><ArrowRight size={17} /></button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="feature-strip" id="platform" data-reveal="stagger">
         <div className="strip-head">
           <span>03 / MADE TO MOVE WITH YOU</span>
           <span>
@@ -201,7 +245,7 @@ export default function Home() {
           </article>
         </div>
       </section>
-      <section className="final-cta" data-reveal>
+      <section className="final-cta" data-reveal="finale">
         <span className="mono">THE FIRST STEP IS A SMALL ONE</span>
         <h2>
           Make room for
@@ -221,6 +265,7 @@ export default function Home() {
         <span>Experiences start here.</span>
         <span>© 2026 EVENTRA STUDIO</span>
       </footer>
+      <BrandOpening />
       <MarketingMotion />
     </main>
   );

@@ -20,7 +20,31 @@ async function captureRoute(page: Page, path: string, label: string, viewport: {
   await page.setViewportSize(viewport);
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await page.locator("body").waitFor({ state: "visible" });
-  if (label === "marketing") await expect(page.locator(".hero h1")).toBeVisible();
+  if (label === "marketing") {
+    await expect(page.locator(".hero h1")).toBeVisible();
+    if (viewport.width === 1440) {
+      const steps = page.locator("[data-story-step]");
+      for (let index = 0; index < await steps.count(); index += 1) {
+        await steps.nth(index).scrollIntoViewIfNeeded();
+        await expect.poll(() => steps.evaluateAll((items) => items.findIndex((item) => item.classList.contains("is-active")))).toBe(index);
+        await expect(page.locator("[data-story-frame].is-active")).toHaveCount(1);
+      }
+      const eventStory = page.locator("[data-horizontal-story]");
+      await eventStory.scrollIntoViewIfNeeded();
+      await expect(eventStory).toHaveClass(/is-horizontal/);
+      await expect(page.locator("[data-collection-prev]")).toBeDisabled();
+      await page.locator("[data-collection-next]").click();
+      await expect(page.locator("[data-collection-index]")).toHaveText("02 / 03");
+      await expect(page.locator("[data-collection-progress]")).not.toHaveAttribute("aria-valuenow", "0");
+      await expect.poll(() => page.evaluate(() => {
+        const track = document.querySelector<HTMLElement>("[data-horizontal-track]");
+        const nextCard = track?.querySelectorAll<HTMLElement>(".event-edition")[1];
+        if (!track || !nextCard) return Number.POSITIVE_INFINITY;
+        return Math.abs(new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 + nextCard.offsetLeft);
+      })).toBeLessThan(2);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+  }
   else if (label === "signup") await expect(page.locator(".auth-panel h1")).toHaveText("Make an entrance.");
   else if (label === "login") await expect(page.locator(".auth-panel h1")).toHaveText("Welcome back.");
   else if (label === "dashboard") {

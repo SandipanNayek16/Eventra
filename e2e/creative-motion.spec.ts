@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+
+const evidence = "docs/creative-frontend";
+
+test("cinematic opening, horizontal event story, and mobile fallback", async ({ page }) => {
+  await mkdir(evidence, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => sessionStorage.removeItem("eventra:opening-seen"));
+  await page.goto("/");
+
+  const opening = page.locator(".brand-opening");
+  await expect(opening).toBeVisible({ timeout: 8000 });
+  await page.screenshot({ path: `${evidence}/opening-desktop.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+  await page.getByRole("button", { name: /skip intro/i }).click();
+  await expect(opening).toHaveCount(0);
+  await page.waitForFunction(() => document.querySelector(".marketing")?.getAttribute("data-hero-intro") === "complete");
+  await page.screenshot({ path: `${evidence}/marketing-hero-desktop.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+  if (await page.locator(".hero-scene canvas").count()) {
+    const canvas = page.locator(".hero-scene canvas");
+    await page.evaluate(() => {
+      (window as Window & { eventraCanvasPointer?: boolean }).eventraCanvasPointer = false;
+      document.querySelector(".hero-scene")?.addEventListener("pointermove", () => {
+        (window as Window & { eventraCanvasPointer?: boolean }).eventraCanvasPointer = true;
+      }, { once: true });
+    });
+    const box = await canvas.boundingBox();
+    if (box) {
+      await page.mouse.move(0, 0);
+      await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.52);
+    }
+    await expect.poll(() => page.evaluate(() => (window as Window & { eventraCanvasPointer?: boolean }).eventraCanvasPointer)).toBe(true);
+    await page.screenshot({ path: `${evidence}/image-distortion-hover.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+  }
+
+  const story = page.locator("[data-horizontal-story]");
+  await story.scrollIntoViewIfNeeded();
+  await expect(story).toHaveClass(/is-horizontal/);
+  await expect(page.locator("[data-collection-prev]")).toBeDisabled();
+  await page.locator("[data-collection-next]").click();
+  await expect(page.locator("[data-collection-index]")).toHaveText("02 / 03");
+  await expect(page.locator("[data-collection-progress]")).not.toHaveAttribute("aria-valuenow", "0");
+  await expect.poll(() => page.evaluate(() => {
+    const track = document.querySelector<HTMLElement>("[data-horizontal-track]");
+    const nextCard = track?.querySelectorAll<HTMLElement>(".event-edition")[1];
+    if (!track || !nextCard) return Number.POSITIVE_INFINITY;
+    return Math.abs(new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 + nextCard.offsetLeft);
+  })).toBeLessThan(2);
+  await page.screenshot({ path: `${evidence}/event-story-desktop.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(story).not.toHaveClass(/is-horizontal/);
+  await expect(page.locator(".event-collection-grid .event-edition")).toHaveCount(3);
+  await page.screenshot({ path: `${evidence}/marketing-mobile-refined.png`, fullPage: true, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+});

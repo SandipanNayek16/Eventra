@@ -1,0 +1,38 @@
+{
+  "generatedAt": "2026-12-10T12:50:32.277Z",
+  "source": "local optimized production build; headless Chromium; one run per viewport",
+  "baseline": "No before/after baseline captured",
+  "note": "Navigation, LCP and CLS are browser samples, not field Core Web Vitals; physical-device performance is unverified.",
+  "results": [
+    {
+      "viewport": "1440x900",
+      "status": 200,
+      "responseStartMs": 9,
+      "domContentLoadedMs": 30,
+      "loadMs": 408,
+      "largestContentfulPaintMs": 228,
+      "cumulativeLayoutShift": 0.0041,
+      "sameOriginTransferBytes": 470614,
+      "loadedImages": 2,
+      "totalImages": 5,
+      "webglCanvasCount": 1,
+      "heroSceneState": "ready",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "viewport": "390x844",
+      "status": 200,
+      "responseStartMs": 5,
+      "domContentLoadedMs": 105,
+      "loadMs": 648,
+      "largestContentfulPaintMs": 124,
+      "cumulativeLayoutShift": 0.0127,
+      "sameOriginTransferBytes": 324973,
+      "loadedImages": 2,
+      "totalImages": 5,
+      "webglCanvasCount": 0,
+      "heroSceneState": "fallback",
+      "horizontalOverflowPx": 0
+    }
+  ]
+}
