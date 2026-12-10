@@ -3,6 +3,7 @@ import Image from "next/image";
 import {
   ArrowDownRight,
   ArrowLeft,
+  ArrowUp,
   ArrowUpRight,
   ArrowRight,
   CalendarDays,
@@ -25,7 +26,7 @@ const storyPhotoMobile =
   "https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=900&q=78";
 export default function Home() {
   return (
-    <main className="marketing">
+    <main className="marketing" id="top">
       <nav className="nav">
         <Link href="/" className="brand">
           <EventraMark /> eventra
@@ -258,13 +259,18 @@ export default function Home() {
         </MagneticLink>
         <span className="cta-mark">e.</span>
       </section>
-      <footer>
-        <Link href="/" className="brand">
+      <footer data-reveal="footer">
+        <span className="footer-rule" aria-hidden="true" />
+        <Link href="/" className="brand" data-footer-item>
           <EventraMark /> eventra
           <span className="lime">.</span>
         </Link>
-        <span>Experiences start here.</span>
-        <span>© 2026 EVENTRA STUDIO</span>
+        <span className="footer-note" data-footer-item>Experiences start here.</span>
+        <span className="footer-copyright" data-footer-item>© 2026 EVENTRA STUDIO</span>
+        <a className="footer-top" href="#top" aria-label="Back to top" data-footer-item>
+          <span>Back to top</span>
+          <ArrowUp size={14} strokeWidth={1.8} aria-hidden="true" />
+        </a>
       </footer>
       <BrandOpening />
       <MarketingMotion />

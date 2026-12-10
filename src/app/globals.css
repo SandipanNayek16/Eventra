@@ -4141,8 +4141,106 @@ body {
 }
 
 .marketing footer {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(180px, 1fr) minmax(170px, 1fr) auto;
+  gap: clamp(16px, 3vw, 44px);
+  align-items: center;
   min-height: 90px;
+  height: auto;
   border-top-color: #ffffff22;
+}
+
+.marketing .footer-rule {
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #b8fc68a8 24%, #b8fc684a 72%, transparent);
+  transform: scaleX(1);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.marketing .footer-note,
+.marketing .footer-copyright {
+  color: #858b81;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+.marketing .footer-note {
+  justify-self: center;
+}
+
+.marketing .footer-copyright {
+  justify-self: end;
+}
+
+.marketing .footer-top {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 1px solid #ffffff24;
+  border-radius: 999px;
+  color: #e7eadf;
+  font: 10px var(--font-geist-mono), monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: border-color 220ms ease, color 220ms ease, background-color 220ms ease;
+}
+
+.marketing .footer-top svg {
+  color: var(--lime);
+  transition: transform 260ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.marketing .footer-top:hover {
+  border-color: #b8fc6870;
+  background: #b8fc680d;
+  color: #fff;
+}
+
+.marketing .footer-top:hover svg {
+  transform: translateY(-3px);
+}
+
+.marketing .footer-top:active svg {
+  transform: translateY(-1px) scale(0.9);
+}
+
+@media (max-width: 720px) {
+  .marketing footer {
+    grid-template-columns: 1fr auto;
+    gap: 16px 12px;
+    padding: 22px;
+  }
+
+  .marketing .footer-note {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .marketing .footer-copyright {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+  }
+
+  .marketing .footer-top {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marketing .footer-top,
+  .marketing .footer-top svg {
+    transition: none;
+  }
 }
 
 .story-frame .showcase-card {

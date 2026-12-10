@@ -55,9 +55,23 @@ test("cinematic opening, horizontal event story, and mobile fallback", async ({ 
   })).toBeLessThan(2);
   await page.screenshot({ path: `${evidence}/event-story-desktop.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
 
+  const footer = page.locator(".marketing footer");
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer.getByRole("link", { name: "Back to top" })).toBeVisible();
+  await expect.poll(() => footer.locator("[data-footer-item]").first().evaluate((node) => Number(getComputedStyle(node).opacity))).toBeGreaterThan(0.99);
+  await page.screenshot({ path: "test-results/footer-desktop.png", animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(story).not.toHaveClass(/is-horizontal/);
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer.getByRole("link", { name: "Back to top" })).toBeVisible();
+  const footerBounds = await footer.boundingBox();
+  expect(footerBounds).not.toBeNull();
+  expect(footerBounds!.x).toBeGreaterThanOrEqual(0);
+  expect(footerBounds!.x + footerBounds!.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: "test-results/footer-mobile.png", animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
+  await page.evaluate(() => window.scrollTo(0, 0));
   const mobilePortal = page.locator(".hero-scene");
   await page.evaluate(() => window.scrollTo(0, window.innerHeight * 0.35));
   await expect.poll(() => mobilePortal.evaluate((node) => Number.parseFloat(getComputedStyle(node).getPropertyValue("--portal-progress")))).toBeGreaterThan(0.9);

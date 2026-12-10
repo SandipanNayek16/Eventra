@@ -86,7 +86,8 @@ Suggested reviewer walkthrough: sign in as the reviewer; open the published Desi
 
 | Variable                       | Required    | Purpose                                              |
 | ------------------------------ | ----------- | ---------------------------------------------------- |
-| `DATABASE_URL`                 | Yes         | Prisma SQLite connection, default `file:./dev.db`    |
+| `DATABASE_URL`                 | Yes         | Local SQLite (`file:./dev.db`) or pooled production PostgreSQL URL |
+| `DIRECT_URL`                    | For PostgreSQL migrations | Unpooled Neon URL used by Prisma Migrate; never sent to browser code |
 | `AUTH_SECRET`                  | Yes         | Random secret (32+ characters) for signed sessions   |
 | `NEXT_PUBLIC_APP_URL`          | Required for confirmation links and QR tickets | Canonical app URL; use HTTPS in production |
 | `EVENTRA_ALLOW_INSECURE_LOCAL_TICKETS` | Local production smoke only | Set to `1` only for loopback HTTP (`localhost` or `127.0.0.1`); never enable it for a hosted origin |
@@ -95,6 +96,10 @@ Suggested reviewer walkthrough: sign in as the reviewer; open the published Desi
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional | Store event banners and logos; required for uploads in production |
 | `CRON_SECRET`                  | Optional    | Protect the pending registration-email recovery endpoint |
 | `TRUSTED_PROXY_IP_HEADER`      | Required for protected production routes | Set to `x-real-ip` or `x-vercel-forwarded-for` only when ingress overwrites it and direct origin access is blocked |
+
+Production Vercel deployments use Neon PostgreSQL. Configure both Neon URLs, a unique `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, and `TRUSTED_PROXY_IP_HEADER=x-vercel-forwarded-for` in the Production environment. Run `npm run db:migrate:deploy:postgres` with `DIRECT_URL` before deploying a schema change. Local development and the isolated reviewer seed continue to use separate SQLite files. The checked-in `prisma/demo.db` is not copied to production.
+
+For hosted database checks, `npm run db:smoke:postgres` verifies the pooled runtime connection and a rolled-back rate-limit transaction. To verify signup, login, and session lookup, start a local app against Neon and run `npm run auth:smoke:postgres`; it removes its uniquely generated organization and rate-limit rows afterward.
 
 Do not commit `.env`. The repository includes `.env.example` only.
 

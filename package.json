@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate --schema prisma/schema.prisma && prisma generate --schema prisma/postgres/schema.prisma && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -18,9 +18,14 @@
     "demo:record": "node scripts/record-demo.mjs",
     "db:prepare": "node scripts/prepare-sqlite.mjs",
     "db:generate": "prisma generate",
+    "db:generate:postgres": "prisma generate --schema prisma/postgres/schema.prisma",
     "db:push": "node scripts/safe-prisma-command.mjs push",
     "db:migrate:deploy": "node scripts/safe-prisma-command.mjs migrate-deploy",
     "db:migrate:status": "node scripts/safe-prisma-command.mjs migrate-status",
+    "db:migrate:deploy:postgres": "node scripts/safe-prisma-postgres-command.mjs migrate-deploy",
+    "db:migrate:status:postgres": "node scripts/safe-prisma-postgres-command.mjs migrate-status",
+    "db:smoke:postgres": "node scripts/verify-postgres-runtime.mjs",
+    "auth:smoke:postgres": "node scripts/verify-postgres-auth.mjs",
     "db:backup": "node scripts/backup-sqlite.mjs",
     "db:migration-fixtures": "node scripts/verify-historical-migrations.mjs",
     "db:seed": "node scripts/seed-demo.mjs",
@@ -28,6 +33,7 @@
     "email:sandbox": "node scripts/email-sandbox.mjs",
     "screenshots:docs": "node scripts/prepare-readme-screenshots.mjs"
   },
+  "postinstall": "prisma generate --schema prisma/schema.prisma && prisma generate --schema prisma/postgres/schema.prisma",
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",

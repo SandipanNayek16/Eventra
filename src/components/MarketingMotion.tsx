@@ -56,6 +56,42 @@ export default function MarketingMotion() {
 
           gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((element) => {
             const kind = element.dataset.reveal;
+            if (kind === "footer") {
+              const revealOptions = {
+                scrollTrigger: { trigger: element, start: "top 94%", once: true },
+              };
+              const rule = element.querySelector<HTMLElement>(".footer-rule");
+              const items = element.querySelectorAll<HTMLElement>("[data-footer-item]");
+              const mark = element.querySelector<HTMLElement>(".brand-mark");
+              if (rule) {
+                gsap.fromTo(rule, { scaleX: 0 }, {
+                  scaleX: 1,
+                  duration: motionTiming.story,
+                  ease: "power3.inOut",
+                  ...revealOptions,
+                });
+              }
+              if (items.length) {
+                gsap.fromTo(items, { y: 14, autoAlpha: 0 }, {
+                  y: 0,
+                  autoAlpha: 1,
+                  duration: motionTiming.base,
+                  stagger: 0.075,
+                  ease: "power3.out",
+                  ...revealOptions,
+                });
+              }
+              if (mark) {
+                gsap.fromTo(mark, { scale: 0.72, rotation: -24 }, {
+                  scale: 1,
+                  rotation: 0,
+                  duration: motionTiming.story,
+                  ease: "back.out(1.6)",
+                  ...revealOptions,
+                });
+              }
+              return;
+            }
             if (kind === "stagger") {
               const items = element.querySelectorAll<HTMLElement>(".features article");
               gsap.fromTo(items, { y: 34, rotateX: 5, autoAlpha: 0 }, {

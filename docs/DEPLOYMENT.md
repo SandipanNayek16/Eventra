@@ -1,20 +1,18 @@
 # Deployment strategy
 
-No hosted deployment is configured or claimed. Local SQLite operation is tested; PostgreSQL and hosted production infrastructure have not been tested. For a future assignment deployment, EVENTRA could retain SQLite on a single Node.js web-service instance with a persistent disk, plus Cloudinary for durable public media and Resend for email. Do not treat this plan as a verified deployment.
+Local development and the reviewer seed remain on isolated SQLite databases. The Vercel production runtime uses the Neon PostgreSQL client generated from `prisma/postgres/schema.prisma`; the original SQLite schema and 11-migration history remain in place for local workflows and historical migration fixtures. The Neon production database starts with the current schema and no copied local demo records. `prisma/dev.db` was empty when the hosted database was prepared; the separate demo seed remains local.
 
-## Persistent SQLite requirements
+## Vercel and Neon configuration
 
-- Mount a persistent volume and set `DATABASE_URL` to an absolute SQLite file on that volume, for example `file:/var/data/eventra.db`.
-- Keep one application instance. Do not horizontally scale a SQLite-backed service or place its file on an ephemeral filesystem.
-- Run `npm run db:migrate:deploy` as a release step after taking a backup. Preserve the same persistent volume across deploys.
-- Take scheduled consistent backups and document a restore drill. Do not treat a container image or ephemeral disk as a backup.
-- Keep uploaded media in Cloudinary for production; local `var/uploads` is development-only.
-- Configure `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, a verified email transport, Cloudinary credentials and the trusted ingress header.
-- Set `NEXT_PUBLIC_APP_URL` to the public canonical origin (HTTPS in production); private confirmation links and QR ticket PDFs use this origin.
-- Set `TRUSTED_PROXY_IP_HEADER` to exactly `x-real-ip` or `x-vercel-forwarded-for`. Ingress must overwrite the selected header on every request, discard caller-supplied values, and block direct access to the app origin. Do not trust generic forwarded-header chains.
-- Set GitHub repository variable `EVENTRA_CRON_URL` to the deployed `/api/cron/recover-registration-emails` URL and secret `CRON_SECRET` to the same strong scheduler token. The checked-in workflow runs every 15 minutes and requests a batch of at most three.
+- Configure `DATABASE_URL` with Neon’s pooled PostgreSQL connection string for Vercel serverless traffic.
+- Configure `DIRECT_URL` with Neon’s direct, unpooled connection string for Prisma Migrate.
+- Set a unique random `AUTH_SECRET` of at least 32 characters, `NEXT_PUBLIC_APP_URL` to the canonical HTTPS deployment URL, and `TRUSTED_PROXY_IP_HEADER=x-vercel-forwarded-for`.
+- Vercel documents `x-vercel-forwarded-for` as the client IP header and says it is equivalent to `x-forwarded-for`; Vercel overwrites `x-forwarded-for` at its edge to prevent spoofing. See [Vercel request headers](https://vercel.com/docs/headers/request-headers).
+- Apply the additive baseline with `npm run db:migrate:deploy:postgres` using `DIRECT_URL`. The command refuses non-Neon PostgreSQL targets and permits only `migrate deploy` or `migrate status`.
+- The `build` command generates the PostgreSQL Prisma client while the normal `@prisma/client` remains the SQLite client for local testing.
+- Set `CRON_SECRET` and the GitHub Actions `EVENTRA_CRON_URL` variable to enable the registration-email recovery schedule. Configure verified Resend/SMTP and Cloudinary credentials separately when those services are ready.
 
-SQLite uses a single-writer model. The app applies atomic conditional capacity updates and has passed local concurrency tests, but a single instance and suitable persistent storage remain operating constraints. For multi-instance scale, plan a separate PostgreSQL migration, migrate data, verify JSON fields/constraints/rate-limit SQL and transaction behavior, then rerun tenant and final-seat concurrency tests against that target before switching.
+The database is in `aws-us-east-1`, matching the current Vercel function region (`iad1`). Neon is on the account’s Free plan and allows a 0.25 CU minimum; monitor usage and configure a suitable backup/restore plan before broader production traffic. The PostgreSQL baseline is applied. Smoke checks passed for the pooled runtime connection, rate-limit upsert, rollback, and signup/login/session using a disposable organization that was removed after verification. Final-seat concurrency on PostgreSQL and the production Vercel request path still need verification. External Cloudinary and Resend delivery are not verified.
 
 ## Local setup
 
@@ -28,7 +26,7 @@ npm run db:migrate:deploy
 npm run dev
 ```
 
-The SQLite migration history currently contains 11 additive migrations, including the event-media, structured landing-page, private ticket-token and private confirmation-token changes. `npm run db:migration-fixtures` validates a populated historical fixture and a separate fresh isolated database. Local SQLite operation has been tested; PostgreSQL schema/migrations and hosted production infrastructure have not. Existing databases created using `db push` must be backed up and migration-baseline reviewed before conversion. Production deployment, restore operations, ingress, Cloudinary, Resend and hosting behavior remain unverified. Standard SMTP does not guarantee exactly-once delivery when a provider acknowledgement is ambiguous.
+The SQLite migration history contains 11 migrations, including event media, structured landing pages and private ticket/confirmation tokens. `npm run db:migration-fixtures` still validates a populated historical SQLite fixture and a separate fresh SQLite database. PostgreSQL uses a separate generated baseline under `prisma/postgres/migrations`; verify the live target with `npm run db:migrate:status:postgres`. Existing SQLite demo records are not copied into production. Standard SMTP does not guarantee exactly-once delivery when a provider acknowledgement is ambiguous.
 
 ## Local production smoke
 
