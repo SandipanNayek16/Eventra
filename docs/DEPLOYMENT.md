@@ -28,4 +28,8 @@ npm run db:migrate:deploy
 npm run dev
 ```
 
-The migration history contains the original eight SQLite migrations plus one additive media-assets migration. `npm run db:migration-fixtures` applies all nine to populated historical rows in an isolated file. Existing databases created using `db push` must be backed up and migration-baseline reviewed before conversion. Production deployment, restore operations, ingress, Cloudinary, Resend and hosting behavior remain unverified. Standard SMTP does not guarantee exactly-once delivery when a provider acknowledgement is ambiguous.
+The SQLite migration history currently contains 10 additive migrations, including the event-media, structured landing-page and private ticket-token changes. `npm run db:migration-fixtures` validated a populated historical fixture and applied all 10 migrations to a separate fresh isolated database. Existing databases created using `db push` must be backed up and migration-baseline reviewed before conversion. Production deployment, restore operations, ingress, Cloudinary, Resend and hosting behavior remain unverified. Standard SMTP does not guarantee exactly-once delivery when a provider acknowledgement is ambiguous.
+
+## Local production smoke
+
+`npm run smoke:production` tests a built app using a new uniquely named database. Build with `NEXT_PUBLIC_APP_URL=http://127.0.0.1:3200`, run `npm run email:sandbox` in a separate terminal, then run the smoke. The script sets the loopback-only HTTP exception internally, migrates its isolated database, exercises registration/email/ticket/QR/analytics, and shuts its local server down. It is a local production-build check, not a hosted deployment or provider verification. Do not enable the insecure local exception for a public origin.

@@ -23,8 +23,10 @@ import EventLandingRenderer, {
 import EventRegistrationFields from "@/components/EventRegistrationFields";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { motionEase, motionTiming } from "@/lib/motion";
-import type { StructuredLandingSection } from "@/lib/landing-sections";
+import type { LandingSectionKind, StructuredLandingSection } from "@/lib/landing-sections";
 import StructuredSectionEditor from "@/components/StructuredSectionEditor";
+import { fieldSchema } from "@/lib/validation";
+import { validateRegistrationField } from "@/lib/registration-validation";
 
 export type BuilderPageConfig = {
   template: LandingTemplate;
@@ -54,6 +56,14 @@ export type BuilderField = {
   required: boolean;
   options: string[];
   identityRole?: "name" | "email" | "phone" | "none";
+  minLength?: number;
+  maxLength?: number;
+  minValue?: number;
+  maxValue?: number;
+  minDate?: string;
+  maxDate?: string;
+  minSelections?: number;
+  maxSelections?: number;
 };
 type BuilderState = { page: BuilderPageConfig; form: BuilderField[] };
 type Props = {
@@ -228,10 +238,20 @@ export default function EventBuilderWorkspace({
   >("canvas");
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [previewAnswers, setPreviewAnswers] = useState<
+    Record<string, string | string[]>
+  >({});
   const prefersReducedMotion = useReducedMotion();
   const template = state.page.template ?? "editorial";
   const currentField =
     state.form.find((field) => field.id === selectedFieldId) ?? state.form[0];
+  const validationPreviewValue = currentField
+    ? previewAnswers[currentField.id] ??
+      (currentField.type === "checkbox" ? [] : "")
+    : "";
+  const validationPreviewError = currentField
+    ? validateRegistrationField(currentField, validationPreviewValue)
+    : null;
   const validation = useMemo(() => {
     const errors: string[] = [];
     if (!state.page.headline.trim())
@@ -291,7 +311,27 @@ export default function EventBuilderWorkspace({
       errors.push("Choice options must not repeat.");
     if (new Set(state.form.map((field) => field.id)).size !== state.form.length)
       errors.push("Question IDs must be unique. Reload the builder to repair this form.");
-    return errors;
+    for (const field of state.form) {
+      const parsed = fieldSchema.safeParse(field);
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          if (
+            [
+              "minLength",
+              "maxLength",
+              "minValue",
+              "maxValue",
+              "minDate",
+              "maxDate",
+              "minSelections",
+              "maxSelections",
+            ].includes(String(issue.path[0]))
+          )
+            errors.push(issue.message);
+        }
+      }
+    }
+    return [...new Set(errors)];
   }, [state.form, state.page.headline, state.page.sections]);
 
   useEffect(
@@ -396,6 +436,29 @@ export default function EventBuilderWorkspace({
     while (state.page.sections.includes(name))
       name = `New section ${counter++}`;
     addSection(name);
+  }
+  function addStructuredSection(kind: Extract<LandingSectionKind, "gallery" | "video">, baseName: string) {
+    let name = baseName;
+    let counter = 2;
+    while (state.page.sections.includes(name)) name = `${baseName} ${counter++}`;
+    changePage({
+      sections: [...state.page.sections, name],
+      content: { ...state.page.content, [name]: "" },
+      structuredSections: {
+        ...state.page.structuredSections,
+        [name]: {
+          kind,
+          items: [],
+          alignment: "left",
+          background: "default",
+          spacing: "comfortable",
+          galleryLayout: "masonry",
+          visible: true,
+        },
+      },
+    });
+    setSelectedSection(name);
+    setNotice(kind === "gallery" ? "Gallery section added" : "Video section added");
   }
   function addField(type: BuilderField["type"]) {
     const field: BuilderField = {
@@ -706,6 +769,12 @@ export default function EventBuilderWorkspace({
                   ))}
                   <button type="button" onClick={addCustomSection}>
                     Custom text section <span>+</span>
+                  </button>
+                  <button type="button" onClick={() => addStructuredSection("gallery", "Event gallery")}>
+                    Image gallery section <span>+</span>
+                  </button>
+                  <button type="button" onClick={() => addStructuredSection("video", "Promotional video")}>
+                    Promotional video section <span>+</span>
                   </button>
                 </div>
               </details>
@@ -1158,6 +1227,26 @@ export default function EventBuilderWorkspace({
                             ? currentField.options
                             : ["First option", "Second option"]
                           : [],
+                        minLength: ["text", "textarea"].includes(type)
+                          ? currentField.minLength
+                          : undefined,
+                        maxLength: ["text", "textarea"].includes(type)
+                          ? currentField.maxLength
+                          : undefined,
+                        minValue:
+                          type === "number" ? currentField.minValue : undefined,
+                        maxValue:
+                          type === "number" ? currentField.maxValue : undefined,
+                        minDate: type === "date" ? currentField.minDate : undefined,
+                        maxDate: type === "date" ? currentField.maxDate : undefined,
+                        minSelections:
+                          type === "checkbox"
+                            ? currentField.minSelections
+                            : undefined,
+                        maxSelections:
+                          type === "checkbox"
+                            ? currentField.maxSelections
+                            : undefined,
                       });
                     }}
                   >
@@ -1236,6 +1325,178 @@ export default function EventBuilderWorkspace({
                       </span>
                     </>
                   )}
+                  <div className="builder-inspector-divider" />
+                  <h4 className="builder-label">Response rules</h4>
+                  {["text", "textarea"].includes(currentField.type) && (
+                    <div className="builder-rule-grid">
+                      <label className="builder-label" htmlFor="field-min-length">
+                        Minimum characters
+                        <input
+                          id="field-min-length"
+                          className="builder-control"
+                          type="number"
+                          min={0}
+                          max={5000}
+                          value={currentField.minLength ?? ""}
+                          onChange={(event) =>
+                            updateField({
+                              minLength:
+                                event.target.value === ""
+                                  ? undefined
+                                  : Number(event.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="builder-label" htmlFor="field-max-length">
+                        Maximum characters
+                        <input
+                          id="field-max-length"
+                          className="builder-control"
+                          type="number"
+                          min={1}
+                          max={5000}
+                          value={currentField.maxLength ?? ""}
+                          onChange={(event) =>
+                            updateField({
+                              maxLength:
+                                event.target.value === ""
+                                  ? undefined
+                                  : Number(event.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                  )}
+                  {currentField.type === "number" && (
+                    <div className="builder-rule-grid">
+                      <label className="builder-label" htmlFor="field-min-value">
+                        Minimum value
+                        <input
+                          id="field-min-value"
+                          className="builder-control"
+                          type="number"
+                          value={currentField.minValue ?? ""}
+                          onChange={(event) =>
+                            updateField({
+                              minValue:
+                                event.target.value === ""
+                                  ? undefined
+                                  : Number(event.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="builder-label" htmlFor="field-max-value">
+                        Maximum value
+                        <input
+                          id="field-max-value"
+                          className="builder-control"
+                          type="number"
+                          value={currentField.maxValue ?? ""}
+                          onChange={(event) =>
+                            updateField({
+                              maxValue:
+                                event.target.value === ""
+                                  ? undefined
+                                  : Number(event.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                  )}
+                  {currentField.type === "date" && (
+                    <div className="builder-rule-grid">
+                      <label className="builder-label" htmlFor="field-min-date">
+                        Earliest date
+                        <input
+                          id="field-min-date"
+                          className="builder-control"
+                          type="date"
+                          value={currentField.minDate ?? ""}
+                          onChange={(event) =>
+                            updateField({ minDate: event.target.value || undefined })
+                          }
+                        />
+                      </label>
+                      <label className="builder-label" htmlFor="field-max-date">
+                        Latest date
+                        <input
+                          id="field-max-date"
+                          className="builder-control"
+                          type="date"
+                          value={currentField.maxDate ?? ""}
+                          onChange={(event) =>
+                            updateField({ maxDate: event.target.value || undefined })
+                          }
+                        />
+                      </label>
+                    </div>
+                  )}
+                  {currentField.type === "checkbox" && (
+                    <div className="builder-rule-grid">
+                      <label className="builder-label" htmlFor="field-min-selections">
+                        Minimum selections
+                        <input
+                          id="field-min-selections"
+                          className="builder-control"
+                          type="number"
+                          min={0}
+                          max={30}
+                          value={currentField.minSelections ?? ""}
+                          onChange={(event) =>
+                            updateField({
+                              minSelections:
+                                event.target.value === ""
+                                  ? undefined
+                                  : Number(event.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="builder-label" htmlFor="field-max-selections">
+                        Maximum selections
+                        <input
+                          id="field-max-selections"
+                          className="builder-control"
+                          type="number"
+                          min={1}
+                          max={30}
+                          value={currentField.maxSelections ?? ""}
+                          onChange={(event) =>
+                            updateField({
+                              maxSelections:
+                                event.target.value === ""
+                                  ? undefined
+                                  : Number(event.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                  )}
+                  <div className="builder-validation-preview">
+                    <span className="builder-eyebrow">LIVE VALIDATION PREVIEW</span>
+                    <EventRegistrationFields
+                      fields={[currentField]}
+                      values={{ [currentField.id]: validationPreviewValue }}
+                      onValueChange={(id, value) =>
+                        setPreviewAnswers((previous) => ({
+                          ...previous,
+                          [id]: value,
+                        }))
+                      }
+                    />
+                    <p
+                      className={validationPreviewError ? "error" : "help"}
+                      aria-live="polite"
+                    >
+                      {validationPreviewError ??
+                        "This sample answer meets the configured rules."}
+                    </p>
+                  </div>
                   <label className="builder-required-setting">
                     <input
                       type="checkbox"

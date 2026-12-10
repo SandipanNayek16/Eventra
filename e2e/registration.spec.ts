@@ -1,6 +1,6 @@
 import { expect, request, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 
 const output = "outputs/eventra-builder-review";
@@ -62,7 +62,7 @@ test("organizer publishes an event and attendees can register", async ({ page })
 
   await page.goto(`/event/${event.slug}`);
   await expect(page.getByRole("heading", { name: event.name })).toBeVisible();
-  await page.locator(".public-form input").nth(0).fill("Ada Lovelace");
+  await page.locator(".public-form input").nth(0).fill("ঋতু সেন · हिंदी · José");
   await page.locator('.public-form input[type="email"]').fill(`ada-${suffix}@example.test`);
   const registrationResponse = page.waitForResponse((response) =>
     response.url().endsWith(`/api/public/events/${event.slug}/register`) && response.request().method() === "POST",
@@ -76,13 +76,35 @@ test("organizer publishes an event and attendees can register", async ({ page })
   await expect(page.getByRole("heading", { name: "Your ticket is ready." })).toBeVisible();
   await page.screenshot({ path: `${output}/ticket-confirmation.png`, fullPage: true, animations: "disabled", style: "nextjs-portal { display:none!important; }" });
   const publicId = new URL(page.url()).pathname.split("/").at(-1)!;
-  const ticketDownload = await page.request.get(`/confirmation/${publicId}/ticket`);
+  const verificationToken = await page.locator(".ticket-preview-qr").getAttribute("data-verification-token");
+  const downloadHref = await page.getByRole("link", { name: "Download ticket" }).getAttribute("href");
+  const downloadToken = new URL(downloadHref!, page.url()).searchParams.get("download");
+  expect(verificationToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(downloadToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(verificationToken).not.toBe(publicId);
+  expect(downloadToken).not.toBe(publicId);
+  expect(verificationToken).not.toBe(downloadToken);
+
+  const confirmationTokenDownload = await page.request.get("/confirmation/" + publicId + "/ticket");
+  expect(confirmationTokenDownload.status()).toBe(404);
+  const qrTokenDownload = await page.request.get(
+    "/confirmation/" + publicId + "/ticket?download=" + verificationToken,
+  );
+  expect(qrTokenDownload.status()).toBe(404);
+  const ticketDownload = await page.request.get(
+    "/confirmation/" + publicId + "/ticket?download=" + downloadToken,
+  );
   expect(ticketDownload.status()).toBe(200);
   expect(ticketDownload.headers()["content-type"]).toContain("application/pdf");
-  expect(Buffer.from(await ticketDownload.body()).subarray(0, 4).toString("ascii")).toBe("%PDF");
-  const verification = await page.request.get(`/api/tickets/verify/${publicId}`);
+  const ticketPdf = Buffer.from(await ticketDownload.body());
+  expect(ticketPdf.subarray(0, 4).toString("ascii")).toBe("%PDF");
+  await writeFile(`${output}/ticket-download-review.pdf`, ticketPdf);
+  const verification = await page.request.get("/api/tickets/verify/" + verificationToken);
   expect(verification.status()).toBe(200);
   expect(await verification.json()).toEqual({ valid: true });
+  const confirmationAsQr = await page.request.get("/api/tickets/verify/" + publicId);
+  expect(confirmationAsQr.status()).toBe(404);
+  expect(await confirmationAsQr.json()).toEqual({ valid: false });
   const invalidVerification = await page.request.get("/api/tickets/verify/EV-00000000-0000-4000-8000-000000000000");
   expect(invalidVerification.status()).toBe(404);
   expect(await invalidVerification.json()).toEqual({ valid: false });
@@ -149,6 +171,24 @@ test("organizer publishes an event and attendees can register", async ({ page })
   expect(csv.status()).toBe(200);
   expect(await csv.text()).toContain(`ada-${suffix}@example.test`);
   expect(await csv.text()).toContain(`grace-${suffix}@example.test`);
+  const cancellation = await page.request.post(`/api/events/${event.id}/publish`, {
+    data: { cancelled: true },
+  });
+  expect(cancellation.status()).toBe(200);
+  await page.goto("/confirmation/" + publicId);
+  await expect(page.getByRole("heading", { name: "This event has been cancelled." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cancelled · not valid for admission." })).toBeVisible();
+  await page.screenshot({ path: `${output}/ticket-cancelled-confirmation.png`, fullPage: true, animations: "disabled", style: "nextjs-portal { display:none!important; }" });
+  const cancelledVerification = await page.request.get("/api/tickets/verify/" + verificationToken);
+  expect(cancelledVerification.status()).toBe(200);
+  expect(await cancelledVerification.json()).toEqual({ valid: false, state: "event-cancelled" });
+  await page.goto("/events/" + event.id + "/analytics");
+  const chartData = page.locator(".analytics-data-table summary");
+  await expect(chartData).toHaveText("View chart data");
+  await chartData.click();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Date" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Registrations" })).toBeVisible();
 });
 
 test("marketing page renders at mobile width", async ({ page }) => {

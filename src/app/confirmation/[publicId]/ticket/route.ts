@@ -1,66 +1,74 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { db } from "@/lib/db";
-import { registrationPresentationSchema } from "@/lib/publication";
+import {
+  createRegistrationPresentation,
+  resolveRegistrationPresentation,
+} from "@/lib/publication";
 import { renderRegistrationTicket } from "@/lib/ticket";
+import { opaqueTicketTokenPattern } from "@/lib/ticket-access";
 
 export const runtime = "nodejs";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ publicId: string }> },
 ) {
   const { publicId } = await params;
-  if (!/^EV-[A-F0-9-]{36}$/.test(publicId))
+  const query = new URL(request.url).searchParams;
+  const authorized = z.object({
+    publicId: z.string().regex(/^EV-[A-F0-9-]{36}$/),
+    downloadToken: z.string().regex(opaqueTicketTokenPattern),
+  }).safeParse({
+    publicId,
+    downloadToken: query.get("download"),
+  });
+  if (!authorized.success)
     return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
-  const registration = await db.registration.findUnique({
-    where: { publicId },
+  const registration = await db.registration.findFirst({
+    where: {
+      publicId: authorized.data.publicId,
+      ticketDownloadToken: authorized.data.downloadToken,
+    },
     select: {
       publicId: true,
+      verificationToken: true,
       fullName: true,
       presentationSnapshot: true,
       event: {
         select: {
-          name: true,
           slug: true,
-          startsAt: true,
-          endsAt: true,
-          timeZone: true,
-          venue: true,
-          organizerName: true,
-          organizerEmail: true,
-          organizerPhone: true,
           publishedRevision: true,
+          publishedEventConfig: true,
+          isCancelled: true,
         },
       },
-      ticket: { select: { name: true } },
+      ticketId: true,
     },
   });
   if (!registration)
     return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
-  const saved = registrationPresentationSchema.safeParse(registration.presentationSnapshot);
-  if (registration.presentationSnapshot && !saved.success)
+  if (!registration.verificationToken)
     return NextResponse.json({ error: "Ticket details are unavailable." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
-  const presentation = saved.success
-    ? saved.data
-    : {
-        eventName: registration.event.name,
-        eventSlug: registration.event.slug,
-        publishedRevision: registration.event.publishedRevision ?? 1,
-        startsAt: registration.event.startsAt.toISOString(),
-        endsAt: registration.event.endsAt.toISOString(),
-        timeZone: registration.event.timeZone,
-        venue: registration.event.venue,
-        bannerUrl: null,
-        organizerName: registration.event.organizerName,
-        organizerEmail: registration.event.organizerEmail,
-        organizerPhone: registration.event.organizerPhone,
-        ticketName: registration.ticket.name,
-      };
+  const legacyPresentation = createRegistrationPresentation(
+    registration.event.publishedEventConfig,
+    registration.event.slug,
+    registration.ticketId,
+    registration.event.publishedRevision ?? 1,
+  );
+  const resolved = resolveRegistrationPresentation(
+    registration.presentationSnapshot,
+    legacyPresentation,
+  );
+  if (!resolved.ok)
+    return NextResponse.json({ error: "Saved registration details are unavailable." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
   try {
     const pdf = await renderRegistrationTicket({
       publicId: registration.publicId,
+      verificationToken: registration.verificationToken,
       fullName: registration.fullName,
-      presentation,
+      presentation: resolved.data,
+      isCancelled: registration.event.isCancelled,
     });
     return new Response(Buffer.from(pdf), {
       headers: {

@@ -14,6 +14,7 @@ import { validateRegistrationAnswers } from "@/lib/registration-validation";
 import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
 import { deliverRegistrationEmail } from "@/lib/email-lifecycle";
 import { createHash } from "node:crypto";
+import { createOpaqueTicketToken } from "@/lib/ticket-access";
 import { waitAtRegistrationTestBarrier } from "@/lib/registration-test-barrier";
 import {
   createRegistrationPresentation,
@@ -453,6 +454,8 @@ export async function POST(
         const registration = await tx.registration.create({
           data: {
             publicId: `EV-${crypto.randomUUID().toUpperCase()}`,
+            verificationToken: createOpaqueTicketToken(),
+            ticketDownloadToken: createOpaqueTicketToken(),
             eventId: event.id,
             ticketId: ticket.id,
             fullName,

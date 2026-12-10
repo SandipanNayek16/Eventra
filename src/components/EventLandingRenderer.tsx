@@ -2,7 +2,9 @@ import Link from "next/link";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import type { StructuredLandingSection } from "@/lib/landing-sections";
-import { structuredSectionSchema } from "@/lib/landing-sections";
+import { parseVideoUrl, structuredSectionSchema } from "@/lib/landing-sections";
+import EventGallery from "@/components/EventGallery";
+import VideoEmbed from "@/components/VideoEmbed";
 
 export type LandingTemplate = "editorial" | "poster" | "minimal";
 
@@ -119,6 +121,23 @@ function StructuredSectionContent({ section }: { section: StructuredLandingSecti
       {section.items.map((item) => <article key={item.id}>{safeImage(item.imageUrl) && <Image unoptimized loading="lazy" width={960} height={640} src={safeImage(item.imageUrl)!} alt={`${item.name || "Venue"}`} />}<h3>{item.name || "Venue"}</h3>{item.address && <p>{item.address}</p>}{item.instructions && <p>{item.instructions}</p>}{safeLink(item.mapUrl) && <a href={safeLink(item.mapUrl)!} target="_blank" rel="noreferrer">Open map ↗</a>}</article>)}
     </div>
   );
+  if (section.kind === "gallery") return (
+    <EventGallery images={section.items.map((item) => ({
+      id: item.id,
+      imageUrl: safeImage(item.imageUrl) ?? undefined,
+      altText: item.altText,
+      caption: item.caption,
+    }))} layout={section.galleryLayout} />
+  );
+  if (section.kind === "video") {
+    const item = section.items[0];
+    if (!item?.videoUrl || !parseVideoUrl(item.videoUrl))
+      return <p className="event-video-unavailable">The event team has not added a video yet.</p>;
+    return <div className="event-video-section">
+      <VideoEmbed videoUrl={item.videoUrl} title={item.caption || "Promotional video"} thumbnailUrl={safeImage(item.imageUrl) ?? undefined} />
+      {item.caption && <p className="event-video-caption">{item.caption}</p>}
+    </div>;
+  }
   return (
     <div className="landing-structured-items landing-contact-list">
       {section.items.map((item) => <article key={item.id}><h3>{item.name || "Event team"}</h3>{item.email && <a href={`mailto:${item.email}`}>{item.email}</a>}{item.phone && <a href={`tel:${item.phone.replace(/[^+\d]/g, "")}`}>{item.phone}</a>}{safeLink(item.website) && <a href={safeLink(item.website)!} target="_blank" rel="noreferrer">Website ↗</a>}</article>)}

@@ -4,27 +4,31 @@ Updated: 2026-12-10
 
 | Area | Status | Evidence / limitation |
 |---|---|---|
-| Marketing site and motion | Implemented | Responsive 3D hero, scroll story, typography and motion fallbacks. Route sweep captured desktop/mobile and intermediate sizes. |
-| Authentication and organizations | Implemented; local E2E tested | Hashed passwords, signed sessions, cross-organization access tests. Email verification/password reset are absent. |
-| Event creation and timezone | Implemented; locally tested | Event-local datetime parsing/storage and IANA timezone selector; DST cases have unit coverage. |
-| Dashboard and event management | Implemented; local E2E tested | Event CRUD, participant filters, paginated responses, CSV, and owner-scoped analytics with event-timezone trends, ticket distribution, capacity and date filters. |
-| Landing page builder | Implemented; local E2E tested | Three-panel builder, differentiated templates, shared public/preview renderer, drafts/history, keyboard reorder, curated typography, and typed schedule/speaker/sponsor/FAQ/highlights/venue/contact editors with section controls and item ordering. Single section-item images use existing media ownership and publication checks. |
-| Dynamic form builder | Implemented; local E2E tested | Nine field types, required validation, canonical identity roles, persisted snapshots and historical answers. Registration file-upload field is absent. |
-| Tickets, publishing and registration | Implemented; SQLite tested | Versioned presentation snapshots, stale-save protection, idempotent registration, atomic capacity reservations, and branded PDF/print tickets with an opaque QR verifier. PostgreSQL concurrency is not verified. |
-| Email and confirmation | Implemented; local SMTP capture verified | Resend integration plus bounded lifecycle/recovery; E2E writes generated `.eml` messages to loopback SMTP capture. External Resend delivery is not verified. |
-| Media security | Implemented locally; Cloudinary path not provider-verified | Decode/size/dimension checks, metadata-stripped WebP, authenticated Cloudinary assets, owner/public proxy access and local private-file authorization. |
-| Security and rate limiting | Local checks passed | Tenant-scoped media and event writes, malformed snapshot rejection, address/event/key recovery limits, IPv4/IPv6 trusted-address normalization. Hosted ingress behavior is not verified. |
-| Quality checks | V5 local checks passed | 63 unit tests, 9 E2E tests, lint, typecheck, clean install, optimized production build, Prisma validation, zero moderate-or-higher npm audit findings, and populated plus fresh nine-migration fixtures passed. |
-| Responsive review | Passed with limits | V5 route/viewport sweep passed; analytics and ticket screens have added desktop/mobile screenshots. This is not a full accessibility or device-lab audit. |
-| Reviewer demo | Implemented; local setup documented | `npm run db:seed` targets only `prisma/demo.db` and backs it up before schema synchronization; V4 seed completed after Prisma Client generation. |
-| Production deployment | Not deployed | Production build server smoke passed locally. No hosted database, hosting, Cloudinary or Resend configuration was available. |
+| Marketing site and motion | Implemented; locally reviewed | Responsive identity, R3F hero, GSAP scroll story, reduced-motion/mobile fallbacks, and motion-aware route sweeps. Not a physical-device GPU or Core Web Vitals certification. |
+| Authentication and organizations | Implemented; locally tested | Hashed passwords, signed sessions, tenant-scoped route checks, two-organization E2E. Email verification and password reset are absent. |
+| Event creation and timezone | Implemented; locally tested | Event-local dates, IANA timezones, DST-aware handling, CRUD, cancellation, publication and closed-registration paths. |
+| Dashboard and analytics | Implemented; locally tested | Event-scoped filters, event-timezone trend buckets, ticket distribution, capacity, CSV and accessible chart data table. Bounded to 100,000 registrations with truncation disclosure. |
+| Landing page builder | Implemented; locally E2E tested | Differentiated templates, three-panel editor, shared preview/public renderer, structured schedule/speaker/sponsor/FAQ/venue/contact sections, gallery/video, media ownership and publication snapshots. |
+| Dynamic registration form | Implemented; locally E2E tested | Nine field types, required identity roles, historical answer snapshots, text/number/date/checkbox constraints validated in preview, public form and server API. Private participant file upload is omitted. |
+| Tickets, publishing and registration | Implemented; locally tested | Atomic SQLite capacity reservation, idempotency, immutable presentation snapshots, distinct QR verification/confirmation/download tokens, cancellation states and branded Unicode PDF tickets. PostgreSQL behavior is unverified. |
+| Email and confirmation | Implemented; local SMTP capture verified | Confirmation and retry use the shared registration presentation resolver. External Resend/SMTP provider delivery is not verified. |
+| Event media | Implemented locally; provider path unverified | Gallery uploads reuse the owned media pipeline; local media is private by organization and public only through published references. Production uploads require configured Cloudinary credentials. |
+| Security and migrations | Local checks passed | Zod route validation, tenant isolation and rate limits, additive migration, historical populated fixture and isolated fresh migration checks. Hosted ingress remains unverified. |
+| Quality checks | V6 local checks passed | 72 unit tests, 9 E2E tests, lint, typecheck, production build, production smoke, Prisma validation, dependency audit, and 10-migration fixture check. Results and limits are in [TEST_RESULTS.md](docs/TEST_RESULTS.md). |
+| Responsive review | Browser checks passed; accessibility partial | Desktop/mobile screenshots and 121 route/viewport observations across 11 widths. A full WCAG/assistive-technology and device-lab audit was not performed. |
+| Reviewer demo | Local credentials, walkthrough and captioned recording ready | Reviewer seed targets only `prisma/demo.db`; V6 also includes a 3m27s silent capture from an isolated production build. |
+| Production deployment | Not deployed | No hosted database, hosting, trusted ingress, Cloudinary or Resend credentials were available. |
 
-## Remaining features
+## Intentionally unimplemented
 
-- Multiple image/video gallery.
-- Optional platform administrator.
-- Advanced custom min/max validation and participant file-upload fields.
-- PostgreSQL migration/data transfer, live provider verification and hosting.
-- Full WCAG/screen-reader, Lighthouse/Core Web Vitals and production load testing.
+- Platform administrator module.
+- Private participant file-upload fields. This remains intentionally omitted because it needs a separately verified private storage, authorization and cleanup lifecycle.
+- Email verification and password reset.
 
-See [assignment compliance](docs/ASSIGNMENT_COMPLIANCE.md), [V5 final audit](docs/V5_FINAL_RELEASE_AUDIT.md), and [test results](docs/TEST_RESULTS.md). The V3 audit disclosed that `prisma/dev.db` was reset during an earlier diagnostic and its former records could not be recovered. V5 did not modify or delete `dev.db`; use reviewer `demo.db` or recreate only the development data that is needed.
+## Submission blockers and limitations
+
+- Live deployment, PostgreSQL migration/concurrency, hosted proxy configuration, external provider verification, backup restore drill, full WCAG, Lighthouse/Core Web Vitals and production load tests remain outstanding.
+- The supplied 3m27s demo is captioned but has no voice-over; add spoken narration if the evaluator expects it.
+- No official hiring score is claimed.
+
+See [V6 final release audit](docs/V6_FINAL_RELEASE_AUDIT.md), [assignment compliance](docs/ASSIGNMENT_COMPLIANCE.md), and [test results](docs/TEST_RESULTS.md). The V3 audit disclosed that `prisma/dev.db` was reset during an earlier diagnostic and its former records could not be recovered. V6 verification used unique isolated test databases and did not modify or delete `prisma/dev.db` or `prisma/demo.db`.

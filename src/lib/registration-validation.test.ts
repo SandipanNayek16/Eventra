@@ -164,4 +164,85 @@ describe("registration answer validation", () => {
       }),
     ).toBe("Choose a valid option for sessions.");
   });
+
+  it("enforces configured text, number, date and checkbox bounds", () => {
+    const constrained: Field[] = [
+      {
+        ...fields[0],
+        minLength: 3,
+        maxLength: 12,
+      },
+      fields[1],
+      {
+        id: "age",
+        label: "Age",
+        type: "number",
+        required: false,
+        options: [],
+        identityRole: "none",
+        minValue: 18,
+        maxValue: 99,
+      },
+      {
+        id: "arrival",
+        label: "Arrival date",
+        type: "date",
+        required: false,
+        options: [],
+        identityRole: "none",
+        minDate: "2027-01-01",
+        maxDate: "2027-12-31",
+      },
+      {
+        ...fields[4],
+        minSelections: 1,
+        maxSelections: 1,
+      },
+    ];
+    const base = { email: "ada@example.test" };
+
+    expect(validateRegistrationAnswers(constrained, { ...base, name: "Al" })).toBe(
+      "Full name must contain at least 3 characters.",
+    );
+    expect(
+      validateRegistrationAnswers(constrained, { ...base, name: "Ada", age: "17" }),
+    ).toBe("Age must be at least 18.");
+    expect(
+      validateRegistrationAnswers(constrained, {
+        ...base,
+        name: "Ada",
+        age: "100",
+      }),
+    ).toBe("Age must be no more than 99.");
+    expect(
+      validateRegistrationAnswers(constrained, {
+        ...base,
+        name: "Ada",
+        arrival: "2026-12-31",
+      }),
+    ).toBe("Arrival date must be on or after 2027-01-01.");
+    expect(
+      validateRegistrationAnswers(constrained, {
+        ...base,
+        name: "Ada",
+        sessions: [],
+      }),
+    ).toBe("Select at least 1 options for sessions.");
+    expect(
+      validateRegistrationAnswers(constrained, {
+        ...base,
+        name: "Ada",
+        sessions: ["Talks", "Workshop"],
+      }),
+    ).toBe("Select no more than 1 options for sessions.");
+    expect(
+      validateRegistrationAnswers(constrained, {
+        ...base,
+        name: "Ada",
+        age: 36,
+        arrival: "2027-04-02",
+        sessions: ["Talks"],
+      }),
+    ).toBeNull();
+  });
 });

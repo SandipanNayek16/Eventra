@@ -49,6 +49,14 @@ const fieldBaseSchema = z.object({
     ]),
     required: z.boolean().default(false),
     options: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
+    minLength: z.number().int().min(0).max(5000).optional(),
+    maxLength: z.number().int().min(1).max(5000).optional(),
+    minValue: z.number().finite().min(-1_000_000_000).max(1_000_000_000).optional(),
+    maxValue: z.number().finite().min(-1_000_000_000).max(1_000_000_000).optional(),
+    minDate: z.string().date().optional(),
+    maxDate: z.string().date().optional(),
+    minSelections: z.number().int().min(0).max(30).optional(),
+    maxSelections: z.number().int().min(1).max(30).optional(),
   });
 
 export const fieldSchema = fieldBaseSchema
@@ -56,6 +64,57 @@ export const fieldSchema = fieldBaseSchema
     identityRole: z.enum(["name", "email", "phone", "none"]).default("none"),
   })
   .superRefine((field, context) => {
+    const addRuleIssue = (path: string, message: string) =>
+      context.addIssue({ code: "custom", path: [path], message });
+    if (
+      (field.minLength !== undefined || field.maxLength !== undefined) &&
+      !["text", "textarea"].includes(field.type)
+    )
+      addRuleIssue("minLength", "Text length rules only apply to text fields.");
+    if (
+      (field.minValue !== undefined || field.maxValue !== undefined) &&
+      field.type !== "number"
+    )
+      addRuleIssue("minValue", "Number range rules only apply to number fields.");
+    if (
+      (field.minDate !== undefined || field.maxDate !== undefined) &&
+      field.type !== "date"
+    )
+      addRuleIssue("minDate", "Date range rules only apply to date fields.");
+    if (
+      (field.minSelections !== undefined || field.maxSelections !== undefined) &&
+      field.type !== "checkbox"
+    )
+      addRuleIssue("minSelections", "Selection count rules only apply to multiple choice fields.");
+    if (
+      field.minLength !== undefined &&
+      field.maxLength !== undefined &&
+      field.minLength > field.maxLength
+    )
+      addRuleIssue("minLength", "Minimum text length cannot exceed the maximum.");
+    if (
+      field.minValue !== undefined &&
+      field.maxValue !== undefined &&
+      field.minValue > field.maxValue
+    )
+      addRuleIssue("minValue", "Minimum number cannot exceed the maximum.");
+    if (
+      field.minDate !== undefined &&
+      field.maxDate !== undefined &&
+      field.minDate > field.maxDate
+    )
+      addRuleIssue("minDate", "Earliest date cannot be after the latest date.");
+    if (
+      field.minSelections !== undefined &&
+      field.maxSelections !== undefined &&
+      field.minSelections > field.maxSelections
+    )
+      addRuleIssue("minSelections", "Minimum selections cannot exceed the maximum.");
+    if (
+      field.maxSelections !== undefined &&
+      field.maxSelections > field.options.length
+    )
+      addRuleIssue("maxSelections", "Maximum selections cannot exceed the available choices.");
     if (
       ["select", "radio", "checkbox"].includes(field.type) &&
       field.options.length === 0

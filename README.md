@@ -85,6 +85,7 @@ Suggested reviewer walkthrough: sign in as the reviewer; open the published Desi
 | `DATABASE_URL`                 | Yes         | Prisma SQLite connection, default `file:./dev.db`    |
 | `AUTH_SECRET`                  | Yes         | Random secret (32+ characters) for signed sessions   |
 | `NEXT_PUBLIC_APP_URL`          | Required for QR tickets | Canonical app URL; use HTTPS in production |
+| `EVENTRA_ALLOW_INSECURE_LOCAL_TICKETS` | Local production smoke only | Set to `1` only for loopback HTTP (`localhost` or `127.0.0.1`); never enable it for a hosted origin |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional    | Send registration confirmation emails through Resend |
 | `SMTP_URL`                      | Optional    | Use SMTP; locally point it at the loopback capture sandbox |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional | Store event banners and logos; required for uploads in production |
@@ -104,7 +105,7 @@ erDiagram
   Registration ||--o{ RegistrationAnswer : stores
 ```
 
-Events store structured page and form configuration as JSON. Ticket categories hold a capacity and an atomic sold counter. Events also keep an atomic registration counter so both event and category limits can be checked in a single write transaction. Registration answers retain typed JSON values and a form snapshot so historical responses remain readable. Additive SQLite migrations are tracked; inspect and baseline any database previously created with `db push` before switching it to migrations.
+Events store structured page and form configuration as JSON. Ticket categories hold a capacity and an atomic sold counter. Events also keep an atomic registration counter so both event and category limits can be checked in a single write transaction. Registration answers retain typed JSON values and a form snapshot so historical responses remain readable. Separate nullable QR-verification and private-ticket download tokens were added by an additive migration; historical rows receive missing tokens lazily on an authorized confirmation visit. Additive SQLite migrations are tracked; inspect and baseline any database previously created with `db push` before switching it to migrations.
 
 ## Product assumptions
 
@@ -112,7 +113,7 @@ Events store structured page and form configuration as JSON. Ticket categories h
 - One completed registration reserves one place. Event-wide and per-category capacity limits both apply.
 - Event dates and analytics buckets use the event's selected IANA timezone.
 - Publishing snapshots page, form and ticket presentation. Capacity and registration availability remain live operational data.
-- The QR ticket reference is a random bearer-style capability. Anyone holding it can view ticket details and verify validity, so attendees should keep it private.
+- The QR carries a random verification-only token and returns validity without attendee details. Confirmation and ticket download use separate private tokens; none can be exchanged for the others.
 - Each account belongs to one organization. Organization members can manage only that organization's records.
 
 ## Security and tenant model
@@ -128,8 +129,11 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - Curated, self-hosted typography choices with independent heading/body fonts and weight controls; builder preview and public event share the same renderer.
 - Publish/unpublish and close registration; readable unique public slugs.
 - Event cancellation, private page preview, safe deletion for events with no registrations, dashboard past/upcoming groups.
-- Public event registration and registration ID confirmation.
-- Branded downloadable/printable QR tickets built from the registration-time snapshot; the QR only contains a random registration reference and the verifier reveals validity without attendee details.
+- Public event registration, private confirmation, and separate downloadable ticket authorization.
+- Branded Unicode PDF and printable QR tickets built from the registration-time snapshot. QR verification returns validity only; independent random tokens authorize confirmation and PDF access.
+- Registration field rules for text length, number ranges, date ranges and checkbox selection counts, enforced in the builder preview, public form and server API.
+- Event photo galleries with owned-image uploads, captions, alternative text, reorder/remove controls, masonry/grid/filmstrip layouts and an accessible keyboard/mobile lightbox.
+- Promotional video sections with allowlisted YouTube/Vimeo URL validation, editable thumbnails/captions, click-to-load embeds and no sound autoplay.
 - Organization-scoped registration analytics: date filters, event-timezone trend buckets, ticket mix, capacity/remaining-seat metrics and recent activity.
 - Participant search and ticket filter, paginated answer details, protected email retry, and streamed CSV export.
 - Responsive marketing, dashboard and attendee interfaces with reduced-motion support.
@@ -143,16 +147,15 @@ Passwords are bcrypt hashed. A seven-day signed JWT is stored in an HttpOnly, Sa
 - For local email capture, run `npm run email:sandbox` and set `SMTP_URL=smtp://127.0.0.1:2525` plus `EMAIL_FROM=EVENTRA Sandbox <events@eventra.test>` in `.env`. Captured `.eml` messages are stored under ignored `work/email-captures/`; this sandbox does not deliver externally.
 - Draft media is private. Public authorization follows current published references; unpublishing removes EVENTRA's public authorization. Previously downloaded copies cannot be recalled, and external caches outside EVENTRA's control may persist.
 - The page/form builder supports drag-and-drop and accessible keyboard reorder controls.
-- Multi-image galleries, supported promotional video embeds, and a platform-administrator role are not implemented. Structured sections support a single image per item, not an event-wide gallery.
-- Advanced custom min/max validation rules and participant file uploads are not implemented.
+- A platform-administrator role and private participant file-upload field are not implemented.
 - No organization email verification/password reset or platform admin is included.
-- A QR ticket download is available through the confirmation page. Its registration ID is a bearer-style capability; do not publish or log it. The confirmation page and PDF route use no-store/no-referrer protections.
+- QR verification, confirmation-page access and PDF download each use separate high-entropy tokens. Historical registrations receive missing tokens lazily when accessed through the authorized confirmation route. Protect private confirmation/download tokens and avoid logging them; responses use no-store/no-referrer protections.
 - Analytics only report registrations retained in the configured database. The chart bounds a range to 100,000 rows and explicitly labels truncation; it is not a warehouse/reporting system.
 - SMTP delivery cannot guarantee exactly-once delivery after an ambiguous acknowledgement; Resend retries use its idempotency key, but live external delivery is not verified.
 - Rate limits use hashed database buckets and per-email/account limits. Protected production routes fail closed unless ingress configuration supplies a trusted, single-address header. Block direct origin access and configure `TRUSTED_PROXY_IP_HEADER` before production traffic.
 - Production deployment is not configured or claimed. A PostgreSQL schema/migration, data transfer, provider verification, and concurrency validation are still required before multi-instance hosting.
 
-See [docs/V5_FINAL_RELEASE_AUDIT.md](docs/V5_FINAL_RELEASE_AUDIT.md), [docs/INDEPENDENT_AUDIT_REMEDIATION.md](docs/INDEPENDENT_AUDIT_REMEDIATION.md), and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for evidence and remaining work.
+See [docs/V6_FINAL_RELEASE_AUDIT.md](docs/V6_FINAL_RELEASE_AUDIT.md), [docs/INDEPENDENT_AUDIT_REMEDIATION.md](docs/INDEPENDENT_AUDIT_REMEDIATION.md), and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for evidence and remaining work. The captioned 3–5 minute demo capture is checked in at [`docs/demo/eventra-demo-v6.webm`](docs/demo/eventra-demo-v6.webm); the assignment has not been submitted and no official hiring score is claimed.
 
 ## Quality commands
 
@@ -165,6 +168,23 @@ npm run test:e2e
 ```
 
 The Playwright suite creates a uniquely named, exclusive E2E database per run and never resets shared `dev.db`, `demo.db`, or `test.db`. It expects the loopback SMTP capture service on `127.0.0.1:2525`; start it with `npm run email:sandbox` before `npm run test:e2e`. Install Chromium once with `npx playwright install chromium`. See [docs/TESTING.md](docs/TESTING.md) and [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+### Local production-build smoke
+
+The production smoke creates its own uniquely named SQLite database, applies migrations, starts a loopback-only `next start`, and stops that server when complete. It exercises signup, publishing, public registration, local SMTP capture, confirmation, ticket PDF/QR authorization and analytics. It does not use the reviewer seed or shared development/demo database. Build with the same local canonical origin used by the smoke script:
+
+```powershell
+$env:NEXT_PUBLIC_APP_URL = "http://127.0.0.1:3200"
+npm run build
+# In a second terminal, start the loopback email capture service:
+npm run email:sandbox
+# Then run the isolated smoke:
+npm run smoke:production
+```
+
+The loopback exception is enabled only by the smoke process itself. A hosted production URL must use HTTPS. Local production mode does not support media uploads without Cloudinary credentials; local development upload behavior has separate E2E coverage.
+
+For a captioned local product walkthrough, keep the SMTP capture service running and run `npm run demo:record` after the same production build. It creates a new isolated SQLite database, records the main dashboard, builder, public registration, ticket and analytics path, saves the WebM at `docs/demo/eventra-demo-v6.webm`, and saves the sample ticket under `outputs/eventra-demo-v6/`. The supplied V6 capture is silent and 3 minutes 27 seconds long. It is a local product capture, not a hosted deployment or external email demonstration.
 
 ## Deployment
 

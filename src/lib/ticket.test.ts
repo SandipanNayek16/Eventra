@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { renderRegistrationTicket, ticketQrDataUrl, verificationUrl } from "./ticket";
 
-const publicId = "EV-00000000-0000-4000-8000-000000000000";
+const confirmationToken = "EV-00000000-0000-4000-8000-000000000000";
+const verificationToken = "v".repeat(43);
 const presentation = {
   eventName: "Field Notes Assembly",
   eventSlug: "field-notes-assembly",
@@ -21,30 +22,76 @@ const presentation = {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("registration ticket", () => {
-  it("encodes an opaque verification URL without attendee details", async () => {
+  it("encodes an independent opaque verification URL without attendee details", async () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://eventra.example");
-    const url = verificationUrl(publicId);
-    expect(url).toBe(`https://eventra.example/api/tickets/verify/${publicId}`);
+    vi.stubEnv("NODE_ENV", "production");
+    const url = verificationUrl(verificationToken);
+    expect(url).toBe("https://eventra.example/api/tickets/verify/" + verificationToken);
+    expect(url).not.toContain(confirmationToken);
     expect(url).not.toContain("Ada");
-    expect(await ticketQrDataUrl(publicId)).toMatch(/^data:image\/png;base64,/);
+    expect(await ticketQrDataUrl(verificationToken)).toMatch(/^data:image\/png;base64,/);
+    expect(() => verificationUrl(confirmationToken)).toThrow("token is invalid");
   });
 
-  it("generates a readable single-page PDF from immutable presentation data", async () => {
+  it("supports loopback URLs in development and an explicit production-only exception", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://localhost:3000/");
+    vi.stubEnv("NODE_ENV", "development");
+    expect(verificationUrl(verificationToken)).toMatch(/^http:\/\/localhost:3000\//);
+
+    vi.stubEnv("NODE_ENV", "production");
+    expect(() => verificationUrl(verificationToken)).toThrow("loopback ticket-test exception");
+    vi.stubEnv("EVENTRA_ALLOW_INSECURE_LOCAL_TICKETS", "1");
+    expect(verificationUrl(verificationToken)).toMatch(/^http:\/\/localhost:3000\//);
+  });
+
+  it("requires HTTPS for external production URLs and rejects noncanonical origins", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://eventra.example");
+    expect(() => verificationUrl(verificationToken)).toThrow("must use HTTPS");
+
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://eventra.example/events");
+    expect(() => verificationUrl(verificationToken)).toThrow("canonical origin");
+
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://eventra.example/?next=attacker");
+    expect(() => verificationUrl(verificationToken)).toThrow("canonical origin");
+
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
+    expect(() => verificationUrl(verificationToken)).toThrow("not configured");
+  });
+
+  it("renders English, Bengali, Hindi, accented and long text into a bounded single-page PDF", async () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://eventra.example");
+    vi.stubEnv("NODE_ENV", "production");
+    const longPresentation = {
+      ...presentation,
+      eventName: "অনেক দীর্ঘ অনুষ্ঠান — Field Notes Assembly · " + "A".repeat(140),
+      ticketName: "सामान्य प्रवेश " + "Premium admission ".repeat(8),
+      venue: "Café de l'Étoile · কলকাতা · " + "North Hall ".repeat(30),
+    };
     const bytes = await renderRegistrationTicket({
-      publicId,
-      fullName: "Ada Lovelace",
-      presentation,
+      verificationToken,
+      publicId: confirmationToken,
+      fullName: "ঋতুপর্ণা সেন · हिन्दी · José García",
+      presentation: longPresentation,
     });
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getPageCount()).toBe(1);
-    expect(pdf.getTitle()).toContain("Field Notes Assembly");
+    expect(pdf.getTitle()).toContain("অনেক দীর্ঘ অনুষ্ঠান");
+    expect(pdf.getSubject()).toContain("ঋতুপর্ণা সেন · हिन्दी · José García");
     expect(Buffer.from(bytes).subarray(0, 4).toString("ascii")).toBe("%PDF");
+    expect(pdf.getPages()[0].getWidth()).toBe(720);
+    expect(pdf.getPages()[0].getHeight()).toBe(340);
   });
 
-  it("requires a canonical URL and HTTPS in production", () => {
-    vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://eventra.example");
-    vi.stubEnv("NODE_ENV", "production");
-    expect(() => verificationUrl(publicId)).toThrow("must use HTTPS");
+  it("marks a cancelled event on the ticket itself", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://eventra.example");
+    const bytes = await renderRegistrationTicket({
+      verificationToken,
+      publicId: confirmationToken,
+      fullName: "Ada Lovelace",
+      presentation,
+      isCancelled: true,
+    });
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
   });
 });

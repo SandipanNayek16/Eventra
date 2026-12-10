@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   eventSchema,
+  fieldSchema,
   migrateLegacyFormConfig,
   registrationFormSchema,
 } from "./validation";
@@ -112,6 +113,56 @@ describe("event and registration form configuration validation", () => {
           identityRole: "none",
         },
       ]).success,
+    ).toBe(false);
+  });
+
+  it("rejects contradictory or mismatched custom field rules", () => {
+    const textField = {
+      id: "bio",
+      label: "Short introduction",
+      type: "text",
+      required: false,
+      options: [],
+      identityRole: "none",
+    };
+    expect(
+      fieldSchema.safeParse({ ...textField, minLength: 12, maxLength: 4 }).success,
+    ).toBe(false);
+    expect(
+      fieldSchema.safeParse({ ...textField, minValue: 0 }).success,
+    ).toBe(false);
+    expect(
+      fieldSchema.safeParse({
+        ...textField,
+        type: "number",
+        minValue: 20,
+        maxValue: 10,
+      }).success,
+    ).toBe(false);
+    expect(
+      fieldSchema.safeParse({
+        ...textField,
+        type: "date",
+        minDate: "2027-12-31",
+        maxDate: "2027-01-01",
+      }).success,
+    ).toBe(false);
+    expect(
+      fieldSchema.safeParse({
+        ...textField,
+        type: "checkbox",
+        options: ["Talks", "Workshop"],
+        minSelections: 2,
+        maxSelections: 1,
+      }).success,
+    ).toBe(false);
+    expect(
+      fieldSchema.safeParse({
+        ...textField,
+        type: "checkbox",
+        options: ["Talks"],
+        maxSelections: 2,
+      }).success,
     ).toBe(false);
   });
 

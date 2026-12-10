@@ -82,6 +82,23 @@ export type RegistrationPresentation = z.infer<
   typeof registrationPresentationSchema
 >;
 
+/**
+ * A null snapshot is the only legacy case. Its fallback must be derived from
+ * the event's published snapshot, never from mutable draft fields.
+ */
+export function resolveRegistrationPresentation(
+  snapshot: unknown,
+  legacyPublishedPresentation: unknown,
+) {
+  const legacy = snapshot === null || snapshot === undefined;
+  const parsed = registrationPresentationSchema.safeParse(
+    legacy ? legacyPublishedPresentation : snapshot,
+  );
+  return parsed.success
+    ? { ok: true as const, data: parsed.data, legacy }
+    : { ok: false as const, legacy };
+}
+
 export function createRegistrationPresentation(
   value: unknown,
   eventSlug: string,

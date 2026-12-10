@@ -33,6 +33,14 @@ type Field = {
   required: boolean;
   options: string[];
   identityRole?: "name" | "email" | "phone" | "none";
+  minLength?: number;
+  maxLength?: number;
+  minValue?: number;
+  maxValue?: number;
+  minDate?: string;
+  maxDate?: string;
+  minSelections?: number;
+  maxSelections?: number;
 };
 type Ticket = { id?: string; name: string; capacity: number; sold?: number };
 type DateTimeKey =

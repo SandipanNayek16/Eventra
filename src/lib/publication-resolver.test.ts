@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { resolvePublishedPresentation } from "./publication";
+import {
+  resolvePublishedPresentation,
+  resolveRegistrationPresentation,
+} from "./publication";
 
 const legacy = {
   name: "Legacy Conference",
@@ -37,5 +40,37 @@ describe("published presentation policy", () => {
 
   it("rejects a malformed present snapshot instead of falling back to live data", () => {
     expect(resolvePublishedPresentation({ ...legacy, startsAt: "yesterday" }, legacy)).toMatchObject({ ok: false, legacy: false });
+  });
+
+  it("uses preserved published values only when a registration snapshot is missing", () => {
+    const registration = {
+      eventName: "Published name",
+      eventSlug: "published-name",
+      publishedRevision: 2,
+      startsAt: "2027-04-12T16:00:00.000Z",
+      endsAt: "2027-04-12T18:00:00.000Z",
+      timeZone: "Asia/Kolkata",
+      venue: "Published venue",
+      bannerUrl: null,
+      organizerName: "Eventra",
+      organizerEmail: "events@example.test",
+      organizerPhone: "",
+      ticketName: "Published pass",
+    };
+    const draft = { ...registration, eventName: "Private draft value", ticketName: "Draft pass" };
+    expect(resolveRegistrationPresentation(null, registration)).toMatchObject({
+      ok: true,
+      legacy: true,
+      data: { eventName: "Published name", ticketName: "Published pass" },
+    });
+    expect(resolveRegistrationPresentation(registration, draft)).toMatchObject({
+      ok: true,
+      legacy: false,
+      data: { eventName: "Published name", ticketName: "Published pass" },
+    });
+    expect(resolveRegistrationPresentation({ ...registration, eventName: 4 }, draft)).toMatchObject({
+      ok: false,
+      legacy: false,
+    });
   });
 });

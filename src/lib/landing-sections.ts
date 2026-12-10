@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const sectionKinds = ["schedule", "speakers", "sponsors", "faqs", "highlights", "venue", "contact"] as const;
+export const sectionKinds = ["schedule", "speakers", "sponsors", "faqs", "highlights", "venue", "contact", "gallery", "video"] as const;
 export type LandingSectionKind = (typeof sectionKinds)[number];
 export type LandingSectionItem = {
   id: string;
@@ -15,6 +15,9 @@ export type LandingSectionItem = {
   organization?: string;
   biography?: string;
   imageUrl?: string;
+  altText?: string;
+  caption?: string;
+  videoUrl?: string;
   socialUrl?: string;
   logoUrl?: string;
   website?: string;
@@ -34,6 +37,36 @@ const url = z.string().url().max(1000).refine((value) => {
   catch { return false; }
 });
 const safeUrl = url.optional().or(z.literal(""));
+export type SafeVideoSource = { provider: "youtube" | "vimeo"; id: string; embedUrl: string };
+
+export function parseVideoUrl(value: string): SafeVideoSource | null {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+    const host = url.hostname.toLowerCase();
+    let youtubeId: string | null = null;
+    let vimeoId: string | null = null;
+    if (["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"].includes(host)) {
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (url.pathname === "/watch") youtubeId = url.searchParams.get("v");
+      else if (["embed", "shorts", "live"].includes(parts[0] ?? "")) youtubeId = parts[1] ?? null;
+    } else if (host === "youtu.be" || host === "www.youtu.be") {
+      youtubeId = url.pathname.split("/").filter(Boolean)[0] ?? null;
+    } else if (["vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(host)) {
+      const parts = url.pathname.split("/").filter(Boolean);
+      vimeoId = host === "player.vimeo.com" && parts[0] === "video" ? parts[1] ?? null : parts[0] ?? null;
+    }
+    if (youtubeId && /^[A-Za-z0-9_-]{11}$/.test(youtubeId))
+      return { provider: "youtube", id: youtubeId, embedUrl: `https://www.youtube-nocookie.com/embed/${youtubeId}?rel=0` };
+    if (vimeoId && /^\d{6,12}$/.test(vimeoId))
+      return { provider: "vimeo", id: vimeoId, embedUrl: `https://player.vimeo.com/video/${vimeoId}?dnt=1` };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const safeVideoUrl = z.string().max(1000).refine((value) => parseVideoUrl(value) !== null, "Use a valid YouTube or Vimeo URL.").optional().or(z.literal(""));
 const optionalMedia = z.union([
   url,
   z.string().regex(/^\/api\/media\/[a-z0-9]{25}$/),
@@ -45,7 +78,8 @@ const itemSchema = z.object({
   startTime: optionalText(40), endTime: optionalText(40),
   speaker: optionalText(160), description: optionalText(), stage: optionalText(160),
   designation: optionalText(160), organization: optionalText(160), biography: optionalText(),
-  imageUrl: optionalMedia, socialUrl: safeUrl, logoUrl: optionalMedia,
+  imageUrl: optionalMedia, altText: optionalText(240), caption: optionalText(500), videoUrl: safeVideoUrl,
+  socialUrl: safeUrl, logoUrl: optionalMedia,
   website: safeUrl, tier: optionalText(100), question: optionalText(240), answer: optionalText(),
   address: optionalText(500), mapUrl: safeUrl, instructions: optionalText(),
   email: z.string().email().max(320).optional().or(z.literal("")),
@@ -58,11 +92,14 @@ export const structuredSectionSchema = z.object({
   alignment: z.enum(["left", "center", "right"]).default("left"),
   background: z.enum(["default", "dark", "light", "accent"]).default("default"),
   spacing: z.enum(["compact", "comfortable", "spacious"]).default("comfortable"),
+  galleryLayout: z.enum(["masonry", "grid", "filmstrip"]).default("masonry"),
   visible: z.boolean().default(true),
 }).strict().superRefine((section, context) => {
   const ids = section.items.map((item) => item.id);
   if (new Set(ids).size !== ids.length)
     context.addIssue({ code: "custom", path: ["items"], message: "Structured item IDs must be unique." });
+  if (section.kind === "video" && section.items.length > 1)
+    context.addIssue({ code: "custom", path: ["items"], message: "A promotional video section supports one video." });
 });
 
 export type StructuredLandingSection = z.infer<typeof structuredSectionSchema>;
@@ -99,6 +136,16 @@ export const sectionFields: Record<LandingSectionKind, Array<{ key: keyof Landin
     { key: "name", label: "Organizer name" }, { key: "email", label: "Email" },
     { key: "phone", label: "Phone" }, { key: "website", label: "Website" },
   ],
+  gallery: [
+    { key: "imageUrl", label: "Gallery image", media: true },
+    { key: "altText", label: "Alternative text" },
+    { key: "caption", label: "Caption", multiline: true },
+  ],
+  video: [
+    { key: "videoUrl", label: "YouTube or Vimeo URL" },
+    { key: "imageUrl", label: "Thumbnail image", media: true },
+    { key: "caption", label: "Video caption", multiline: true },
+  ],
 };
 
 export function inferSectionKind(name: string): LandingSectionKind | null {
@@ -110,6 +157,8 @@ export function inferSectionKind(name: string): LandingSectionKind | null {
   if (value.includes("highlight")) return "highlights";
   if (value.includes("venue") || value.includes("location")) return "venue";
   if (value.includes("contact")) return "contact";
+  if (value.includes("gallery") || value.includes("photos") || value.includes("photography")) return "gallery";
+  if (value.includes("video") || value.includes("film")) return "video";
   return null;
 }
 

@@ -106,6 +106,8 @@ model TicketCategory {
 model Registration {
   id                     String               @id @default(cuid())
   publicId               String               @unique
+  verificationToken      String?              @unique
+  ticketDownloadToken    String?              @unique
   eventId                String
   event                  Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
   ticketId               String

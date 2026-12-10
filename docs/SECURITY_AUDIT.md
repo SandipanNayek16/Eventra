@@ -1,52 +1,51 @@
-# EVENTRA security audit
+# EVENTRA V6 security review
 
-**Scope:** source review plus local API/browser checks. This is not a penetration test against a hosted service. See [remediation evidence](INDEPENDENT_AUDIT_REMEDIATION.md).
+**Scope:** source review and local API/browser checks. This is not an external penetration test or hosted-service certification. See [test evidence](TEST_RESULTS.md) and [prior remediation notes](INDEPENDENT_AUDIT_REMEDIATION.md).
 
 ## Authentication and tenant isolation
 
-- Passwords are bcrypt hashed; signed sessions use HttpOnly, SameSite cookies and production Secure settings. Secret strength is checked before account creation.
-- Organizer APIs scope event/registration queries to the authenticated organization. E2E creates two organizations and verifies cross-tenant event and participant operations are denied.
-- Cookie-authenticated mutation routes enforce browser Origin checks. Forwarded host/proxy assumptions still require validation at the selected deployment ingress.
-- No email verification or password reset is implemented.
+- Passwords are bcrypt hashed. Signed sessions use HttpOnly, SameSite cookies and production Secure settings; the signing secret is server-only and strength-checked.
+- Authenticated organizer routes resolve the session, validate request inputs, and scope event, registration, media and analytics access by organization.
+- E2E creates two organizations and checks that cross-tenant event and participant operations are denied. Cookie-authenticated mutation routes check browser Origin.
+- No email verification or password reset is implemented. Hosted origin/proxy assumptions still need validation at the chosen ingress.
 
-## Input and registration integrity
+## Input validation and registration integrity
 
-- Event, ticket, form and registration values receive server-side validation, including stable IDs, choice options, identity role/type compatibility, payload limits, and date windows.
-- Public event reads use an explicit DTO. New registration responses do not expose attendee email, phone or dynamic answers.
-- Conditional capacity updates run inside the registration transaction. Idempotency keys bind to canonical request fingerprints and replay committed results before new-registration availability checks.
-- Historical answer values and form snapshots are retained; participant lists are paginated and CSV fields are escaped/formula-neutralized.
-- E2E exercises two-organization isolation, malformed submissions and concurrent final-seat reservations on SQLite. PostgreSQL concurrency was not run.
+- Zod validates API request bodies and route identifiers before reading or mutating records. Dynamic forms validate supported field schemas, identity-role compatibility, option values, payload limits and configured custom constraints.
+- Public registration enforces required fields and custom text length, number range, date range and checkbox selection count constraints on the client and server.
+- Conditional event/category capacity updates and registration insertion are within a database transaction. Idempotency keys bind to canonical request fingerprints and replay committed results safely.
+- Historical answer values and their submitted form snapshot are retained, independent of later form edits. CSV pages data, quotes values and neutralizes spreadsheet formula prefixes.
+- Two-tenant isolation and final-seat contention passed against SQLite. PostgreSQL and multi-instance behavior were not tested.
 
-## Media, email and privacy
+## Ticket credential separation and privacy
 
-- Upload route requires authentication, bounds multipart reads, decodes JPEG/PNG/WebP content, rejects SVG/animated content, checks dimensions and total pixel count, then re-encodes metadata-stripped WebP. Production Cloudinary storage is coded but not configured or verified.
-- Media records are organization-owned. The media proxy permits owners or assets referenced in the active published presentation, validates short-lived Cloudinary URLs, caps bytes, disallows redirects, and sends `no-store`. Local media E2E passed; live provider behavior remains unverified.
-- Structured landing-page image references are included in ownership validation and publication media references. A failed media-record insert triggers an owner-scoped Cloudinary destroy attempt; cleanup failures are logged without credentials or provider URLs. Orphaned remote assets still require provider-side inventory/reconciliation because cleanup cannot be guaranteed after a provider/database outage.
-- Safe orphan reconciliation is an operator-run, dry-run-first process: inventory only assets under the exact `eventra/<organizationId>` prefix, apply a grace period, compare each `public_id` with `MediaAsset` rows, and require explicit review before deleting unreferenced assets. The repository does not run an automatic remote sweep.
-- Confirmation pages set no-index/no-store/referrer protections and expose minimal attendee data. The opaque UUID reference is bearer-like; avoid logging it in future analytics/observability integrations.
-- Ticket PDFs use immutable registration presentation and private no-store responses. The QR contains only the opaque public reference; the public verifier returns `{ valid: true|false }` without attendee PII and is rate limited. The reference acts as a bearer capability for confirmation/download; protect it from sharing and logs.
-- Email values are escaped; SMTP/Resend operations have a total local deadline and protected retries. SMTP cannot guarantee exactly-once delivery after ambiguous acknowledgement failures. Resend delivery, provider webhooks, bounce handling and production idempotency were not tested.
+- Each registration has independent high-entropy nullable `verificationToken` and `ticketDownloadToken` values plus the private confirmation reference. The tokens are generated lazily for historical rows on authorized access; the migration is additive and preserves existing registrations.
+- The QR contains only the verification token. Its rate-limited endpoint returns validity/cancelled state without attendee PII. Possession of that token does not grant confirmation or PDF download access.
+- Confirmation uses its own opaque reference. The PDF route additionally requires the separate download token. Responses use no-store and referrer protections. Avoid logging any of these credentials.
+- The shared registration-presentation resolver uses a valid stored snapshot, documented legacy fallback only when no snapshot exists, and a controlled failure when an existing snapshot is malformed. It does not substitute private draft details.
+- Cancellation invalidates ticket verification. Authorized historical registration details remain readable and ticket states reflect cancellation.
 
-## Rate limits and database
+## Files and media
 
-- Atomic hashed rate-limit buckets and account/email limits are stored in the configured database. Client-supplied forwarding headers are ignored by default; only an explicitly configured trusted single-address header is considered. Verify the ingress overwrites that header before enabling it.
-- Production protected actions now fail closed if the configured trusted address is missing; registration applies event-wide limits before per-email limits. Database availability remains required for database-backed limits.
-- Current schema and migrations target SQLite. A populated historical fixture passed and all 9 migrations applied to a separate fresh isolated SQLite database; PostgreSQL migration, pooling and deployed isolation checks remain outstanding.
-- `npm audit --audit-level=moderate` reported zero vulnerabilities; Prisma validation passed.
-- A Content Security Policy and a complete hosted security test have not been completed.
+- Event image uploads require authentication, bound multipart reads, decode JPEG/PNG/WebP content, reject SVG/animated content, validate dimensions/pixel counts and re-encode metadata-stripped WebP.
+- Gallery images reuse the existing organization-owned media pipeline. Draft references are private; public media access follows current validated published references. Public-page gallery images lazy-load. Production Cloudinary operations are coded but not provider-verified.
+- Gallery lightbox uses keyboard controls, focus handling and mobile swipe. Video sections validate fixed YouTube/Vimeo host formats and embed IDs; no arbitrary iframe HTML is accepted. Embeds load only after user activation.
+- Private participant file uploads are not implemented. Do not use public event-image routes for attendee documents.
+- A failed media database insert triggers a scoped Cloudinary cleanup attempt. Remote orphan cleanup cannot be guaranteed through provider/database outages and remains operator reviewed.
 
-## V4 release notes
+## Email, rate limits and database
 
-Published media authorization follows validated publication snapshots rather than mutable draft event URLs. New media uploads are decoded and normalized before storage; organization ownership is checked when event and profile media are saved. Recovery APIs are rate-limited with trusted production ingress requirements. SMTP transport timeouts and a local-only capture sandbox are available. E2E covers media privacy, key rotation limits, tenant isolation, lost-response recovery, and final-seat capacity contention. See [the detailed V4 audit](V4_FINAL_RELEASE_AUDIT.md) for evidence and disclosure of the earlier development DB reset incident.
+- Email content is escaped. Confirmation/retry uses the same immutable registration presentation snapshot. SMTP operations have bounded execution, but standard SMTP cannot guarantee exactly-once delivery after ambiguous acknowledgements. External Resend, provider webhooks and bounce handling are not verified.
+- Rate limit buckets are hashed and persisted. Client forwarding headers are ignored unless a trusted single-address header is configured; protected production routes fail closed when trusted ingress identity is missing.
+- `TRUSTED_PROXY_IP_HEADER` must only be enabled if ingress overwrites the configured header and blocks direct origin access. Hosted behavior has not been checked.
+- SQLite migrations include the V6 additive ticket-token migration. Populated historical fixture and fresh isolated 10-migration fixture passed. PostgreSQL migration, pooling and deployed isolation checks remain outstanding.
+- `npm audit --audit-level=moderate` reported zero vulnerabilities; Prisma schema validation passed.
 
-## V5 release notes
+## Known security limitations
 
-Media response streaming now enforces the byte cap while reading and cancels oversized streams; remote media created before a failed asset-record insert receives a scoped cleanup attempt. Structured section images join the same ownership and publication rules as event banners. A downloadable QR ticket and real tenant-scoped analytics have dedicated privacy, range, and isolation tests. `NEXT_PUBLIC_APP_URL` must be canonical (HTTPS in production) for ticket QR generation.
+- No hosted deployment, trusted-ingress review, external provider verification, PostgreSQL concurrency test, restore drill, independent penetration test or formal threat model was performed.
+- A Content Security Policy and full WCAG/assistive-technology audit remain incomplete.
+- Platform administrator and private participant uploads are not implemented. Organization deactivation and administrative moderation are therefore absent.
+- Demo credentials are fictional and for local review only; never reuse them in production.
 
-## Before production
-
-1. Select and validate the database/hosting architecture; migrate a safe copy and rerun isolation/concurrency tests.
-2. Configure trusted ingress, HTTPS, secrets, durable media and Resend in a secret manager.
-3. Verify provider sends/retries and operational recovery with real test credentials.
-4. Define backups/restore, monitoring, retention, and incident procedures.
-5. Add and test CSP; complete hosted security, WCAG and performance review.
+See [V6 final release audit](V6_FINAL_RELEASE_AUDIT.md) for full release status. Earlier V3/V4/V5 audits are preserved as historical records.

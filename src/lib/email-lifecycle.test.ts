@@ -24,21 +24,36 @@ const registration = {
   email: "attendee@example.test",
   fullName: "Ada Lovelace",
   publicId: "EV-00000000-0000-4000-8000-000000000000",
+  ticketId: "ticket-1",
   presentationSnapshot: null,
   emailAttemptCount: 1,
   event: {
-    name: "Field Notes",
     slug: "field-notes",
-    startsAt: new Date("2027-05-10T15:00:00.000Z"),
-    endsAt: new Date("2027-05-10T18:00:00.000Z"),
-    venue: "North Hall",
-    timeZone: "Asia/Kolkata",
-    organizerName: "North Studio",
-    organizerEmail: "host@example.test",
-    organizerPhone: "",
     publishedRevision: 1,
+    publishedEventConfig: {
+      name: "Field Notes",
+      description: "",
+      category: "Community",
+      venue: "North Hall",
+      mode: "In person",
+      organizerName: "North Studio",
+      organizerEmail: "host@example.test",
+      organizerPhone: "",
+      organizationName: "North Studio",
+      organizationLogoUrl: null,
+      startsAt: "2027-05-10T15:00:00.000Z",
+      endsAt: "2027-05-10T18:00:00.000Z",
+      timeZone: "Asia/Kolkata",
+      registrationOpens: null,
+      registrationCloses: null,
+      bannerUrl: null,
+      logoUrl: null,
+      themeColor: "#b8fc68",
+      pageConfig: {},
+      formConfig: [],
+      tickets: [{ id: "ticket-1", name: "General" }],
+    },
   },
-  ticket: { name: "General" },
 };
 
 beforeEach(() => {
@@ -75,6 +90,28 @@ describe("registration email lifecycle", () => {
     }));
     expect(claim.data.emailAttemptCount).toEqual({ increment: 1 });
     expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("does not replace malformed saved registration details with draft event data", async () => {
+    db.registration.findUnique.mockResolvedValueOnce({
+      ...registration,
+      presentationSnapshot: { eventName: "Malformed stored snapshot" },
+      event: {
+        ...registration.event,
+        publishedEventConfig: {
+          ...registration.event.publishedEventConfig,
+          name: "Private draft title",
+        },
+      },
+    });
+    const result = await deliverRegistrationEmail(registration.id);
+    expect(result).toMatchObject({ status: "failed" });
+    expect(send).not.toHaveBeenCalled();
+    expect(db.registration.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ emailStatus: "failed" }),
+      }),
+    );
   });
 
   it("does not send a duplicate when another worker already owns the lease", async () => {

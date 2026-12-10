@@ -1,7 +1,10 @@
 import { db } from "@/lib/db";
 import { sendRegistrationConfirmation } from "@/lib/email";
 import { withSqliteWriteQueue } from "@/lib/sqlite-write-queue";
-import { registrationPresentationSchema } from "@/lib/publication";
+import {
+  createRegistrationPresentation,
+  resolveRegistrationPresentation,
+} from "@/lib/publication";
 
 const maxAttempts = 5;
 const leaseMilliseconds = 90_000;
@@ -107,42 +110,36 @@ export async function deliverRegistrationEmail(
   const registration = await db.registration.findUnique({
     where: { id: registrationId },
     include: {
-      event: { select: { name: true, slug: true, startsAt: true, endsAt: true, venue: true, timeZone: true, organizerName: true, organizerEmail: true, organizerPhone: true, publishedRevision: true } },
-      ticket: { select: { name: true } },
+      event: { select: { slug: true, publishedRevision: true, publishedEventConfig: true } },
     },
   });
   if (!registration) return { status: "failed" as const, safeError: "Registration no longer exists." };
 
-  const storedPresentation = registrationPresentationSchema.safeParse(
-    registration.presentationSnapshot,
+  const legacyPresentation = createRegistrationPresentation(
+    registration.event.publishedEventConfig,
+    registration.event.slug,
+    registration.ticketId,
+    registration.event.publishedRevision ?? 1,
   );
-  const presentation = storedPresentation.success
-    ? storedPresentation.data
+  const resolvedPresentation = resolveRegistrationPresentation(
+    registration.presentationSnapshot,
+    legacyPresentation,
+  );
+  const outcome = resolvedPresentation.ok
+    ? await sendRegistrationConfirmation({
+        to: registration.email,
+        name: registration.fullName,
+        eventName: resolvedPresentation.data.eventName,
+        startsAt: new Date(resolvedPresentation.data.startsAt),
+        timeZone: resolvedPresentation.data.timeZone,
+        venue: resolvedPresentation.data.venue,
+        ticket: resolvedPresentation.data.ticketName,
+        publicId: registration.publicId,
+      })
     : {
-        eventName: registration.event.name,
-        eventSlug: registration.event.slug,
-        publishedRevision: registration.event.publishedRevision ?? 1,
-        startsAt: registration.event.startsAt.toISOString(),
-        endsAt: registration.event.endsAt.toISOString(),
-        timeZone: registration.event.timeZone,
-        venue: registration.event.venue,
-        bannerUrl: null,
-        organizerName: registration.event.organizerName,
-        organizerEmail: registration.event.organizerEmail,
-        organizerPhone: registration.event.organizerPhone,
-        ticketName: registration.ticket.name,
+        status: "failed" as const,
+        safeError: "Saved registration details are malformed; no email was sent.",
       };
-
-  const outcome = await sendRegistrationConfirmation({
-    to: registration.email,
-    name: registration.fullName,
-    eventName: presentation.eventName,
-    startsAt: new Date(presentation.startsAt),
-    timeZone: presentation.timeZone,
-    venue: presentation.venue,
-    ticket: presentation.ticketName,
-    publicId: registration.publicId,
-  });
   const status = outcome.status;
   const safeError = outcome.status === "failed" ? outcome.safeError : null;
   const attempts = registration.emailAttemptCount;

@@ -3,8 +3,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import ConfirmationMotion from "@/components/ConfirmationMotion";
-import { registrationPresentationSchema } from "@/lib/publication";
+import {
+  createRegistrationPresentation,
+  resolveRegistrationPresentation,
+} from "@/lib/publication";
 import { ticketQrDataUrl } from "@/lib/ticket";
+import { ensureTicketAccessTokens } from "@/lib/ticket-access";
 import TicketActions from "@/components/TicketActions";
 import Image from "next/image";
 
@@ -34,32 +38,56 @@ export default async function Confirmation({
           organizerEmail: true,
           organizerPhone: true,
           publishedRevision: true,
+          publishedEventConfig: true,
+          isCancelled: true,
         },
       },
-      ticket: { select: { name: true } },
     },
   });
   if (!registration) notFound();
-  const qrDataUrl = await ticketQrDataUrl(publicId).catch(() => null);
-  const storedPresentation = registrationPresentationSchema.safeParse(
-    registration.presentationSnapshot,
+  const legacyPresentation = createRegistrationPresentation(
+    registration.event.publishedEventConfig,
+    registration.event.slug,
+    registration.ticketId,
+    registration.event.publishedRevision ?? 1,
   );
-  const presentation = storedPresentation.success
-    ? storedPresentation.data
-    : {
-        eventName: registration.event.name,
-        eventSlug: registration.event.slug,
-        publishedRevision: registration.event.publishedRevision ?? 1,
-        startsAt: registration.event.startsAt.toISOString(),
-        endsAt: registration.event.endsAt.toISOString(),
-        timeZone: registration.event.timeZone,
-        venue: registration.event.venue,
-        bannerUrl: null,
-        organizerName: registration.event.organizerName,
-        organizerEmail: registration.event.organizerEmail,
-        organizerPhone: registration.event.organizerPhone,
-        ticketName: registration.ticket.name,
-      };
+  const resolved = resolveRegistrationPresentation(
+    registration.presentationSnapshot,
+    legacyPresentation,
+  );
+  if (!resolved.ok) {
+    return (
+      <main className="app-shell">
+        <section className="confirmation-error" role="alert">
+          <span className="mono">EVENTRA / REGISTRATION RECORD</span>
+          <h1>We can’t read this registration.</h1>
+          <p>
+            The saved event details are incomplete. Your registration record is
+            preserved, but a ticket cannot be generated from inconsistent details.
+            Contact the event organizer with your registration reference.
+          </p>
+          <div className="registration-id">{registration.publicId}</div>
+        </section>
+      </main>
+    );
+  }
+  const presentation = resolved.data;
+  let downloadToken: string | null = null;
+  let verificationToken: string | null = null;
+  let qrDataUrl: string | null = null;
+  let ticketUnavailableReason: string | null = null;
+  try {
+    const secrets = await ensureTicketAccessTokens(registration.id);
+    if (!secrets) throw new Error("Ticket access is unavailable.");
+    downloadToken = secrets.ticketDownloadToken;
+    verificationToken = secrets.verificationToken;
+    qrDataUrl = await ticketQrDataUrl(secrets.verificationToken);
+  } catch (error) {
+    ticketUnavailableReason =
+      error instanceof Error
+        ? error.message
+        : "The local ticket configuration could not be verified.";
+  }
   const emailMessage =
     registration.emailStatus === "accepted"
       ? "Your confirmation email was accepted by the email provider. Delivery is not confirmed yet."
@@ -81,12 +109,30 @@ export default async function Confirmation({
       </header>
       <ConfirmationMotion>
         <div className="brand-mark">✓</div>
-        <span className="mono">YOU’RE IN</span>
-        <h1>Your place is confirmed.</h1>
+        <span className="mono">
+          {registration.event.isCancelled
+            ? "EVENT / CANCELLED"
+            : resolved.legacy
+              ? "HISTORICAL REGISTRATION"
+              : "YOU’RE IN"}
+        </span>
+        <h1>
+          {registration.event.isCancelled
+            ? "This event has been cancelled."
+            : resolved.legacy
+              ? "Your historical registration."
+              : "Your place is confirmed."}
+        </h1>
         <p>
-          Your place at <strong>{presentation.eventName}</strong> is confirmed.
-          We’ve saved a {presentation.ticketName} for you.
+          {registration.event.isCancelled
+            ? <>Your saved registration for <strong>{presentation.eventName}</strong> remains available, but this ticket is no longer valid for admission.</>
+            : <>Your place at <strong>{presentation.eventName}</strong> is confirmed. We’ve saved a {presentation.ticketName} for you.</>}
         </p>
+        {resolved.legacy && !registration.event.isCancelled && (
+          <p className="help" role="status">
+            This record uses the event’s preserved published details from before registration snapshots were introduced.
+          </p>
+        )}
         <p className="help" role="status" aria-live="polite">
           {emailMessage}
         </p>
@@ -103,12 +149,20 @@ export default async function Confirmation({
         <section className="confirmation-ticket-preview" aria-labelledby="ticket-heading">
           <div className="ticket-preview-copy">
             <span className="mono">EVENTRA / ADMISSION PASS</span>
-            <h2 id="ticket-heading">Your ticket is ready.</h2>
+            <h2 id="ticket-heading">
+              {registration.event.isCancelled
+                ? "Cancelled · not valid for admission."
+                : "Your ticket is ready."}
+            </h2>
             <p>{presentation.ticketName} · {presentation.eventName}</p>
             <p className="ticket-preview-reference">{registration.publicId}</p>
-            <TicketActions publicId={registration.publicId} />
+            <TicketActions
+              publicId={registration.publicId}
+              downloadToken={downloadToken}
+              unavailableReason={ticketUnavailableReason}
+            />
           </div>
-          {qrDataUrl && <Image className="ticket-preview-qr" src={qrDataUrl} width={144} height={144} alt="Opaque ticket verification QR code" unoptimized />}
+          {qrDataUrl && <Image className="ticket-preview-qr" src={qrDataUrl} width={144} height={144} alt="Opaque ticket verification QR code" data-verification-token={verificationToken ?? undefined} unoptimized />}
         </section>
         <Link
           href={`/event/${presentation.eventSlug}`}

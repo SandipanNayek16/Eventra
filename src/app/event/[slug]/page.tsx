@@ -4,12 +4,21 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import EventLandingRenderer from "@/components/EventLandingRenderer";
 import EventRegistrationFields from "@/components/EventRegistrationFields";
+import { validateRegistrationField } from "@/lib/registration-validation";
 type Field = {
   id: string;
   label: string;
   type: string;
   required: boolean;
   options: string[];
+  minLength?: number;
+  maxLength?: number;
+  minValue?: number;
+  maxValue?: number;
+  minDate?: string;
+  maxDate?: string;
+  minSelections?: number;
+  maxSelections?: number;
 };
 type EventData = {
   id: string;
@@ -56,6 +65,7 @@ export default function PublicEvent() {
   const router = useRouter();
   const [event, setEvent] = useState<EventData | null>(null);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [ticket, setTicket] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -140,15 +150,14 @@ export default function PublicEvent() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!event) return;
-    const missing = event.formConfig.find((field) => {
-      const value = answers[field.id];
-      return (
-        field.required &&
-        (!value || (Array.isArray(value) ? value.length === 0 : !value.trim()))
-      );
-    });
-    if (missing) {
-      setError(`${missing.label} is required.`);
+    const nextFieldErrors: Record<string, string> = {};
+    for (const field of event.formConfig) {
+      const fieldError = validateRegistrationField(field, answers[field.id]);
+      if (fieldError) nextFieldErrors[field.id] = fieldError;
+    }
+    setFieldErrors(nextFieldErrors);
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setError(Object.values(nextFieldErrors)[0]);
       return;
     }
     setError("");
@@ -271,9 +280,19 @@ export default function PublicEvent() {
                   <EventRegistrationFields
                     fields={[field]}
                     values={answers}
+                    errors={fieldErrors}
                     onValueChange={(id, value) => {
                       clearRequestIdentity();
                       setAnswers((previous) => ({ ...previous, [id]: value }));
+                      const field = event.formConfig.find((item) => item.id === id);
+                      if (field) {
+                        const fieldError = validateRegistrationField(field, value);
+                        const nextFieldErrors = { ...fieldErrors };
+                        if (fieldError) nextFieldErrors[id] = fieldError;
+                        else delete nextFieldErrors[id];
+                        setFieldErrors(nextFieldErrors);
+                        setError(Object.values(nextFieldErrors)[0] ?? "");
+                      }
                     }}
                   />
                 </div>

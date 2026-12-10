@@ -1,32 +1,32 @@
 # EVENTRA hiring assignment compliance
 
-**Source:** `Event Platform Hiring Assignment.pdf`. Implemented behavior and local verification are distinguished below; see [the V5 final audit](V5_FINAL_RELEASE_AUDIT.md) and [test evidence](TEST_RESULTS.md).
+**Source:** `Event Platform Hiring Assignment.pdf`. Local evidence and unverified deployment claims are separated below. See [V6 final release audit](V6_FINAL_RELEASE_AUDIT.md) and [test results](TEST_RESULTS.md).
 
-| Module | Status | Evidence / gap |
+| Requirement | Status | Evidence / remaining gap |
 |---|---|---|
-| Organization registration and authentication | Implemented; locally tested | Signup/login/logout, bcrypt and signed HttpOnly sessions; tenant boundaries tested. Email verification and password reset are absent. |
-| Organization dashboard | Implemented; locally tested | Dashboard metrics, event groups, activity and responsive checks. |
-| Event creation and management | Implemented; locally tested | Event details, timezone-aware scheduling, private bounded image upload, ticket categories, publish/unpublish/cancel, attendee management and CSV export. Authenticated Cloudinary path is not live-provider verified. |
-| Landing page builder | Implemented; locally E2E tested | Three-panel builder, differentiated templates, shared preview/public renderer, typography, section order, undo/redo, device preview, and typed schedule, speakers, sponsors, FAQs, highlights, venue and contact editors. Section images use authenticated media and publication references. An event-wide gallery/video is absent. |
-| Dynamic registration form | Implemented; locally tested | Nine field types, validation, required canonical name/email roles, versioned public form and retained historical answers. File upload field is absent. |
-| Tickets and capacity | Implemented; SQLite concurrency tested | Multiple ticket categories, event/category capacity and concurrent final-seat reservation. PostgreSQL concurrency is unverified. |
-| Publishing and public registration | Implemented; locally tested | Readable slug, published presentation snapshot, availability status, idempotency recovery and confirmation. |
-| Participants and exports | Implemented; locally tested | Search/filter, paginated answer details, protected email retry and streamed formula-safe CSV. |
-| Email notifications | Implemented; local SMTP capture verified | E2E sends through a loopback SMTP capture, verifies confirmation flow and persists the transport message ID. External Resend delivery is unverified. Scheduler requires GitHub `EVENTRA_CRON_URL` and `CRON_SECRET`. |
-| Reviewer seed | Implemented; locally verified | `npm run db:seed` creates two fictional organizations, published/draft/upcoming/past events, tickets, forms and sample registration analytics source records in isolated `prisma/demo.db`. |
-| UI/UX | Browser sweep passed; accessibility partial | 121 route/viewport observations at 11 viewport widths; no detected overflow, unlabeled visible controls, app errors or failed requests. Full WCAG and assistive-technology audit not performed. |
-| Optional QR tickets | Implemented; locally E2E tested | Confirmation preview, downloadable/printable PDF, immutable presentation snapshot, opaque QR reference, and privacy-preserving validity endpoint. |
-| Optional analytics dashboard | Implemented; locally E2E tested | Real organization-scoped records, seven/thirty/all/custom ranges, event-timezone daily/weekly trends, ticket mix, capacity, remaining seats, recent activity, loading/empty states and chart description. |
-| Optional gallery/video | Not implemented | Multiple event image collection and supported-provider video embeds are absent. |
-| Optional platform admin | Not implemented | No separate administrator role or control panel. |
+| Organization registration and authentication | Implemented; locally tested | Signup/login/logout, bcrypt-hashed passwords, signed HttpOnly sessions and two-organization tenant checks. Email verification and password reset are absent. |
+| Organization dashboard | Implemented; locally tested | Event and registration metrics, responsive dashboard and analytics entry point. |
+| Event creation and management | Implemented; locally tested | Event editing, timezone-aware scheduling, ticket capacity, publish/unpublish/cancel, participants, search/filter and CSV export. |
+| Event landing page | Implemented; locally E2E tested | Distinct templates, structured sections, owned media, multiple-image gallery, safe YouTube/Vimeo video section, and same renderer for preview and public event. |
+| Dynamic registration form | Implemented; locally E2E tested | Nine supported field types, required/optional settings, identity fields, historical snapshots and advanced text/number/date/checkbox rules enforced on client and server. Private participant file upload is omitted. |
+| Ticket categories and capacity | Implemented; SQLite concurrency tested | Event-wide and category capacity are reserved transactionally; concurrent final-seat regression passed. PostgreSQL concurrency was not run. |
+| Public publishing and registration | Implemented; locally tested | Published presentation snapshots, public slug, registration validation, closed/cancelled checks, idempotent recovery and confirmation. |
+| Participant management and export | Implemented; locally tested | Organization-scoped answer detail, pagination, protected email retry and streamed formula-safe CSV. |
+| Registration email | Implemented; local SMTP capture verified | Local sandbox accepted the generated confirmation. External Resend/SMTP delivery is not verified. |
+| Reviewer demo data | Implemented; local walkthrough documented | Isolated demo seed and two fictional organizations. Credentials are below. |
+| Responsive design and accessibility | Browser checks passed; accessibility partial | Screenshot sweep covers 121 route/viewport observations at 11 widths; no detected horizontal overflow, unlabeled visible controls, app errors or failed app requests. Full WCAG/assistive-technology audit was not performed. |
+| Downloadable QR tickets | Implemented; local production smoke and E2E passed | PDF includes registration snapshot; separate QR token returns validity only, while confirmation and download use independent tokens. Unicode rendering and long-text bounds have unit/visual checks. |
+| Registration analytics | Implemented; locally E2E tested | Real event-scoped registrations, date ranges, timezone-aware trends, ticket mix, remaining/capacity and accessible data table. Bounded-query truncation is disclosed. |
+| Optional platform administrator | Not implemented | No separate admin authentication, moderation or administrative audit interface. |
+| Optional participant file-upload field | Intentionally omitted | A separate private storage/download authorization and abandoned-upload cleanup model was not added without sufficient security verification time. |
 
 ## Reviewer credentials
 
 - `reviewer@eventra.demo` / `Eventra-Demo-Only-2026!`
-- `second@eventra.demo` / `Eventra-Demo-Only-2026!` (tenant isolation)
+- `second@eventra.demo` / `Eventra-Demo-Only-2026!` (tenant-isolation account)
 
-These accounts are fictional and intended only for local review. Run `npm run db:seed`, then launch the app with `DATABASE_URL=file:./demo.db`; see the README for the walkthrough. The seed backs up its explicit demo database before the additive schema sync.
+These are fictional local-only credentials. Run `npm run db:seed`, then set `DATABASE_URL=file:./demo.db`; see [the reviewer walkthrough](DEMO_SCRIPT.md). Do not reuse these credentials in production.
 
 ## Submission readiness
 
-The mandatory core workflow and three prioritized bonus features (structured landing sections, QR tickets, and real analytics) are implemented and locally exercised. Historical populated migrations and dedicated isolated E2E databases are covered. No live deployment or demo video is supplied. Production email/media credentials and hosted-ingress verification are unavailable. Gallery/video, platform admin, advanced form constraints and participant file uploads remain incomplete. No official hiring score is claimed.
+Mandatory application workflows have local test evidence, including the fresh local production-build smoke. A captioned 3m27s silent screen recording is available at [`demo/eventra-demo-v6.webm`](demo/eventra-demo-v6.webm); it was created against a new isolated SQLite database and the local production build. The assignment has not been submitted. A live deployment is recommended but not configured. Cloudinary, Resend, hosted ingress and PostgreSQL behavior remain unverified. Add voice-over if the evaluator expects spoken narration. No official hiring score is claimed.

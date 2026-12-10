@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
+import sharp from "sharp";
 
 const output = "outputs/eventra-builder-review";
 
@@ -101,6 +103,24 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await page.getByRole("button", { name: "Undo last change" }).click();
   await expect.poll(() => page.locator(".builder-section-row").allTextContents()).toEqual(orderWithHighlights);
 
+  await page.getByRole("button", { name: "Image gallery section" }).click();
+  const galleryEditor = page.locator(".structured-section-editor");
+  await galleryEditor.getByRole("button", { name: "Add image" }).click();
+  await galleryEditor.getByLabel("Gallery layout").selectOption("filmstrip");
+  await galleryEditor.getByLabel("Alternative text").fill("Audience gathered in a bright hall");
+  await galleryEditor.getByLabel("Caption").fill("An evening for new ideas.");
+  const galleryImage = await sharp({ create: { width: 80, height: 60, channels: 3, background: "#b8fc68" } }).png().toBuffer();
+  await galleryEditor.getByLabel("Upload gallery image").setInputFiles({ name: "event-gallery.png", mimeType: "image/png", buffer: galleryImage });
+  await expect(galleryEditor.locator('input[type="text"]').first()).toHaveValue(/\/api\/uploads\//);
+  await expect(page.locator(".builder-preview-well")).toContainText("An evening for new ideas.");
+
+  await page.getByRole("button", { name: "Promotional video section" }).click();
+  const videoEditor = page.locator(".structured-section-editor");
+  await videoEditor.getByRole("button", { name: "Add video" }).click();
+  await videoEditor.getByLabel("YouTube or Vimeo URL").fill("https://youtu.be/dQw4w9WgXcQ");
+  await videoEditor.getByLabel("Video caption").fill("A short look at the gathering.");
+  await expect(videoEditor.getByRole("button", { name: "Play A short look at the gathering." })).toBeVisible();
+
   await expect(page.locator(".builder-save-state")).toContainText("Local draft saved", { timeout: 5000 });
   await page.reload();
   await expect(page.getByRole("heading", { name: "The Field Notes Assembly" })).toBeVisible();
@@ -129,8 +149,15 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await expect(page.locator(".builder-validation")).toHaveCount(0);
 
   await page.getByLabel("Question label").fill("Which session?");
+  await page.locator(".builder-form-canvas").getByRole("button", { name: /^Short text Short text Your/ }).click();
+  await page.getByLabel("Minimum characters").fill("8");
+  await page.getByLabel("Maximum characters").fill("50");
+  await page.locator(".builder-form-canvas").getByRole("button", { name: /^Number Number 0/ }).click();
+  await page.getByLabel("Minimum value").fill("18");
+  await page.getByLabel("Maximum value").fill("99");
   await page.locator(".builder-form-canvas .builder-field-preview").filter({ hasText: "Multiple choice" }).click();
   await page.getByLabel("Required field").check();
+  await page.getByLabel("Maximum selections").fill("1");
   await page.locator(".event-builder").screenshot({ path: `${output}/desktop-form-builder.png`, animations: "disabled", style: ".app-nav,.builder-toast,nextjs-portal { visibility:hidden!important }" });
   const createResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/events") && response.request().method() === "POST",
@@ -150,6 +177,31 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await page.screenshot({ path: `${output}/private-preview.png`, fullPage: true });
   const eventResponse = await page.request.get(`/api/events/${eventId}`);
   const { event } = await eventResponse.json();
+  const numberField = event.formConfig.find((field: { label: string }) => field.label === "Number");
+  const multipleChoiceField = event.formConfig.find((field: { label: string }) => field.label === "Multiple choice");
+  const answers: Record<string, string | number | string[]> = {};
+  for (const field of event.formConfig as Array<{ id: string; type: string; label: string; required: boolean; options: string[]; identityRole?: string }>) {
+    if (!field.required && field.id !== numberField.id) continue;
+    answers[field.id] = field.identityRole === "name" ? "Invalid Rule Test"
+      : field.identityRole === "email" || field.type === "email" ? `invalid-${field.id}-${event.slug}@example.test`
+        : field.id === numberField.id ? 17
+          : field.id === multipleChoiceField.id ? ["Second option"]
+            : field.type === "number" ? 36
+              : field.type === "checkbox" ? [field.options[0]]
+                : ["select", "radio"].includes(field.type) ? field.options[0]
+                  : field.type === "date" ? "2027-01-15"
+                    : field.type === "phone" ? "+1 415 555 0199"
+                      : "A valid answer";
+  }
+  const invalidRuleBypass = await page.request.post(`/api/public/events/${event.slug}/register`, {
+    headers: { "Idempotency-Key": randomUUID() },
+    data: {
+      ticketId: event.tickets[0].id,
+      answers,
+    },
+  });
+  expect(invalidRuleBypass.status()).toBe(400);
+  expect(await invalidRuleBypass.json()).toMatchObject({ error: "Number must be at least 18." });
   await page.goto(`/event/${event.slug}`);
   await expect(page.locator("[data-landing-template]")).toHaveAttribute("data-landing-template", "editorial");
   await expect(page.locator(".public-hero h1")).toHaveText(previewTitle!);
@@ -161,6 +213,20 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await expect(page.locator('.public-section[data-section-name="Event highlights"]')).toContainText("A day for ideas");
   await expect(page.locator('.public-section[data-section-name="Venue details"]')).toContainText("Use the south entrance.");
   await expect(page.locator('.public-section[data-section-name="Contact information"]')).toContainText("hello@north.example");
+  await expect(page.locator('.public-section[data-section-name="Event gallery"] .event-gallery-item')).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Open image 1: Audience gathered in a bright hall" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play A short look at the gathering." })).toBeVisible();
+  await page.getByRole("button", { name: "Open image 1: Audience gathered in a bright hall" }).click();
+  await expect(page.getByRole("dialog", { name: "Event photo gallery" })).toBeVisible();
+  await page.getByRole("button", { name: "Close gallery" }).click();
+  await page.getByRole("button", { name: "Play A short look at the gathering." }).click();
+  await expect(page.locator(".event-video-frame iframe")).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileDocumentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  const mobileViewportWidth = await page.evaluate(() => window.innerWidth);
+  expect(mobileDocumentWidth).toBeLessThanOrEqual(mobileViewportWidth + 1);
+  await page.screenshot({ path: `${output}/mobile-gallery-video.png`, fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: `${output}/public-page.png`, fullPage: true });
 
   await page.getByLabel("Full name *").fill("Avery North");
@@ -169,13 +235,18 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await page.getByLabel("Long text").fill("A few more details for the host.");
   await page.getByLabel("Email address *").nth(1).fill(`extra-${event.slug}@example.test`);
   await page.getByLabel("Phone").last().fill("+1 415 555 0199");
-  await page.locator(".public-form input[type=number]").fill("3");
+  await page.locator(".public-form input[type=number]").fill("17");
   await page.getByLabel("Dropdown").selectOption({ label: "First option" });
   await page.getByRole("group", { name: "Which session?" }).getByLabel("First option").check();
   await page.getByLabel("Date").fill("2027-01-15");
   await page.getByRole("button", { name: "Complete free registration" }).click();
+  await expect(page.locator(".public-form .error")).toContainText("Number must be at least 18");
+  await page.locator(".public-form input[type=number]").fill("36");
+  await page.getByRole("button", { name: "Complete free registration" }).click();
   await expect(page.locator(".public-form .error")).toContainText("Multiple choice is required");
-  await page.getByRole("group", { name: /Multiple choice/ }).getByLabel("Second option").check();
+  const multipleChoice = page.getByRole("group", { name: /Multiple choice/ });
+  await multipleChoice.getByLabel("Second option").check();
+  await expect(multipleChoice.getByLabel("First option")).toBeDisabled();
   const registrationResponse = page.waitForResponse((response) =>
     response.url().endsWith(`/api/public/events/${event.slug}/register`) && response.request().method() === "POST",
   );

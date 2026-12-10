@@ -117,6 +117,22 @@ export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
           <div className="grid-two analytics-content">
             <section className="panel analytics-trend"><div className="panel-title"><h2>{data.granularity === "day" ? "Daily" : "Weekly"} registrations</h2><span className="muted">{data.range.from} — {data.range.to}</span></div>
               {data.total ? <TrendChart points={data.trend} granularity={data.granularity} /> : <div className="empty">No registrations in this date range yet.</div>}
+              <details className="analytics-data-table">
+                <summary>View chart data</summary>
+                <div className="table-scroll">
+                  <table>
+                    <caption className="sr-only">
+                      {data.granularity === "day" ? "Daily" : "Weekly"} registrations in {data.event.timeZone}
+                    </caption>
+                    <thead><tr><th scope="col">Date</th><th scope="col">Registrations</th></tr></thead>
+                    <tbody>
+                      {data.trend.map((point) => (
+                        <tr key={point.date}><th scope="row">{point.date}</th><td>{point.count}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
               {data.truncated && <p className="help">The range contains more records than the chart limit; displayed totals are bounded to the latest 100,000 records.</p>}
             </section>
             <section className="panel"><div className="panel-title"><h2>Ticket mix</h2><span className="muted">{data.total} total in range</span></div>
