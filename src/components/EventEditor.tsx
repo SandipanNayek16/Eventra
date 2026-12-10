@@ -864,7 +864,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                       }
                     />
                     <span className="help">
-                      JPEG, PNG or WebP. Maximum 5 MB.{" "}
+                      JPEG, PNG or WebP. Maximum 4 MB.{" "}
                       {uploading ? "Uploading…" : ""}
                     </span>
                   </div>

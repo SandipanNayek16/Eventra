@@ -12,7 +12,7 @@ import { consumeTrustedAddressLimit, consumeRateLimit } from "@/lib/rate-limit";
 import { getOrganization, hasValidOrigin } from "@/lib/session";
 
 export const runtime = "nodejs";
-const maxBytes = 5 * 1024 * 1024;
+const maxBytes = 4 * 1024 * 1024;
 const maxRequestBytes = maxBytes + 64 * 1024;
 const root = resolve(process.cwd(), "var", "uploads");
 
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
   const contentLength = request.headers.get("content-length");
   if (contentLength && (!/^\d+$/.test(contentLength) || Number(contentLength) > maxRequestBytes))
     return NextResponse.json(
-      { error: "Choose an image smaller than 5 MB." },
+      { error: "Choose an image smaller than 4 MB." },
       { status: 413 },
     );
 
@@ -85,14 +85,14 @@ export async function POST(request: Request) {
     form = await boundedForm(request);
   } catch {
     return NextResponse.json(
-      { error: "Choose an image smaller than 5 MB." },
+      { error: "Choose an image smaller than 4 MB." },
       { status: 413 },
     );
   }
   const file = form?.get("file");
   if (!(file instanceof File) || file.size < 12 || file.size > maxBytes)
     return NextResponse.json(
-      { error: "Choose an image smaller than 5 MB." },
+      { error: "Choose an image smaller than 4 MB." },
       { status: 400 },
     );
   let bytes: Uint8Array<ArrayBuffer>;

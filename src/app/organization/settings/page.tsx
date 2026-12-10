@@ -141,7 +141,7 @@ export default function OrganizationSettings() {
               </div>
               <div>
                 <strong>Organization logo</strong>
-                <p className="help">JPEG, PNG or WebP · up to 5 MB. It appears on newly published event pages.</p>
+                <p className="help">JPEG, PNG or WebP · up to 4 MB. It appears on newly published event pages.</p>
                 <label className="button-secondary organization-upload">
                   {progress > 0 && progress < 100 ? `Uploading ${progress}%` : "Upload logo"}
                   <input
