@@ -15,6 +15,10 @@ function announceOpeningComplete() {
   window.dispatchEvent(new Event("eventra:opening:complete"));
 }
 
+function rememberOpening() {
+  try { sessionStorage.setItem("eventra:opening-seen", "1"); } catch { /* private browsing */ }
+}
+
 export default function BrandOpening() {
   const [visible, setVisible] = useState(false);
   const [phase, setPhase] = useState("IMAGINE.");
@@ -40,13 +44,14 @@ export default function BrandOpening() {
       panelTimelineRef.current?.kill();
       visibleRef.current = false;
       setVisible(false);
-      try { sessionStorage.setItem("eventra:opening-seen", "1"); } catch { /* private browsing */ }
+      rememberOpening();
       announceOpeningComplete();
     };
 
     const close = () => {
       if (finishedRef.current) return;
       finishedRef.current = true;
+      rememberOpening();
       window.dispatchEvent(new Event("eventra:opening:exit-start"));
       const gsap = gsapRef.current;
       const panels = rootRef.current?.querySelectorAll<HTMLElement>("[data-opening-panel]");
@@ -90,9 +95,6 @@ export default function BrandOpening() {
       setPhase(completed.size === 1 ? "CREATE." : completed.size === 2 ? "GATHER." : "EVENTRA.");
       if (completed.size === 3) {
         readyRef.current = true;
-        if (!visibleRef.current) {
-          try { sessionStorage.setItem("eventra:opening-seen", "1"); } catch { /* private browsing */ }
-        }
         maybeClose();
       }
     };
@@ -164,7 +166,7 @@ export default function BrandOpening() {
     void readiness;
 
     rafs.push(requestAnimationFrame(() => rafs.push(requestAnimationFrame(() => {
-      if (cancelled || readyRef.current) return;
+      if (cancelled) return;
       visibleRef.current = true;
       setVisible(true);
       document.documentElement.dataset.eventraOpening = "active";
@@ -269,7 +271,7 @@ export default function BrandOpening() {
         panelTimelineRef.current?.kill();
         visibleRef.current = false;
         setVisible(false);
-        try { sessionStorage.setItem("eventra:opening-seen", "1"); } catch { /* private browsing */ }
+        rememberOpening();
         announceOpeningComplete();
       }}>SKIP INTRO <span aria-hidden="true">↗</span></button>
     </div>

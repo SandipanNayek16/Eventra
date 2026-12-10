@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
-const evidence = "docs/creative-frontend";
+const evidence = process.env.EVENTRA_EVIDENCE_DIR ?? "docs/creative-frontend";
 
 test("cinematic opening, horizontal event story, and mobile fallback", async ({ page }) => {
   await mkdir(evidence, { recursive: true });
