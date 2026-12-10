@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import EventraMark from "@/components/EventraMark";
 export default function AppNav({ name }: { name?: string }) {
   const router = useRouter();
   async function logout() {
@@ -11,7 +12,7 @@ export default function AppNav({ name }: { name?: string }) {
   return (
     <header className="app-nav">
       <Link href="/dashboard" className="brand">
-        <span className="brand-mark">e</span> eventra
+        <EventraMark /> eventra
         <span className="lime">.</span>
       </Link>
       <div className="app-nav-right">

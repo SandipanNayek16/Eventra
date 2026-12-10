@@ -13,6 +13,7 @@ import MagneticLink from "@/components/MagneticLink";
 import HeroSceneLoader from "@/components/HeroSceneLoader";
 import MarketingMotion from "@/components/MarketingMotion";
 import BrandOpening from "@/components/BrandOpening";
+import EventraMark from "@/components/EventraMark";
 
 const photo =
   "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=2000&q=85";
@@ -27,7 +28,7 @@ export default function Home() {
     <main className="marketing">
       <nav className="nav">
         <Link href="/" className="brand">
-          <span className="brand-mark">e</span> eventra
+          <EventraMark /> eventra
           <span className="lime">.</span>
         </Link>
         <div className="nav-links">
@@ -259,7 +260,7 @@ export default function Home() {
       </section>
       <footer>
         <Link href="/" className="brand">
-          <span className="brand-mark">e</span> eventra
+          <EventraMark /> eventra
           <span className="lime">.</span>
         </Link>
         <span>Experiences start here.</span>

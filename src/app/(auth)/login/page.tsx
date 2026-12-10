@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import EventraMark from "@/components/EventraMark";
 export default function Login() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -32,7 +33,7 @@ export default function Login() {
     <main className="auth-page">
       <section className="auth-visual">
         <Link href="/" className="brand">
-          <span className="brand-mark">e</span> eventra
+          <EventraMark /> eventra
           <span className="lime">.</span>
         </Link>
         <h2>

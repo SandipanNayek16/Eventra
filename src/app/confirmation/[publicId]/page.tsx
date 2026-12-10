@@ -10,6 +10,7 @@ import {
 import { ticketQrDataUrl } from "@/lib/ticket";
 import { ensureTicketAccessTokens } from "@/lib/ticket-access";
 import TicketActions from "@/components/TicketActions";
+import EventraMark from "@/components/EventraMark";
 import Image from "next/image";
 
 export const metadata: Metadata = {
@@ -103,7 +104,7 @@ export default async function Confirmation({
     <main className="app-shell">
       <header className="app-nav">
         <Link href="/" className="brand">
-          <span className="brand-mark">e</span> eventra
+          <EventraMark /> eventra
           <span className="lime">.</span>
         </Link>
         <span className="mono">{registration.event.isCancelled ? "REGISTRATION STATUS" : "YOU’RE ON THE LIST"}</span>
