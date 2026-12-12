@@ -1,101 +1,86 @@
 "use client";
 
-import Link, { type LinkProps } from "next/link";
-import { useEffect, useRef, type AnchorHTMLAttributes, type PointerEvent } from "react";
+import Link from "@/components/AppLink";
+import { useEffect, useRef, type ComponentProps } from "react";
 
-type Props = LinkProps & AnchorHTMLAttributes<HTMLAnchorElement>;
-type QuickTo = (value: number) => void;
-type MagneticController = {
-  outerX: QuickTo;
-  outerY: QuickTo;
-  innerX: QuickTo;
-  innerY: QuickTo;
-  destroy: () => void;
-};
-
-let gsapPromise: Promise<typeof import("gsap").gsap> | undefined;
-
-function loadGsap() {
-  gsapPromise ??= import("gsap").then(({ default: gsap }) => gsap);
-  return gsapPromise;
-}
-
-export default function MagneticLink({ href, onPointerMove, onPointerLeave, children, ...props }: Props) {
-  const controllerRef = useRef<MagneticController | null>(null);
-  const activeLinkRef = useRef<HTMLAnchorElement | null>(null);
-  const pointerRef = useRef({ x: 0, y: 0 });
-  const generationRef = useRef(0);
-
-  useEffect(() => () => {
-    generationRef.current += 1;
-    controllerRef.current?.destroy();
-    controllerRef.current = null;
+export default function MagneticLink({
+  children,
+  ...props
+}: ComponentProps<typeof Link>) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const inner = ref.current,
+      link = inner?.parentElement;
+    if (!inner || !link) return;
+    const fine = matchMedia(
+      "(pointer:fine) and (prefers-reduced-motion:no-preference)",
+    );
+    let x = 0,
+      y = 0,
+      vx = 0,
+      vy = 0,
+      tx = 0,
+      ty = 0,
+      frame = 0,
+      last = 0,
+      bounds: DOMRect | undefined;
+    const run = (now: number) => {
+      const dt = Math.min(0.032, (now - last) / 1000);
+      last = now;
+      vx += (330 * (tx - x) - 25 * vx) * dt;
+      vy += (330 * (ty - y) - 25 * vy) * dt;
+      x += vx * dt;
+      y += vy * dt;
+      if (
+        Math.abs(x - tx) + Math.abs(y - ty) + Math.abs(vx) + Math.abs(vy) <
+        0.025
+      ) {
+        frame = 0;
+        x = tx;
+        y = ty;
+        vx = vy = 0;
+      } else frame = requestAnimationFrame(run);
+      inner.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+    };
+    const start = () => {
+      if (!frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(run);
+      }
+    };
+    const move = (e: PointerEvent) => {
+      if (!fine.matches || e.pointerType === "touch") return;
+      bounds ??= link.getBoundingClientRect();
+      tx = ((e.clientX - bounds.left) / bounds.width - 0.5) * 16;
+      ty = ((e.clientY - bounds.top) / bounds.height - 0.5) * 10;
+      start();
+    };
+    const release = () => {
+      bounds = undefined;
+      tx = ty = 0;
+      if (x || y) start();
+    };
+    link.addEventListener("pointermove", move);
+    link.addEventListener("pointerleave", release);
+    link.addEventListener("pointercancel", release);
+    fine.addEventListener("change", release);
+    window.addEventListener("scroll", release, { passive: true });
+    window.addEventListener("resize", release);
+    return () => {
+      cancelAnimationFrame(frame);
+      link.removeEventListener("pointermove", move);
+      link.removeEventListener("pointerleave", release);
+      link.removeEventListener("pointercancel", release);
+      fine.removeEventListener("change", release);
+      window.removeEventListener("scroll", release);
+      window.removeEventListener("resize", release);
+    };
   }, []);
-
-  function applyPointer(link: HTMLAnchorElement) {
-    const controller = controllerRef.current;
-    if (!controller || activeLinkRef.current !== link) return;
-    const bounds = link.getBoundingClientRect();
-    const x = Math.max(-10, Math.min(10, ((pointerRef.current.x - bounds.left) / bounds.width - 0.5) * 20));
-    const y = Math.max(-7, Math.min(7, ((pointerRef.current.y - bounds.top) / bounds.height - 0.5) * 14));
-    controller.outerX(x);
-    controller.outerY(y);
-    controller.innerX(x * 0.14);
-    controller.innerY(y * 0.14);
-  }
-
-  function magnet(event: PointerEvent<HTMLAnchorElement>) {
-    onPointerMove?.(event);
-    if (event.pointerType === "touch" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const link = event.currentTarget;
-    activeLinkRef.current = link;
-    pointerRef.current = { x: event.clientX, y: event.clientY };
-    if (controllerRef.current) {
-      applyPointer(link);
-      return;
-    }
-
-    const generation = ++generationRef.current;
-    void loadGsap().then((gsap) => {
-      if (generation !== generationRef.current || activeLinkRef.current !== link || !link.isConnected) return;
-      const inner = link.querySelector<HTMLElement>("[data-magnetic-inner]");
-      const variables = (target: HTMLElement) => ({
-        x: gsap.quickTo(target, "--magnetic-x", { duration: 0.52, ease: "elastic.out(1, 0.46)" }),
-        y: gsap.quickTo(target, "--magnetic-y", { duration: 0.52, ease: "elastic.out(1, 0.46)" }),
-      });
-      const outer = variables(link);
-      const innerQuick = inner ? variables(inner) : null;
-      const targets = [link, inner].filter((target): target is HTMLElement => target instanceof HTMLElement);
-      controllerRef.current = {
-        outerX: outer.x,
-        outerY: outer.y,
-        innerX: innerQuick?.x ?? (() => undefined),
-        innerY: innerQuick?.y ?? (() => undefined),
-        destroy: () => targets.forEach((target) => gsap.killTweensOf(target)),
-      };
-      applyPointer(link);
-    }).catch(() => undefined);
-  }
-
-  function release(event: PointerEvent<HTMLAnchorElement>) {
-    onPointerLeave?.(event);
-    activeLinkRef.current = null;
-    controllerRef.current?.outerX(0);
-    controllerRef.current?.outerY(0);
-    controllerRef.current?.innerX(0);
-    controllerRef.current?.innerY(0);
-  }
-
   return (
-    <Link
-      {...props}
-      href={href}
-      data-magnetic
-      onPointerMove={magnet}
-      onPointerLeave={release}
-    >
-      <span className="magnetic-link-inner" data-magnetic-inner>{children}</span>
+    <Link {...props} data-magnetic>
+      <span ref={ref} className="magnetic-link-inner" data-magnetic-inner>
+        {children}
+      </span>
     </Link>
   );
 }

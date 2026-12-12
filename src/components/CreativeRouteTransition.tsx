@@ -1,134 +1,287 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, type CSSProperties } from "react";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from "react";
+import "./route-motion.css";
 
-type TransitionStyle = "liquid" | "panels" | "portal" | "editorial" | "pixel" | "event" | "dashboard";
+type Options = {
+  source?: HTMLElement;
+  replace?: boolean;
+  scroll?: boolean;
+  refresh?: boolean;
+};
+type Navigate = (url: string, options?: Options) => void;
+const Navigation = createContext<Navigate | null>(null);
 
-let lastClientPath: string | null = null;
+export function useRouteNavigation() {
+  const navigate = useContext(Navigation);
+  if (!navigate) throw new Error("Missing route coordinator");
+  return navigate;
+}
 
-function transitionFor(pathname: string): TransitionStyle {
-  if (pathname === "/login" || pathname === "/signup") return "liquid";
-  if (pathname.startsWith("/event/")) return "pixel";
-  if (pathname.startsWith("/confirmation/")) return "event";
-  if (pathname === "/events/new" || pathname.endsWith("/preview")) return "portal";
-  if (pathname.endsWith("/analytics") || pathname.endsWith("/participants")) return "editorial";
-  if (pathname === "/dashboard" || pathname.startsWith("/organization/")) return "dashboard";
+function styleFor(path: string) {
+  if (/^\/(login|signup)$/.test(path)) return "liquid";
+  if (path.startsWith("/event/")) return "pixel";
+  if (path.startsWith("/confirmation/")) return "event";
+  if (path === "/events/new" || path.endsWith("/preview")) return "portal";
+  if (/\/(analytics|participants)$/.test(path)) return "editorial";
+  if (/^\/(dashboard|organization|events)(\/|$)/.test(path)) return "dashboard";
   return "panels";
 }
 
-function createPixelTiles() {
-  return Array.from({ length: 88 }, (_, index) => (
-    <span key={index} style={{ "--tile-index": index } as CSSProperties} data-pixel-tile />
-  ));
+function createSurface(
+  host: HTMLElement,
+  kind: ReturnType<typeof styleFor>,
+  source?: HTMLElement,
+) {
+  const layer = document.createElement("div");
+  layer.className = "route-layer route-" + kind;
+  const parts = kind === "panels" ? 5 : kind === "pixel" ? 48 : 1;
+  const origin = source?.getBoundingClientRect();
+  const point = origin
+    ? origin.left +
+      origin.width / 2 +
+      "px " +
+      (origin.top + origin.height / 2) +
+      "px"
+    : "50% 50%";
+  const image =
+    kind === "event"
+      ? document.querySelector("[data-event-transition-image]")
+      : kind === "liquid"
+        ? document.querySelector(".auth-visual,.hero-image img")
+        : null;
+  const rect = image?.getBoundingClientRect();
+  if (image && rect) {
+    layer.style.backgroundImage =
+      image instanceof HTMLImageElement
+        ? 'url("' + image.currentSrc.replace(/["\\]/g, "") + '")'
+        : getComputedStyle(image).backgroundImage;
+  }
+  for (let i = 0; i < parts; i++) layer.append(document.createElement("span"));
+  host.dataset.style = kind;
+  host.classList.add("is-live");
+  host.replaceChildren(layer);
+  const fast = kind === "dashboard" || kind === "editorial";
+  function play(out: boolean) {
+    const items = parts === 1 ? [layer] : Array.from(layer.children);
+    const fromImage = kind === "event" && rect && rect.width > 0;
+    const imageTransform = fromImage
+      ? `translate3d(${rect.left}px,${Math.max(-rect.height * 0.7, rect.top)}px,0) scale(${rect.width / innerWidth},${rect.height / innerHeight})`
+      : "scale(.84)";
+    return Promise.all(
+      items.map((item, i) => {
+        const frames: Keyframe[] = {
+          liquid: [
+            {
+              clipPath: out
+                ? "ellipse(80% 0% at 50% 100%)"
+                : "ellipse(80% 0% at 50% 0%)",
+              filter: "saturate(.55)",
+            },
+            {
+              clipPath: "ellipse(120% 130% at 50% 50%)",
+              filter: "saturate(1)",
+            },
+          ],
+          panels: [
+            { transform: out ? "translateY(101%)" : "translateY(-101%)" },
+            { transform: "none" },
+          ],
+          pixel: [
+            { opacity: 0, transform: "scale(.45)" },
+            { opacity: 1, transform: "scale(1)" },
+          ],
+          portal: [
+            { clipPath: "circle(0 at " + point + ")" },
+            { clipPath: "circle(150vmax at " + point + ")" },
+          ],
+          event: [
+            {
+              transform: out
+                ? imageTransform
+                : "translate(44vw,28vh) scale(.15)",
+              opacity: 0,
+              borderRadius: "46px",
+            },
+            { transform: "none", opacity: 1, borderRadius: "0px" },
+          ],
+          editorial: [
+            { clipPath: out ? "inset(0 100% 0 0)" : "inset(0 0 0 100%)" },
+            { clipPath: "inset(0 0 0 0)" },
+          ],
+          dashboard: [
+            {
+              opacity: 0,
+              transform: out ? "translateX(18px)" : "translateX(-18px)",
+            },
+            { opacity: 1, transform: "none" },
+          ],
+        }[kind];
+        const delay =
+          parts === 1 ? 0 : kind === "panels" ? i * 16 : ((i * 13) % 47) * 2;
+        const animation = item.animate(out ? frames : frames.reverse(), {
+          duration: fast ? (out ? 80 : 130) : out ? 175 : 265,
+          delay,
+          fill: "both",
+          easing: "cubic-bezier(.4,0,.2,1)",
+        });
+        return animation.finished;
+      }),
+    );
+  }
+  return play;
 }
 
-export default function CreativeRouteTransition({ children }: { children: ReactNode }) {
+type Run = {
+  play: ReturnType<typeof createSurface>;
+  commit: () => void;
+  committed: boolean;
+  refresh: boolean;
+  timer: number;
+};
+
+export default function CreativeRouteTransition({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const pathname = usePathname();
-  const layer = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const previousPath = lastClientPath;
-    lastClientPath = pathname;
-    const overlay = layer.current;
-    if (
-      !overlay ||
-      !previousPath ||
-      previousPath === pathname ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      typeof Element.prototype.animate !== "function"
-    ) return;
-
-    const style = transitionFor(pathname);
-    const surface = overlay.querySelector<HTMLElement>(`[data-transition-layer="${style}"]`);
-    if (!surface) return;
-
-    const animations: Animation[] = [];
-    const animate = (element: Element | null, frames: Keyframe[], options: KeyframeAnimationOptions) => {
-      if (element instanceof HTMLElement || element instanceof SVGElement) {
-        animations.push(element.animate(frames, { fill: "both", ...options }));
-      }
-    };
-
-    overlay.dataset.transitionStyle = style;
-    overlay.classList.add("is-live");
-
-    if (style === "panels" || style === "dashboard") {
-      surface.querySelectorAll<HTMLElement>("[data-transition-panel]").forEach((panel, index) => {
-        const direction = index % 2 === 0 ? -1 : 1;
-        animate(panel, [
-          { transform: "translate3d(0, 0, 0)" },
-          { transform: `translate3d(0, ${direction * 106}%, 0)` },
-        ], { duration: style === "dashboard" ? 360 : 500, delay: index * (style === "dashboard" ? 22 : 42), easing: "cubic-bezier(.74, 0, .24, 1)" });
-      });
-      const mark = surface.querySelector<HTMLElement>("[data-transition-mark]");
-      if (mark) animate(mark, [{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(-12px)" }], { duration: 280, easing: "ease-out" });
-    } else if (style === "liquid") {
-      animate(surface, [
-        { clipPath: "ellipse(150% 150% at 50% 0%)", transform: "scaleY(1)" },
-        { clipPath: "ellipse(150% 0% at 50% 0%)", transform: "scaleY(.94)" },
-      ], { duration: 640, easing: "cubic-bezier(.68, 0, .22, 1)" });
-    } else if (style === "portal") {
-      animate(surface, [
-        { clipPath: "circle(150% at 50% 50%)", transform: "scale(1)" },
-        { clipPath: "circle(0% at 50% 50%)", transform: "scale(.94)" },
-      ], { duration: 560, easing: "cubic-bezier(.76, 0, .24, 1)" });
-    } else if (style === "editorial") {
-      animate(surface, [
-        { transform: "translate3d(0, 0, 0)" },
-        { transform: "translate3d(-102%, 0, 0)" },
-      ], { duration: 470, easing: "cubic-bezier(.76, 0, .24, 1)" });
-    } else if (style === "pixel") {
-      surface.querySelectorAll<HTMLElement>("[data-pixel-tile]").forEach((tile, index) => {
-        const stagger = ((index * 37) % 19) * 12;
-        animate(tile, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.22)" }], {
-          duration: 250,
-          delay: stagger,
-          easing: "steps(3, end)",
+  const router = useRouter();
+  const host = useRef<HTMLDivElement>(null);
+  const current = useRef<Run | null>(null);
+  const clear = useCallback(() => {
+    const node = host.current;
+    if (current.current) clearTimeout(current.current.timer);
+    current.current = null;
+    delete document.documentElement.dataset.transitioning;
+    if (!node) return;
+    node.getAnimations?.({ subtree: true }).forEach((a) => a.cancel());
+    node.replaceChildren();
+    node.classList.remove("is-live");
+    node.dataset.phase = "idle";
+    delete node.dataset.style;
+  }, []);
+  const navigate = useCallback<Navigate>(
+    (url, options = {}) => {
+      const target = new URL(url, location.href);
+      if (
+        target.origin !== location.origin ||
+        !/^\/(?!\/)/.test(target.pathname)
+      )
+        return;
+      const commit = () => {
+        const method = options.replace ? router.replace : router.push;
+        method(target.pathname + target.search + target.hash, {
+          scroll: options.scroll,
         });
-      });
-    } else if (style === "event") {
-      const eventImage = document.querySelector<HTMLElement>("[data-event-transition-image]");
-      const image = eventImage?.querySelector("img");
-      const backgroundImage = eventImage ? getComputedStyle(eventImage).backgroundImage : "none";
-      if (backgroundImage !== "none") surface.style.backgroundImage = backgroundImage;
-      else if (image instanceof HTMLImageElement) surface.style.backgroundImage = `url("${image.currentSrc || image.src}")`;
-      animate(surface, [
-        { clipPath: "inset(0 0 0 0 round 0px)", transform: "scale(1)" },
-        { clipPath: "inset(0 0 100% 0 round 0 0 48% 48%)", transform: "scale(1.06)" },
-      ], { duration: 590, easing: "cubic-bezier(.68, 0, .22, 1)" });
+      };
+      clear();
+      const node = host.current;
+      if (
+        !node ||
+        !Element.prototype.animate ||
+        target.pathname === location.pathname ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        commit();
+        if (options.refresh) router.refresh();
+        return;
+      }
+      node.dataset.phase = "preparing";
+      document.documentElement.dataset.transitioning = "true";
+      try {
+        const play = createSurface(
+          node,
+          styleFor(target.pathname),
+          options.source,
+        );
+        const run: Run = {
+          play,
+          commit,
+          committed: false,
+          refresh: !!options.refresh,
+          timer: 0,
+        };
+        current.current = run;
+        const proceed = () => {
+          if (current.current !== run || run.committed) return;
+          run.committed = true;
+          clearTimeout(run.timer);
+          node.dataset.phase = "navigating";
+          run.timer = window.setTimeout(clear, 2500);
+          run.commit();
+        };
+        node.dataset.phase = "exiting";
+        run.timer = window.setTimeout(proceed, 400);
+        void play(true).then(proceed, proceed);
+      } catch {
+        clear();
+        commit();
+      }
+    },
+    [clear, router],
+  );
+  useLayoutEffect(() => {
+    const run = current.current;
+    const node = host.current;
+    if (!node || !run) return;
+    if (!run.committed) {
+      clear();
+      return;
     }
-
-    void Promise.all(animations.map((animation) => animation.finished.catch(() => undefined))).then(() => {
-      if (layer.current === overlay) overlay.classList.remove("is-live");
-    });
-
-    return () => {
-      animations.forEach((animation) => animation.cancel());
-      overlay.classList.remove("is-live");
+    node.dataset.phase = "ready";
+    const finish = () => {
+      if (current.current === run) clear();
     };
-  }, [pathname]);
-
-  const style = transitionFor(pathname);
+    if (run.refresh) {
+      run.refresh = false;
+      router.refresh();
+    }
+    const frame = requestAnimationFrame(() => {
+      if (current.current !== run) return;
+      node.dataset.phase = "entering";
+      try {
+        void run.play(false).then(finish, finish);
+      } catch {
+        finish();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pathname, clear, router]);
+  useLayoutEffect(() => {
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const skip = () => {
+      const run = current.current;
+      clear();
+      if (run && !run.committed) run.commit();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") skip();
+    };
+    window.addEventListener("popstate", clear);
+    window.addEventListener("pagehide", clear);
+    window.addEventListener("keydown", key);
+    motion.addEventListener("change", skip);
+    return () => {
+      window.removeEventListener("popstate", clear);
+      window.removeEventListener("pagehide", clear);
+      window.removeEventListener("keydown", key);
+      motion.removeEventListener("change", skip);
+      clear();
+    };
+  }, [clear]);
   return (
-    <div className="route-transition" data-route-kind={style}>
+    <Navigation.Provider value={navigate}>
       {children}
-      <div ref={layer} className="route-curtain" aria-hidden="true">
-        <div className="route-layer route-layer-panels" data-transition-layer="panels">
-          {Array.from({ length: 6 }, (_, index) => <span data-transition-panel key={index} />)}
-          <span className="route-curtain-mark" data-transition-mark>EVENTRA<span>.</span></span>
-        </div>
-        <div className="route-layer route-layer-dashboard" data-transition-layer="dashboard">
-          {Array.from({ length: 5 }, (_, index) => <span data-transition-panel key={index} />)}
-          <span className="route-dashboard-mark" data-transition-mark>YOUR NEXT MOMENT</span>
-        </div>
-        <div className="route-layer route-layer-liquid" data-transition-layer="liquid"><span /></div>
-        <div className="route-layer route-layer-portal" data-transition-layer="portal"><span>EVENTRA / OPENING</span></div>
-        <div className="route-layer route-layer-editorial" data-transition-layer="editorial"><span>THE STORY CONTINUES</span></div>
-        <div className="route-layer route-layer-pixel" data-transition-layer="pixel">{createPixelTiles()}</div>
-        <div className="route-layer route-layer-event" data-transition-layer="event"><span>YOU’RE HERE</span></div>
-      </div>
-    </div>
+      <div ref={host} className="route-curtain" aria-hidden="true" />
+    </Navigation.Provider>
   );
 }

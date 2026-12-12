@@ -1,0 +1,54 @@
+.route-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  overflow: clip;
+  visibility: hidden;
+}
+.route-curtain.is-live {
+  visibility: visible;
+}
+.route-layer {
+  position: absolute;
+  inset: 0;
+}
+.route-liquid,
+.route-event {
+  background: #112017 center/cover no-repeat;
+  transform-origin: 0 0;
+}
+.route-panels,
+.route-pixel {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: transparent;
+}
+.route-pixel {
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+}
+.route-pixel span,
+.route-panels span {
+  background: #151e17;
+  margin: -0.5px;
+}
+.route-panels span:nth-child(odd) {
+  background: #1d2c21;
+}
+.route-portal {
+  background: radial-gradient(ellipse at center, #e0f9b4, #94c680);
+}
+.route-dashboard,
+.route-editorial {
+  top: clamp(64px, 8vh, 90px);
+  background: #eeede6;
+}
+.route-editorial {
+  background: #d9dfcb;
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-curtain.is-live {
+    visibility: hidden;
+  }
+}

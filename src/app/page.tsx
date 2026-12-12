@@ -1,4 +1,6 @@
-import Link from "next/link";
+import Link from "@/components/AppLink";
+import MarketingCursor from "@/components/MarketingCursor";
+import "./marketing.css";
 import Image from "next/image";
 import {
   ArrowDownRight,
@@ -16,14 +18,10 @@ import MarketingMotion from "@/components/MarketingMotion";
 import BrandOpening from "@/components/BrandOpening";
 import EventraMark from "@/components/EventraMark";
 
-const photo =
-  "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=2000&q=85";
-const photoMobile =
-  "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=900&q=80";
-const storyPhoto =
-  "https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=1600&q=80";
-const storyPhotoMobile =
-  "https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=900&q=78";
+const photo = "/art/concert.webp";
+const photoMobile = "/art/concert-sm.webp";
+const storyPhoto = "/art/story.webp";
+const storyPhotoMobile = "/art/story-sm.webp";
 export default function Home() {
   return (
     <main className="marketing" id="top">
@@ -49,7 +47,7 @@ export default function Home() {
       <section className="hero">
         <picture className="hero-image">
           <source media="(max-width: 680px)" srcSet={photoMobile} />
-          <img src={photo} alt="" fetchPriority="high" decoding="async" crossOrigin="anonymous" />
+          <img src={photo} width={1728} height={1080} alt="" fetchPriority="high" decoding="async" crossOrigin="anonymous" />
         </picture>
         <div className="hero-vignette" />
         <HeroSceneLoader />
@@ -134,7 +132,7 @@ export default function Home() {
           <div className="story-stage">
             <picture className="showcase-photo" data-cursor="view">
               <source media="(max-width: 680px)" srcSet={storyPhotoMobile} />
-              <img src={storyPhoto} alt="" loading="lazy" decoding="async" />
+              <img src={storyPhoto} width={1728} height={1296} alt="" loading="lazy" decoding="async" />
             </picture>
             <div className="story-frame is-active" data-story-frame>
               <div className="showcase-card">
@@ -188,19 +186,19 @@ export default function Home() {
           <div className="event-collection-window" data-horizontal-window>
           <div className="event-collection-grid" data-horizontal-track>
           <Link className="event-edition event-edition-main" href="/signup" data-cursor="view" aria-label="Create a live music event">
-            <Image src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1600&q=84" alt="A live music crowd in dramatic stage light" width={1600} height={1200} loading="lazy" decoding="async" unoptimized />
+            <Image src="/art/stage.webp" alt="A live music crowd in dramatic stage light" width={1600} height={1200} loading="lazy" decoding="async" sizes="(max-width:680px) 90vw, 54vw" />
             <span className="event-edition-index">01 / LIVE CULTURE</span>
             <span className="event-edition-title">Sound<br /><em>in the open.</em></span>
             <span className="event-edition-link">MAKE A NIGHT OF IT <ArrowUpRight size={14} /></span>
           </Link>
           <Link className="event-edition event-edition-small event-edition-talk" href="/signup" data-cursor="view" aria-label="Create a gathering for ideas">
-            <Image src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=82" alt="A contemporary conference space prepared for a gathering" width={1200} height={900} loading="lazy" decoding="async" unoptimized />
+            <Image src="/art/conference.webp" alt="A contemporary conference space prepared for a gathering" width={1200} height={900} loading="lazy" decoding="async" sizes="(max-width:680px) 90vw, 54vw" />
             <span className="event-edition-index">02 / IDEAS IN PERSON</span>
             <span className="event-edition-title">A room<br />for what’s next.</span>
             <span className="event-edition-link">BRING PEOPLE TOGETHER <ArrowUpRight size={14} /></span>
           </Link>
           <Link className="event-edition event-edition-small event-edition-arts" href="/signup" data-cursor="view" aria-label="Create a cultural event">
-            <Image src="https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1200&q=82" alt="A festival audience gathered beneath an open sky" width={1200} height={900} loading="lazy" decoding="async" unoptimized />
+            <Image src="/art/festival.webp" alt="A festival audience gathered beneath an open sky" width={1200} height={900} loading="lazy" decoding="async" sizes="(max-width:680px) 90vw, 54vw" />
             <span className="event-edition-index">03 / CULTURE IN MOTION</span>
             <span className="event-edition-title">Make space<br />for wonder.</span>
             <span className="event-edition-link">START WITH AN IDEA <ArrowUpRight size={14} /></span>
@@ -275,6 +273,7 @@ export default function Home() {
           <ArrowUp size={14} strokeWidth={1.8} aria-hidden="true" />
         </a>
       </footer>
+      <MarketingCursor />
       <BrandOpening />
       <MarketingMotion />
     </main>

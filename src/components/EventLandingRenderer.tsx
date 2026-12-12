@@ -1,4 +1,7 @@
-import Link from "next/link";
+import "@fontsource-variable/manrope/wght.css";
+import "@fontsource-variable/plus-jakarta-sans/wght.css";
+import "./event-entry.css";
+import Link from "@/components/AppLink";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import type { StructuredLandingSection } from "@/lib/landing-sections";
@@ -238,7 +241,7 @@ export default function EventLandingRenderer({
         data-event-transition-image
         style={
           {
-            backgroundImage: `url("${event.bannerUrl || "https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=2000&q=85"}")`,
+            backgroundImage: `url("${event.bannerUrl || "/art/story.webp"}")`,
             "--event-accent": event.themeColor,
           } as React.CSSProperties
         }

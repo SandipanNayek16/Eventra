@@ -64,6 +64,20 @@ test("organizer publishes an event and attendees can register", async ({ page })
   await expect(page.getByRole("heading", { name: event.name })).toBeVisible();
   await page.locator(".public-form input").nth(0).fill("ঋতু সেন · हिंदी · José");
   await page.locator('.public-form input[type="email"]').fill(`ada-${suffix}@example.test`);
+  // Observe the actual outgoing page while the header is still mounted.
+  await page.evaluate(() => {
+    const header = document.querySelector("[data-event-transition-image]")!;
+    const curtain = document.querySelector(".route-curtain")!;
+    const observer = new MutationObserver(() => {
+      const surface = curtain.querySelector(".route-event");
+      if (!surface) return;
+      const background = getComputedStyle(header).backgroundImage;
+      if (header.isConnected && background !== "none" && getComputedStyle(surface).backgroundImage === background)
+        curtain.setAttribute("data-captured-event", "true");
+      observer.disconnect();
+    });
+    observer.observe(curtain, { childList: true });
+  });
   const registrationResponse = page.waitForResponse((response) =>
     response.url().endsWith(`/api/public/events/${event.slug}/register`) && response.request().method() === "POST",
   );
@@ -80,6 +94,7 @@ test("organizer publishes an event and attendees can register", async ({ page })
   const submittedBody = await submitted.json();
   expect(submitted.status(), JSON.stringify(submittedBody)).toBe(201);
   expect(freshAttemptRecoveryProbes).toBe(0);
+  await expect(page.locator(".route-curtain")).toHaveAttribute("data-captured-event", "true");
   await expect(page).toHaveURL(/\/confirmation\/[A-Za-z0-9_-]{43}$/, { timeout: 10000 });
   await expect(page.getByRole("heading", { name: "Your place is confirmed." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your ticket is ready." })).toBeVisible();

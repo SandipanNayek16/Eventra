@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { afterOpening, heroProgress } from "@/lib/marketing-clock";
 import HeroSceneBoundary from "@/components/HeroSceneBoundary";
 
 const HeroScene = lazy(() => import("@/components/HeroScene"));
@@ -21,28 +22,29 @@ export default function HeroSceneLoader() {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const mobile = window.matchMedia("(max-width: 680px)");
     const coarsePointer = window.matchMedia("(pointer: coarse)");
-    const constrainedDevice =
-      (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
-      ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+    const constrainedDevice = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection?.saveData;
+    let stageReady = false;
     let observer: IntersectionObserver | undefined;
     const node = host.current;
     const syncFallbackMorph = () => {
       if (!node) return;
-      const hero = node.closest<HTMLElement>(".hero");
-      if (!hero || motion.matches) {
-        node.style.setProperty("--portal-progress", "0");
-        node.style.setProperty("--portal-remaining", "0.55");
-        return;
-      }
-      const bounds = hero.getBoundingClientRect();
-      const progress = Math.min(1, Math.max(0, -bounds.top / Math.max(1, bounds.height * 0.36)));
-      node.style.setProperty("--portal-progress", progress.toFixed(3));
-      node.style.setProperty("--portal-remaining", (0.55 * (1 - progress)).toFixed(3));
+      const progress = motion.matches ? 0 : heroProgress();
+      const value = progress.toFixed(3);
+      if (node.style.getPropertyValue("--portal-progress") !== value)
+        node.style.setProperty("--portal-progress", value);
     };
     const updateMode = () => {
       syncFallbackMorph();
       setReducedMotion(motion.matches);
-      if (motion.matches || mobile.matches || coarsePointer.matches || constrainedDevice || !node) {
+      if (
+        motion.matches ||
+        mobile.matches ||
+        coarsePointer.matches ||
+        constrainedDevice ||
+        !node
+      ) {
         observer?.disconnect();
         observer = undefined;
         setActive(false);
@@ -52,13 +54,14 @@ export default function HeroSceneLoader() {
         return;
       }
       report("loading");
+      if (!stageReady) return;
       if (!observer && "IntersectionObserver" in window) {
         observer = new IntersectionObserver(
           ([entry]) => {
             setActive(entry.isIntersecting);
             if (entry.isIntersecting) setEnabled(true);
           },
-          { rootMargin: "140px 0px" },
+          { rootMargin: "0px" },
         );
         observer.observe(node);
       } else if (!("IntersectionObserver" in window)) {
@@ -66,6 +69,10 @@ export default function HeroSceneLoader() {
         setEnabled(true);
       }
     };
+    const cancel = afterOpening(() => {
+      stageReady = true;
+      updateMode();
+    }, true);
     updateMode();
     syncFallbackMorph();
     window.addEventListener("scroll", syncFallbackMorph, { passive: true });
@@ -74,6 +81,8 @@ export default function HeroSceneLoader() {
     mobile.addEventListener("change", updateMode);
     coarsePointer.addEventListener("change", updateMode);
     return () => {
+      cancel();
+      delete document.documentElement.dataset.eventraHeroSceneState;
       observer?.disconnect();
       window.removeEventListener("scroll", syncFallbackMorph);
       window.removeEventListener("resize", syncFallbackMorph);

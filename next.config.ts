@@ -5,8 +5,9 @@ const nextConfig: NextConfig = {
     "/api/tickets/download/*": ["./public/ticket-fonts/*.ttf"],
   },
   turbopack: {
+    root: process.cwd(),
     rules: {
-      "*.css": {
+      "globals.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },

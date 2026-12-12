@@ -102,13 +102,15 @@ async function json(response, expectedStatus, label) {
 try {
   browser = await chromium.launch({ headless: true });
   context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const email = `production-smoke-${randomUUID()}@example.test`;
+  const password = `Smoke-${randomUUID()}-Only!`;
   const account = await json(await context.request.post(`${origin}/api/auth/register`, {
     headers,
     data: {
       name: "EVENTRA Production Smoke",
-      email: `production-smoke-${randomUUID()}@example.test`,
+      email,
       phone: "+1 415 555 0133",
-      password: `Smoke-${randomUUID()}-Only!`,
+      password,
     },
   }), 201, "organization signup");
   assert.ok(account.organization.id);
@@ -234,6 +236,10 @@ try {
 
   const afterCaptures = await readdir(captureDirectory).catch(() => []);
   assert.ok(afterCaptures.length > beforeCaptures.length, "local SMTP capture should record the production-build confirmation email");
+  if (process.env.EVENTRA_PROFILE === "1") {
+    const { profile } = await import("./profile-production.mjs");
+    await profile({ browser, origin, email, password, eventId, slug: eventDetails.event.slug, output });
+  }
   await eventPage.close();
   console.log(JSON.stringify({
     result: "passed",

@@ -1,0 +1,9 @@
+/docs/
+/work/
+/outputs/
+/tmp/
+/test-results/
+/playwright-report/
+/coverage/
+*.db
+*.db-journal

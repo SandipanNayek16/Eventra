@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
-import MarketingCursor from "@/components/MarketingCursor";
+import CreativeRouteTransition from "@/components/CreativeRouteTransition";
 
 export const metadata: Metadata = {
   title: "Eventra — Experiences Start Here",
@@ -10,14 +10,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      className="h-full antialiased"
-      data-scroll-behavior="smooth"
-    >
+    <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
-        <MarketingCursor />
-        {children}
+        <CreativeRouteTransition>{children}</CreativeRouteTransition>
       </body>
     </html>
   );

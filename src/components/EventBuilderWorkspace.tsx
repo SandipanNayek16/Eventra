@@ -855,7 +855,7 @@ export default function EventBuilderWorkspace({
           </div>
           <div className={`builder-preview-well builder-device-${device}`}>
             {mode === "page" ? (
-              <div className="builder-page-frame" key={`${device}-${template}`}>
+              <div className="builder-page-frame">
                 <EventLandingRenderer
                   event={eventPreview}
                   preview

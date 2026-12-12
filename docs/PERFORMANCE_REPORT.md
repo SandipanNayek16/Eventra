@@ -1,5 +1,7 @@
 # EVENTRA performance report
 
+> Historical report. See the [current creative performance review](CREATIVE_PERFORMANCE_V3.md) and [production checks](PRODUCTION_VERIFICATION.md) for the December 12–13 revision.
+
 **Environment:** earlier local Next.js production build, `next start`, Playwright Chromium/headless on this machine, 9 December 2026. This sample predates the final remediation changes and was not rerun against the final build. Values are not field-user Core Web Vitals.
 
 ## Measured initial homepage load

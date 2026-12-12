@@ -1,38 +1,43 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouteNavigation } from "@/components/CreativeRouteTransition";
 import EventraMark from "@/components/EventraMark";
 import { motion, useReducedMotion } from "motion/react";
 export default function Signup() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const router = useRouter();
+  const navigate = useRouteNavigation();
   const reduceMotion = useReducedMotion();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setBusy(true);
     const f = new FormData(e.currentTarget);
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: f.get("name"),
-        email: f.get("email"),
-        phone: f.get("phone"),
-        password: f.get("password"),
-        description: f.get("description"),
-      }),
-    });
-    const data = await res.json();
-    setBusy(false);
-    if (!res.ok) {
-      setError(data.error);
-      return;
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        signal: AbortSignal.timeout(30_000),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: f.get("name"),
+          email: f.get("email"),
+          phone: f.get("phone"),
+          password: f.get("password"),
+          description: f.get("description"),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Please check your details and try again.");
+        return;
+      }
+      navigate("/organization/settings?welcome=1", { refresh: true });
+    } catch {
+      setError("Could not reach Eventra. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    router.push("/organization/settings?welcome=1");
-    router.refresh();
   }
   return (
     <main className="auth-page">

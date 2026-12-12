@@ -1,35 +1,40 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouteNavigation } from "@/components/CreativeRouteTransition";
 import EventraMark from "@/components/EventraMark";
 import { motion, useReducedMotion } from "motion/react";
 export default function Login() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const router = useRouter();
+  const navigate = useRouteNavigation();
   const reduceMotion = useReducedMotion();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setBusy(true);
     const form = new FormData(e.currentTarget);
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: form.get("email"),
-        password: form.get("password"),
-      }),
-    });
-    const data = await res.json();
-    setBusy(false);
-    if (!res.ok) {
-      setError(data.error);
-      return;
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        signal: AbortSignal.timeout(30_000),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: form.get("email"),
+          password: form.get("password"),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Please check your details and try again.");
+        return;
+      }
+      navigate("/dashboard", { refresh: true });
+    } catch {
+      setError("Could not reach Eventra. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    router.push("/dashboard");
-    router.refresh();
   }
   return (
     <main className="auth-page">

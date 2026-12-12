@@ -1,7 +1,9 @@
 "use client";
+import LoadingSurface from "@/components/LoadingSurface";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useRouteNavigation } from "@/components/CreativeRouteTransition";
+import Link from "@/components/AppLink";
 import EventLandingRenderer from "@/components/EventLandingRenderer";
 import EventRegistrationFields from "@/components/EventRegistrationFields";
 import { validateRegistrationField } from "@/lib/registration-validation";
@@ -62,7 +64,7 @@ type EventData = {
 };
 export default function PublicEvent() {
   const { slug } = useParams<{ slug: string }>();
-  const router = useRouter();
+  const navigate = useRouteNavigation();
   const [event, setEvent] = useState<EventData | null>(null);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -132,14 +134,14 @@ export default function PublicEvent() {
           } catch {
             // Storage can be unavailable in private browsing; server recovery still works.
           }
-          router.replace(`/confirmation/${result.registration.confirmationToken}`);
+          navigate(`/confirmation/${result.registration.confirmationToken}`, {replace:true});
         }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [requestKey, router, slug]);
+  }, [requestKey, navigate, slug]);
   function clearRequestIdentity() {
     setRequestKey("");
     try {
@@ -218,7 +220,7 @@ export default function PublicEvent() {
     } catch {
       // Confirmation can proceed without browser storage.
     }
-    router.push(`/confirmation/${x.registration.confirmationToken}`);
+    navigate(`/confirmation/${x.registration.confirmationToken}`);
   }
   if (!event)
     return (
@@ -229,14 +231,14 @@ export default function PublicEvent() {
           </Link>
           <span>AN EVENT BY EVENTRA</span>
         </nav>
-        <div className="confirmation">
-          <h1>{error || "Finding your gathering…"}</h1>
+        {!error ? <LoadingSurface kind="event" /> : <div className="confirmation">
+          <h1>{error}</h1>
           {error && (
             <Link className="button-primary" href="/">
               Back to Eventra
             </Link>
           )}
-        </div>
+        </div>}
       </main>
     );
   const closed = !event.availability.canRegister;

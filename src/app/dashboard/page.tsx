@@ -1,6 +1,8 @@
 "use client";
+import "./activity.css";
+import LoadingSurface from "@/components/LoadingSurface";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
@@ -83,7 +85,7 @@ export default function Dashboard() {
         </motion.div>
         {error && <div className="error">{error}</div>}
         {!data ? (
-          <div className="panel empty">Loading your workspace…</div>
+          error ? null : <LoadingSurface kind="dashboard" />
         ) : (
           <>
             <motion.section className="metric-grid" initial="hidden" animate="visible" variants={{ hidden: {}, visible: { transition: { staggerChildren: prefersReducedMotion ? 0 : 0.07 } } }}>
@@ -151,7 +153,7 @@ export default function Dashboard() {
                   <span className="muted">Across your events</span>
                 </div>
                 {data.recent.length ? (
-                  <div className="list-simple">
+                  <div className="list-simple recent-activity">
                     {data.recent.map((r) => (
                       <div key={r.id}>
                         <div>

@@ -1,5 +1,7 @@
 # EVENTRA WebGL architecture
 
+> Historical report. See the [current creative performance review](CREATIVE_PERFORMANCE_V3.md) and [production checks](PRODUCTION_VERIFICATION.md) for the December 12–13 revision.
+
 Reviewed 12 December 2026. Eventra currently has one production-facing Three.js scene on the marketing homepage and two independent experimental studies on /motion-lab: a liquid-metal sculpture and a beveled holographic pass. The homepage artwork morphs between a chrome portal sculpture and a holographic pass; it remains the selected production composition. The studies compare separate materials and forms, not a claim that the art direction is finished.
 
 ## Production homepage scene

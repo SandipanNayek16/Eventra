@@ -1,7 +1,9 @@
 "use client";
+import LoadingSurface from "@/components/LoadingSurface";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { useRouteNavigation } from "@/components/CreativeRouteTransition";
+import Link from "@/components/AppLink";
 import AppNav from "@/components/AppNav";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { motionEase, motionTiming } from "@/lib/motion";
@@ -253,6 +255,7 @@ function EventDateTimeField({
   );
 }
 export default function EventEditor({ eventId }: { eventId?: string }) {
+  const navigate = useRouteNavigation();
   const router = useRouter();
   const [d, setD] = useState<Data>(defaultData);
   const [loaded, setLoaded] = useState(!eventId);
@@ -264,7 +267,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const reducedMotion = useReducedMotion();
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<"bannerUrl" | "logoUrl" | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [builderRevision, setBuilderRevision] = useState(0);
   const [draftStatus, setDraftStatus] = useState<
@@ -423,7 +426,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
   ) {
     if (!file) return;
     setError("");
-    setUploading(true);
+    setUploading(target);
     const form = new FormData();
     form.set("file", file);
     try {
@@ -440,7 +443,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
     } catch {
       setError("Image upload could not reach the server. Try again.");
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   }
   async function save(e: FormEvent) {
@@ -471,8 +474,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
         sessionStorage.removeItem(
           `eventra:builder-draft:v1:${orgId}:${eventId ?? "new"}`,
         );
-      router.push(`/events/${x.event.id}`);
-      router.refresh();
+      navigate(`/events/${x.event.id}`, { refresh: true });
     } catch (caught) {
       setError(
         caught instanceof LocalEventTimeError
@@ -675,13 +677,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
             {loadError}
           </div>
         ) : !loaded ? (
-          <div
-            className="panel editor-loading"
-            role="status"
-            aria-live="polite"
-          >
-            Loading event settings…
-          </div>
+          <LoadingSurface kind="editor" />
         ) : (
           <form onSubmit={save}>
             <div className="form-layout">
@@ -855,7 +851,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                       placeholder="https://..."
                     />
                     <input
-                      className="upload-input"
+                      className="upload-input" disabled={!!uploading}
                       aria-label="Upload event banner"
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -865,7 +861,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     />
                     <span className="help">
                       JPEG, PNG or WebP. Maximum 4 MB.{" "}
-                      {uploading ? "Uploading…" : ""}
+                      {uploading==="bannerUrl" && <span role="status">Uploading banner…</span>}
                     </span>
                   </div>
                   <div className="field">
@@ -878,7 +874,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                       placeholder="https://..."
                     />
                     <input
-                      className="upload-input"
+                      className="upload-input" disabled={!!uploading}
                       aria-label="Upload event logo"
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -886,6 +882,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                         uploadImage(e.target.files?.[0], "logoUrl")
                       }
                     />
+                    {uploading==="logoUrl" && <span className="help" role="status">Uploading logo…</span>}
                   </div>
                 </section>
                 <EventBuilderWorkspace
@@ -1150,7 +1147,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                         });
                         const result = await response.json();
                         if (!response.ok) setError(result.error);
-                        else router.push("/dashboard");
+                        else navigate("/dashboard");
                       }}
                     >
                       Delete event

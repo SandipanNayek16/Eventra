@@ -1,5 +1,7 @@
 # EVENTRA creative frontend V2
 
+> Historical report. See the [current creative performance review](CREATIVE_PERFORMANCE_V3.md) and [production checks](PRODUCTION_VERIFICATION.md) for the December 12–13 revision.
+
 Reviewed 12 December 2026 against the working tree. This is an implementation report, not a completion certificate for the larger creative brief.
 
 ## Implemented in this pass

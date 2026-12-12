@@ -1,20 +1,20 @@
 # EVENTRA animation inventory
 
-Reviewed 12 December 2026. This inventory lists distinct implemented behaviors, not an estimate of 100 patterns. Repeated use of one reveal is not counted as new behavior. “Evidence” points to the component and the checks that can validate it; it is not a claim that every route has been recorded.
+Reviewed 13 December 2026. The product behaviors below are separate from the 100 replay studies. [V3 review](CREATIVE_PERFORMANCE_V3.md) documents the production component changes. Historical clips in docs describe the earlier release.
 
 | Name | Component | Route | Trigger | Technology | Reference | Mobile behavior | Reduced motion | Verification evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mark outline morph | BrandOpening | / | First visit, after fonts/image/scene settle | GSAP + SVG | React Bits stroke text | Lower particle count, same sequence | Opening is bypassed | `creative-motion-v2.webm`; `creative-motion-v2.spec.ts` |
-| Particle mark assembly | BrandOpening | / | Loader master timeline | Canvas 2D + GSAP | React Bits particle text | Smaller canvas particle set | Opening is bypassed | Same recording and browser test |
-| Opening glyph scramble | BrandOpening | / | Kinetic phrase entrance | GSAP + deterministic character resolver | React Bits shuffle / StackBits text catalog | Same, shorter particle work | Opening is bypassed | Same recording and browser test |
-| Split-character phrase entrance | BrandOpening | / | Loader master timeline | GSAP | React Bits split text | Reduced character load | Opening is bypassed | Same recording and browser test |
-| Multi-panel loader exit | BrandOpening | / | Real readiness or skip | GSAP + CSS panels | Aceternity multi-step loader catalog | Same with compact timing | Immediate handoff | Same recording and browser test; Escape skip asserted |
-| Hero clipped image reveal | MarketingMotion | / | Loader handoff | GSAP + ScrollTrigger | Aceternity image masks | Native responsive photo | Static photo | src/components/MarketingMotion.tsx |
-| Brand mark entrance | MarketingMotion | / | Hero intro | GSAP | Original | Smaller viewport layout | Static mark | Same |
-| Navigation stagger | MarketingMotion | / | Hero intro | GSAP | Original | Navigation reflows | Static navigation | Same |
-| Headline line roll | MarketingMotion | / | Hero intro | GSAP + CSS clipping | React Bits masked heading | Smaller type size | Static headline | Same |
-| Hero copy / CTA entrance | MarketingMotion | / | Hero intro | GSAP | Original | Same hierarchy | Static content | Same |
-| Hero scene pointer / scroll response | HeroScene | / | Pointer and scroll | Three.js + GLSL + R3F | User supplied WebGL/event-pass references | CSS illustration fallback | Static CSS scene | src/components/HeroScene.tsx; existing visual evidence |
+| Ticket outline | BrandOpening | / | First session entry | SVG dash offset | EVENTRA ticket | Short stroke | Bypass | creative-performance.spec.ts |
+| Particle assembly | BrandOpening | / | First session entry | Cached Canvas sprites | Original | 22 sprites | Bypass | creative-performance.spec.ts |
+| Wordmark lift | BrandOpening | / | First session entry | Stable glyphs and CSS keyframes | Masked type | Compact scale | Bypass | creative-performance.spec.ts |
+| Four-panel exit | BrandOpening | / | Decorative intro ends | CSS transform | Curtain reveal | 360 ms | Bypass | creative-performance.spec.ts |
+| Headline entrance | MarketingMotion | / | Opening exit | WAAPI translate | Masked heading | Same timing | Static | MarketingMotion.tsx |
+| Variable weight and skew | MarketingMotion | / | Scroll through hero | ScrollTrigger | Kinetic typography | Responsive type | Static | MarketingMotion.tsx |
+| Chrome to printed foil | HeroScene | / | Scroll and pointer | Three.js, GLSL | User direction | Matched posters | Still chrome | creative-performance.spec.ts |
+| Damped image lens | HeroScene | / | Pointer movement | GLSL | Liquid refraction | Omitted for touch | Omitted | creative-performance.spec.ts |
+| Cursor deformation | MarketingCursor | / | Fine pointer moves | requestAnimationFrame | Velocity trail | Native pointer | Native pointer | MarketingCursor.tsx |
+| Activity timeline | Dashboard | /dashboard | Data arrives | CSS stagger | Original | Stacked | Static | activity.css |
+| Event type entrances | EventLandingRenderer | /event/[slug] | Public hero mounts | CSS masks and transforms | Original | Responsive | Static | event-entry.css |
 | Hero photograph drift | MarketingMotion | / | Scroll | ScrollTrigger | Aceternity parallax hero images | No heavy scene on mobile | Disabled | Same |
 | Intro copy mask | MarketingMotion | / | Scroll entry | GSAP | StackBits text catalog | Native content order | Visible content | Same |
 | Story heading reveal | MarketingMotion | / | Scroll entry | GSAP | React Bits masked heading | Vertical sequence | Visible content | Same |
@@ -42,9 +42,9 @@ Reviewed 12 December 2026. This inventory lists distinct implemented behaviors, 
 | Confirmation shared-image wipe | CreativeRouteTransition | /confirmation/[publicId] | Client route change | WAAPI + image background | User supplied event-ticket direction | Cropped to viewport | Overlay removed | Same recording; confirmation reached after isolated registration |
 | Event/editor portal reveal | CreativeRouteTransition | /events/new, preview | Client route change | WAAPI + circular clip | Aceternity masks | Same | Overlay removed | Same recording; builder route entered |
 | Analytics editorial wipe | CreativeRouteTransition | Analytics/participants | Client route change | WAAPI horizontal clip | Original | Same | Overlay removed | Same recording; analytics and participant routes visited |
-| Workspace panel sweep | CreativeRouteTransition | Dashboard/settings | Client route change | WAAPI + staggered panels | Original | Same | Overlay removed | Same recording; dashboard route visited |
+| Workspace panel sweep | CreativeRouteTransition | Dashboard/settings | Client route change | WAAPI + directional sweep | Original | Same | Overlay removed | Same recording; dashboard route visited |
 | General route panel sweep | CreativeRouteTransition | Other client routes | Client route change | WAAPI + panels | Original | Same | Overlay removed | Same; browser review pending |
-| Magnetic CTA spring | MagneticLink | Marketing CTAs | Mouse/pen pointer | GSAP quickTo + CSS custom properties | Aceternity magnetic button | No touch translation | No translation | `creative-motion-v2.webm`; motion-lab spring replay |
+| Magnetic CTA spring | MagneticLink | Marketing CTAs | Mouse/pen pointer | Spring on inner span | Aceternity magnetic button | No touch translation | No translation | `creative-motion-v2.webm`; motion-lab spring replay |
 | Scroll interpolation and velocity | MarketingMotion | / | Desktop wheel/trackpad | Lenis + GSAP ticker + ScrollTrigger | User supplied scroll direction | Native touch scroll | Lenis not loaded | `creative-motion-v2.webm`; homepage chapter/poster traversal |
 | Vector trace replay | MotionLab | /motion-lab | Replay button | Anime.js SVG | React Bits stroke text | Same SVG path | Zero-duration draw | src/components/MotionLab.tsx |
 | Kinetic character replay | MotionLab | /motion-lab | Card enters view or replay | Motion | React Bits split text | Same | No movement | Same |
@@ -54,7 +54,6 @@ Reviewed 12 December 2026. This inventory lists distinct implemented behaviors, 
 | Orbital mark | MotionLab | /motion-lab | Lab render | Motion | Original | Static visual | Static | Same |
 | Liquid sculpture prototype | LiquidSculptureStudy | /motion-lab | Pointer movement; ambient render | Three.js + custom vertex patch + physical material | User supplied liquid-metal direction | Low-power DPR; still fallback layer | Single static render | `motion-lab-desktop.png`; WebGL state checked in `creative-motion-v2.spec.ts` |
 | Beveled holographic pass prototype | HolographicPassStudy | /motion-lab | Pointer movement; ambient render | Three.js physical materials + generated environment + custom foil shader | User supplied holographic-pass direction | Still layered CSS pass | Single static render | `motion-lab-desktop.png`; WebGL state checked in `creative-motion-v2.spec.ts`; decorative QR only |
-| Holographic pass morph | HeroScene | / | Scroll through hero | Three.js + GLSL | User supplied event-pass direction | CSS pass morph fallback | Static pass | src/components/HeroScene.tsx; existing screenshots, not re-captured this pass |
 
 | Dashboard metric/panel entrance | dashboard/page.tsx | /dashboard | Authenticated workspace data appears | Motion | React Bits count / stagger | Responsive cards | Static values/panels | `creative-motion-v2.webm`; isolated signup and dashboard navigation |
 | Analytics chart and capacity draw | AnalyticsDashboard | /events/[id]/analytics | Data load and date-range change | Motion + SVG | Aceternity data visualization | Responsive SVG chart | Static chart values | `creative-motion-v2.webm`; route visited; full E2E and viewport audit |

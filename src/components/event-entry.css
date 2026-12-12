@@ -1,0 +1,33 @@
+@media (prefers-reduced-motion: no-preference) {
+  .landing-template-editorial .public-hero h1 {
+    animation: editorial-title 530ms var(--motion-ease) both;
+  }
+  .landing-template-poster .public-hero h1 {
+    animation: poster-title 410ms var(--motion-ease) both;
+    transform-origin: 0 100%;
+  }
+  .landing-template-minimal .public-hero h1 {
+    animation: minimal-title 320ms ease-out both;
+  }
+  .event-public .public-hero-content > .mono {
+    animation: event-metadata 300ms ease-out 90ms backwards;
+  }
+  .builder-page-frame .public-hero :is(h1, .mono) {
+    animation: none;
+  }
+  .builder-save-state.is-saved { animation: event-metadata 190ms ease-out; }
+  @keyframes editorial-title {
+    from { clip-path: inset(0 0 100%); translate: 0 .22em; }
+    to { clip-path: inset(-10%); translate: 0; }
+  }
+  @keyframes poster-title {
+    from { scale: .94; rotate: -3deg; opacity: 0; }
+    70% { scale: 1.012; rotate: .25deg; opacity: 1; }
+  }
+  @keyframes minimal-title {
+    from { translate: -12px 0; opacity: 0; }
+  }
+  @keyframes event-metadata {
+    from { translate: 0 6px; opacity: 0; }
+  }
+}

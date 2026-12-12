@@ -95,7 +95,7 @@ async function captureRoute(page: Page, path: string, label: string, viewport: {
       })
       .map((element) => ({ tag: element.tagName.toLowerCase(), type: element.getAttribute("type"), className: element.className, id: element.id, text: element.textContent?.trim(), innerText: element.innerText?.trim(), ariaLabel: element.getAttribute("aria-label"), html: element.outerHTML.slice(0, 240), placeholder: element.getAttribute("placeholder") }));
   });
-  if (screenshot) await page.screenshot({ path: `${output}/${label}-${viewport.width}.png`, fullPage: true, animations: "disabled", style: "nextjs-portal { visibility:hidden!important }" });
+  if (screenshot) await page.screenshot({ path: `${output}/${label}-${viewport.width}.png`, fullPage: true, caret: "initial", animations: "disabled", style: "nextjs-portal { visibility:hidden!important }" });
   return { route: path, requestedViewport: viewport.width, requestedViewportHeight: viewport.height, ...overflow, performance: pagePerformance, unlabeledControls };
 }
 

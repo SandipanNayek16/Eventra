@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useRouter } from "next/navigation";
 import EventraMark from "@/components/EventraMark";
 export default function AppNav({ name }: { name?: string }) {

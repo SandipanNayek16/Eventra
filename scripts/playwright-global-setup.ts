@@ -36,4 +36,20 @@ export default async function setup() {
     },
   );
   console.info(`Playwright isolated SQLite database: ${testDatabase}`);
+  // Compile the navigation targets before starting the timed interaction tests.
+  // Cold-load measurements belong to the separate production profiling run.
+  const pages = [
+    "/login", "/signup", "/motion-lab", "/dashboard", "/organization/settings",
+    "/events/new", "/events/compiler-warmup", "/event/compiler-warmup",
+    "/confirmation/compiler-warmup",
+  ];
+  for (const path of pages) {
+    const response = await fetch("http://127.0.0.1:3100" + path, {
+      method: "HEAD",
+      redirect: "manual",
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (response.status >= 500)
+      throw new Error(`Dev server failed to prepare ${path} (${response.status})`);
+  }
 }

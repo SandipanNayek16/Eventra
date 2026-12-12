@@ -10,7 +10,7 @@ const testEnv = {
   AUTH_SECRET: "eventra-playwright-only-secret-do-not-use-outside-tests",
   NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3100",
   EVENTRA_ENABLE_TEST_HOOKS: "1",
-  SMTP_URL: "smtp://127.0.0.1:2525",
+  SMTP_URL: "smtp://127.0.0.1:2526",
   EMAIL_FROM: "EVENTRA Sandbox <events@eventra.test>",
 };
 
@@ -26,11 +26,16 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   globalSetup: "./scripts/playwright-global-setup.ts",
-  webServer: {
+  webServer: [{
+    command: "node scripts/email-sandbox.mjs",
+    port: 2526,
+    env: {EVENTRA_SMTP_PORT: "2526"},
+    reuseExistingServer:false,
+  }, {
     command: "npm run dev -- --hostname 127.0.0.1 --port 3100",
     url: "http://127.0.0.1:3100",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120_000,
     env: testEnv,
-  },
+  }],
 });

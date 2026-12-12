@@ -1,5 +1,7 @@
 # EVENTRA V7 test results
 
+> Historical report. See the [current creative performance review](CREATIVE_PERFORMANCE_V3.md) and [production checks](PRODUCTION_VERIFICATION.md) for the December 12–13 revision.
+
 **Verification date:** 2026-12-10
 **Environment:** Windows local checkout, Node.js 24.11.1, SQLite, Playwright Chromium. E2E, migration-fixture and production-smoke data used isolated databases.
 

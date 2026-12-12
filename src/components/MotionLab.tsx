@@ -1,8 +1,9 @@
 "use client";
+import "./motion-lab.css";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { ArrowLeft, ArrowUpRight, RefreshCw, Sparkles } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useSpring } from "motion/react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { motionEase, motionTiming } from "@/lib/motion";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
@@ -26,7 +27,8 @@ export default function MotionLab() {
   const animeCleanupRef = useRef<(() => void) | null>(null);
   const [textReplay, setTextReplay] = useState(0);
   const [choice, setChoice] = useState<TransitionChoice>("LIQUID");
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const tiltX=useSpring(0,{stiffness:180,damping:22});
+  const tiltY=useSpring(0,{stiffness:180,damping:22});
 
   useEffect(() => () => {
     animeCleanupRef.current?.();
@@ -74,14 +76,12 @@ export default function MotionLab() {
   function updateTicketTilt(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === "touch" || prefersReducedMotion) return;
     const bounds = event.currentTarget.getBoundingClientRect();
-    setTilt({
-      x: ((event.clientY - bounds.top) / bounds.height - 0.5) * -14,
-      y: ((event.clientX - bounds.left) / bounds.width - 0.5) * 18,
-    });
+    tiltX.set(((event.clientY - bounds.top) / bounds.height - 0.5) * -14);
+    tiltY.set(((event.clientX - bounds.left) / bounds.width - 0.5) * 18);
   }
 
   function resetTicketTilt() {
-    setTilt({ x: 0, y: 0 });
+    tiltX.set(0); tiltY.set(0);
   }
 
   const transition = { duration: prefersReducedMotion ? 0 : motionTiming.reveal, ease: motionEase.out };
@@ -129,7 +129,7 @@ export default function MotionLab() {
         <motion.article className="motion-lab-card" variants={reveal} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.25 }} transition={{ ...transition, delay: prefersReducedMotion ? 0 : 0.18 }} whileHover={prefersReducedMotion ? undefined : { y: -5, borderColor: "#c0f27b5c" }}>
           <div className="motion-lab-card-copy"><span className="motion-lab-number">04 / FOIL STUDY</span><h2>A pass that catches light.</h2><p>The preview bends with the pointer and falls back to a still, layered ticket on touch and reduced-motion devices.</p></div>
           <div className="motion-lab-stage">
-            <motion.div className="motion-lab-ticket" onPointerMove={updateTicketTilt} onPointerLeave={resetTicketTilt} onPointerCancel={resetTicketTilt} style={{ rotateX: tilt.x, rotateY: tilt.y, transformPerspective: 760 }} animate={{ rotateX: tilt.x, rotateY: tilt.y }} transition={{ type: "spring", stiffness: 180, damping: 22 }}>
+            <motion.div className="motion-lab-ticket" onPointerMove={updateTicketTilt} onPointerLeave={resetTicketTilt} onPointerCancel={resetTicketTilt} style={{ rotateX: tiltX, rotateY: tiltY, transformPerspective: 760 }}>
               <small>EVENTRA / ALL ACCESS</small><strong>MAKE A MOMENT</strong><span>PASS 01 · ADMIT ONE</span>
             </motion.div>
           </div>

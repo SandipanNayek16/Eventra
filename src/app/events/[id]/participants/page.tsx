@@ -1,6 +1,7 @@
 "use client";
+import LoadingSurface from "@/components/LoadingSurface";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useRouter } from "next/navigation";
 import AppNav from "@/components/AppNav";
 type Registration = {
@@ -33,6 +34,7 @@ export default function Participants({
     [page, setPage] = useState(1),
     [totalPages, setTotalPages] = useState(1),
     [error, setError] = useState("");
+  const [pending, setPending] = useState(true);
   const [retryingId, setRetryingId] = useState("");
   useEffect(() => {
     params.then((p) => setId(p.id));
@@ -62,14 +64,36 @@ export default function Participants({
     if (from) p.set("from", from);
     if (to) p.set("to", to);
     p.set("page", String(page));
-    fetch(`/api/events/${id}/registrations?${p}`).then(async (r) => {
-      const x = await r.json();
-      if (r.ok) {
-        setData(x.registrations);
-        setTotalPages(x.totalPages);
-      } else setError(x.error);
-    });
-  }, [id, q, ticket, from, to, page]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = window.setTimeout(async () => {
+      setPending(true);
+      setError("");
+      try {
+        const result = await fetch(`/api/events/${id}/registrations?${p}`, { signal });
+        if (result.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        const payload = await result.json();
+        if (signal.aborted) return;
+        if (!result.ok) {
+          setError(payload.error || "Could not load registrations.");
+          return;
+        }
+        setData(payload.registrations);
+        setTotalPages(payload.totalPages);
+      } catch {
+        if (!signal.aborted) setError("Could not load registrations.");
+      } finally {
+        if (!signal.aborted) setPending(false);
+      }
+    }, q ? 180 : 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [id, q, ticket, from, to, page, router]);
   async function retryConfirmation(registration: Registration) {
     setError("");
     setRetryingId(registration.id);
@@ -122,7 +146,7 @@ export default function Participants({
         <section className="panel">
           <div className="panel-title">
             <h2>
-              Attendees <span className="muted">{data.length} shown</span>
+              Attendees <span role="status" className="muted">{pending ? "Searching…" : data.length + " shown"}</span>
             </h2>
           </div>
           <div className="toolbar">
@@ -192,7 +216,7 @@ export default function Participants({
               Next
             </button>
           </div>
-          <div className="table-scroll">
+          <div className="table-scroll" aria-busy={pending}>
             <table className="participant-table">
               <thead>
                 <tr>
@@ -265,7 +289,8 @@ export default function Participants({
                 ))}
               </tbody>
             </table>
-            {data.length === 0 && (
+            {pending && data.length === 0 && <LoadingSurface kind="attendees" />}
+            {!pending && !error && data.length === 0 && (
               <div className="empty">No registrations match those filters.</div>
             )}
           </div>

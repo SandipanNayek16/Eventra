@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import AppNav from "@/components/AppNav";
@@ -40,7 +40,7 @@ function TrendChart({ points, granularity, reducedMotion }: { points: Payload["t
         <desc>Registrations in the selected date range, grouped by the event timezone.</desc>
         {[0, 1, 2, 3].map((row) => <line key={row} x1="24" x2={width - 24} y1={35 + row * 56} y2={35 + row * 56} className="analytics-grid-line" />)}
         {area && <motion.path d={area} className="analytics-chart-area" initial={reducedMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.5 }} />}
-        {polyline && <motion.polyline points={polyline} className="analytics-chart-line" initial={reducedMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: reducedMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }} />}
+        {polyline && <motion.polyline points={polyline} className="analytics-chart-line" initial={reducedMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: reducedMotion ? 0 : 0.48, ease: [0.22, 1, 0.36, 1] }} />}
         {coords.map(({ x, y }, index) => <circle key={`${points[index].date}-${index}`} cx={x} cy={y} r="4" className="analytics-chart-point"><title>{points[index].date}: {points[index].count} registrations</title></circle>)}
       </svg>
       <div className="analytics-chart-axis"><span>{points[0]?.date ?? ""}</span><span>{points.at(-1)?.date ?? ""}</span></div>
@@ -119,7 +119,7 @@ export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
             <motion.div className="metric-card" variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }} transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: motionEase.out }}><span>CAPACITY USED</span><strong>{data.utilization}%</strong><div className="analytics-capacity"><motion.span initial={prefersReducedMotion ? false : { width: 0 }} animate={{ width: `${data.utilization}%` }} transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: motionEase.out }} /></div></motion.div>
           </motion.section>
           <div className="grid-two analytics-content">
-            <motion.section className="panel analytics-trend" key={`${data.range.from}:${data.range.to}`} initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: motionEase.out }}><div className="panel-title"><h2>{data.granularity === "day" ? "Daily" : "Weekly"} registrations</h2><span className="muted">{data.range.from} — {data.range.to}</span></div>
+            <motion.section className="panel analytics-trend" initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: motionEase.out }}><div className="panel-title"><h2>{data.granularity === "day" ? "Daily" : "Weekly"} registrations</h2><span className="muted">{data.range.from} — {data.range.to}</span></div>
               {data.total ? <TrendChart points={data.trend} granularity={data.granularity} reducedMotion={Boolean(prefersReducedMotion)} /> : <div className="empty">No registrations in this date range yet.</div>}
               <details className="analytics-data-table">
                 <summary>View chart data</summary>

@@ -6,6 +6,8 @@
     "node": ">=22.16.0"
   },
   "scripts": {
+    "postinstall": "prisma generate --schema prisma/schema.prisma && prisma generate --schema prisma/postgres/schema.prisma",
+    "profile:production": "node scripts/run-profile.mjs",
     "dev": "next dev",
     "build": "prisma generate --schema prisma/schema.prisma && prisma generate --schema prisma/postgres/schema.prisma && next build",
     "start": "next start",
@@ -34,7 +36,6 @@
     "email:sandbox": "node scripts/email-sandbox.mjs",
     "screenshots:docs": "node scripts/prepare-readme-screenshots.mjs"
   },
-  "postinstall": "prisma generate --schema prisma/schema.prisma && prisma generate --schema prisma/postgres/schema.prisma",
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
