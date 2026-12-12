@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Plus } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import AppNav from "@/components/AppNav";
 import MetricValue from "@/components/MetricValue";
 type Dash = {
@@ -43,6 +44,8 @@ const date = (s: string) =>
   }).format(new Date(s));
 export default function Dashboard() {
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
+  const reveal = { duration: prefersReducedMotion ? 0 : 0.42, ease: [0.22, 1, 0.36, 1] as const };
   const [data, setData] = useState<Dash | null>(null),
     [name, setName] = useState(""),
     [error, setError] = useState("");
@@ -68,7 +71,7 @@ export default function Dashboard() {
     <div className="app-shell">
       <AppNav name={name} />
       <main className="app-wrap">
-        <div className="page-head">
+        <motion.div className="page-head" initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={reveal}>
           <div>
             <p className="eyebrow">YOUR EVENT DESK / OVERVIEW</p>
             <h1>Good things start here.</h1>
@@ -77,27 +80,27 @@ export default function Dashboard() {
           <Link className="button-primary" href="/events/new">
             <Plus size={15} /> Create an event
           </Link>
-        </div>
+        </motion.div>
         {error && <div className="error">{error}</div>}
         {!data ? (
           <div className="panel empty">Loading your workspace…</div>
         ) : (
           <>
-            <section className="metric-grid">
-              <div className="metric-card">
+            <motion.section className="metric-grid" initial="hidden" animate="visible" variants={{ hidden: {}, visible: { transition: { staggerChildren: prefersReducedMotion ? 0 : 0.07 } } }}>
+              <motion.div className="metric-card" variants={{ hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0 } }} transition={reveal} whileHover={prefersReducedMotion ? undefined : { y: -3 }}>
                 <span>EVENTS CREATED</span>
                 <MetricValue value={data.metrics.totalEvents} label="events created" />
-              </div>
-              <div className="metric-card">
+              </motion.div>
+              <motion.div className="metric-card" variants={{ hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0 } }} transition={reveal} whileHover={prefersReducedMotion ? undefined : { y: -3 }}>
                 <span>LIVE RIGHT NOW</span>
                 <MetricValue value={data.metrics.activeEvents} label="live events" />
-              </div>
-              <div className="metric-card">
+              </motion.div>
+              <motion.div className="metric-card" variants={{ hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0 } }} transition={reveal} whileHover={prefersReducedMotion ? undefined : { y: -3 }}>
                 <span>PEOPLE JOINING IN</span>
                 <MetricValue value={data.metrics.registrations} label="registrations" />
-              </div>
-            </section>
-            <section className="panel">
+              </motion.div>
+            </motion.section>
+            <motion.section className="panel" initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: prefersReducedMotion ? 0 : 0.18 }}>
               <div className="panel-title">
                 <h2>Coming up</h2>
                 <Link href="/events/new">
@@ -129,8 +132,8 @@ export default function Dashboard() {
                   Your next great gathering is one idea away.
                 </div>
               )}
-            </section>
-            <section className="panel">
+            </motion.section>
+            <motion.section className="panel" initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: prefersReducedMotion ? 0 : 0.25 }}>
               <div className="panel-title"><h2>Past gatherings</h2><span className="muted">Your event history</span></div>
               {data.past.length ? <div className="event-list">{data.past.map((e) => (
                 <Link className="event-row" href={`/events/${e.id}`} key={e.id}>
@@ -140,8 +143,8 @@ export default function Dashboard() {
                   <span className="muted">Manage →</span>
                 </Link>
               ))}</div> : <div className="empty">Past events will be collected here.</div>}
-            </section>
-            <div className="grid-two">
+            </motion.section>
+            <motion.div className="grid-two" initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: prefersReducedMotion ? 0 : 0.32 }}>
               <section className="panel">
                 <div className="panel-title">
                   <h2>Latest sign-ups</h2>
@@ -186,7 +189,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </section>
-            </div>
+            </motion.div>
           </>
         )}
       </main>

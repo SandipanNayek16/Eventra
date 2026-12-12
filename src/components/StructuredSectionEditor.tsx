@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, Upload } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import VideoEmbed from "@/components/VideoEmbed";
 import {
   inferSectionKind,
@@ -22,6 +23,7 @@ export default function StructuredSectionEditor({
   onChange: (value: StructuredLandingSection) => void;
 }) {
   const inferredKind = inferSectionKind(sectionName);
+  const prefersReducedMotion = useReducedMotion();
   const kind = value?.kind ?? inferredKind;
   const [uploading, setUploading] = useState("");
   const [error, setError] = useState("");
@@ -93,8 +95,17 @@ export default function StructuredSectionEditor({
         {kind === "gallery" && <label className="builder-label">Gallery layout<select className="builder-control" value={section.galleryLayout} onChange={(event) => update({ galleryLayout: event.target.value as StructuredLandingSection["galleryLayout"] })}><option value="masonry">Editorial masonry</option><option value="grid">Even grid</option><option value="filmstrip">Horizontal filmstrip</option></select></label>}
         <label className="structured-visible"><input type="checkbox" checked={section.visible} onChange={(event) => update({ visible: event.target.checked })} /> Show this section</label>
       </div>
+      <AnimatePresence initial={false}>
       {section.items.map((item, index) => (
-        <fieldset className="structured-item" key={item.id}>
+        <motion.fieldset
+          className="structured-item"
+          key={item.id}
+          layout={prefersReducedMotion ? false : "position"}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8, scale: 0.99 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+        >
           <legend>{String(index + 1).padStart(2, "0")} / {fields[0].label}</legend>
           <div className="structured-item-controls">
             <button className="builder-icon-button" type="button" aria-label={`Move item ${index + 1} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={14} /></button>
@@ -118,8 +129,9 @@ export default function StructuredSectionEditor({
           {kind === "gallery" && item.imageUrl && <Image unoptimized loading="lazy" width={720} height={440} src={item.imageUrl} alt="" className="structured-image-preview" />}
           {kind === "video" && item.videoUrl && !parseVideoUrl(item.videoUrl) && <p className="error" role="alert">Use a secure YouTube or Vimeo video URL.</p>}
           {kind === "video" && item.videoUrl && parseVideoUrl(item.videoUrl) && <VideoEmbed videoUrl={item.videoUrl} title={item.caption || "Promotional video"} thumbnailUrl={item.imageUrl} />}
-        </fieldset>
+        </motion.fieldset>
       ))}
+      </AnimatePresence>
       {!section.items.length && <p className="builder-empty">Add structured details; they’ll update in the preview as you edit.</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </section>

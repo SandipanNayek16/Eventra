@@ -92,6 +92,8 @@ test("page and form builders preserve drafts, history, templates, and shared pre
 
   await page.getByRole("button", { name: "Custom text section" }).click();
   await page.getByLabel("Section title").fill("Event highlights");
+  await expect(page.locator(".builder-section-row").filter({ hasText: "New section" })).toHaveCount(0);
+  await expect(page.locator(".builder-section-row").filter({ hasText: "Event highlights" })).toHaveCount(1);
   const highlightsEditor = page.locator(".structured-section-editor");
   await highlightsEditor.getByRole("button", { name: "Add item" }).click();
   await highlightsEditor.getByLabel("Highlight title").fill("A day for ideas");

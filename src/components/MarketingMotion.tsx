@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { gsapEase, motionTiming } from "@/lib/motion";
+import { createMotionScope, gsapEase, motionTiming } from "@/lib/motion";
 
 export default function MarketingMotion() {
   useEffect(() => {
@@ -9,9 +9,11 @@ export default function MarketingMotion() {
     if (!root) return;
     const marketingRoot = root;
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const finePointer = window.matchMedia("(min-width: 960px) and (hover: hover) and (pointer: fine)");
     let disposed = false;
     let importing = false;
     let revert: (() => void) | undefined;
+    let destroySmoothScroll: (() => void) | undefined;
 
     async function startMotion() {
       if (disposed || importing || revert || motionPreference.matches) return;
@@ -23,7 +25,48 @@ export default function MarketingMotion() {
         ]);
         if (disposed || motionPreference.matches) return;
         gsap.registerPlugin(ScrollTrigger);
-        const cleanups: Array<() => void> = [];
+        const cleanups = createMotionScope();
+
+        if (finePointer.matches) {
+          try {
+            const { default: Lenis } = await import("lenis");
+            if (disposed || motionPreference.matches || !finePointer.matches) return;
+            const lenis = new Lenis({
+              lerp: 0.085,
+              smoothWheel: true,
+              syncTouch: false,
+              anchors: true,
+              stopInertiaOnNavigate: true,
+              respectReducedMotion: true,
+            });
+            const unsubscribe = lenis.on("scroll", ({ velocity }) => {
+              ScrollTrigger.update();
+              const normalizedVelocity = Math.max(-1, Math.min(1, velocity / 120));
+              document.documentElement.style.setProperty("--scroll-velocity", normalizedVelocity.toFixed(3));
+            });
+            const ticker = (time: number) => lenis.raf(time * 1000);
+            const restoreLagSmoothing = () => gsap.ticker.lagSmoothing(500, 33);
+            gsap.ticker.lagSmoothing(0);
+            gsap.ticker.add(ticker);
+            destroySmoothScroll = () => {
+              unsubscribe();
+              gsap.ticker.remove(ticker);
+              restoreLagSmoothing();
+              lenis.destroy();
+              document.documentElement.style.removeProperty("--scroll-velocity");
+              destroySmoothScroll = undefined;
+            };
+            const stopSmoothScrollOnCoarseInput = () => {
+              if (!finePointer.matches) destroySmoothScroll?.();
+            };
+            finePointer.addEventListener("change", stopSmoothScrollOnCoarseInput);
+            cleanups.add(() => finePointer.removeEventListener("change", stopSmoothScrollOnCoarseInput));
+            cleanups.add(() => destroySmoothScroll?.());
+          } catch {
+            // Native scroll and ScrollTrigger remain available if the optional smoother fails.
+          }
+        }
+
         const context = gsap.context(() => {
           const playHeroIntro = () => {
             if (disposed || marketingRoot.dataset.heroIntroStarted === "true") return;
@@ -48,7 +91,7 @@ export default function MarketingMotion() {
           if (document.documentElement.dataset.eventraOpening === "active") {
             window.addEventListener("eventra:opening:exit-start", playHeroIntro);
             window.addEventListener("eventra:opening:complete", playHeroIntro);
-            cleanups.push(() => {
+            cleanups.add(() => {
               window.removeEventListener("eventra:opening:exit-start", playHeroIntro);
               window.removeEventListener("eventra:opening:complete", playHeroIntro);
             });
@@ -210,7 +253,7 @@ export default function MarketingMotion() {
             const onLeave = () => { moveX(0); moveY(0); };
             card.addEventListener("pointermove", onMove, { passive: true });
             card.addEventListener("pointerleave", onLeave, { passive: true });
-            cleanups.push(() => {
+            cleanups.add(() => {
               card.removeEventListener("pointermove", onMove);
               card.removeEventListener("pointerleave", onLeave);
             });
@@ -322,13 +365,13 @@ export default function MarketingMotion() {
                 gsap.set(track, { clearProps: "transform" });
               };
             });
-            cleanups.push(() => horizontalMedia.revert());
+            cleanups.add(() => horizontalMedia.revert());
           }
 
           ScrollTrigger.refresh();
         }, marketingRoot);
         revert = () => {
-          cleanups.forEach((cleanup) => cleanup());
+          cleanups.dispose();
           context.revert();
         };
       } catch {

@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import AppNav from "@/components/AppNav";
 import MetricValue from "@/components/MetricValue";
+import { motionEase } from "@/lib/motion";
 
 type Range = "7d" | "30d" | "all" | "custom";
 type Payload = {
@@ -22,7 +24,7 @@ type Payload = {
   truncated: boolean;
 };
 
-function TrendChart({ points, granularity }: { points: Payload["trend"]; granularity: Payload["granularity"] }) {
+function TrendChart({ points, granularity, reducedMotion }: { points: Payload["trend"]; granularity: Payload["granularity"]; reducedMotion: boolean }) {
   const width = 960;
   const height = 250;
   const max = Math.max(1, ...points.map((point) => point.count));
@@ -37,8 +39,8 @@ function TrendChart({ points, granularity }: { points: Payload["trend"]; granula
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${granularity === "day" ? "Daily" : "Weekly"} registrations chart`}>
         <desc>Registrations in the selected date range, grouped by the event timezone.</desc>
         {[0, 1, 2, 3].map((row) => <line key={row} x1="24" x2={width - 24} y1={35 + row * 56} y2={35 + row * 56} className="analytics-grid-line" />)}
-        {area && <path d={area} className="analytics-chart-area" />}
-        {polyline && <polyline points={polyline} className="analytics-chart-line" />}
+        {area && <motion.path d={area} className="analytics-chart-area" initial={reducedMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.5 }} />}
+        {polyline && <motion.polyline points={polyline} className="analytics-chart-line" initial={reducedMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: reducedMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }} />}
         {coords.map(({ x, y }, index) => <circle key={`${points[index].date}-${index}`} cx={x} cy={y} r="4" className="analytics-chart-point"><title>{points[index].date}: {points[index].count} registrations</title></circle>)}
       </svg>
       <div className="analytics-chart-axis"><span>{points[0]?.date ?? ""}</span><span>{points.at(-1)?.date ?? ""}</span></div>
@@ -48,6 +50,7 @@ function TrendChart({ points, granularity }: { points: Payload["trend"]; granula
 
 export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
   const [range, setRange] = useState<Range>("30d");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -103,20 +106,21 @@ export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
         </div>
         <form className="analytics-filter panel" onSubmit={submit}>
           <label className="field">Date range<select value={range} onChange={(event) => setRange(event.target.value as Range)}><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All time</option><option value="custom">Custom range</option></select></label>
-          {range === "custom" && <><label className="field">From<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} required /></label><label className="field">To<input type="date" value={to} onChange={(event) => setTo(event.target.value)} required /></label></>}
+          <AnimatePresence initial={false}>{range === "custom" && <motion.label key="custom-from" className="field" initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }} transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}>From<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} required /></motion.label>}</AnimatePresence>
+          <AnimatePresence initial={false}>{range === "custom" && <motion.label key="custom-to" className="field" initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }} transition={{ duration: prefersReducedMotion ? 0 : 0.24 }}>To<input type="date" value={to} onChange={(event) => setTo(event.target.value)} required /></motion.label>}</AnimatePresence>
           <button className="button-primary" type="submit" disabled={busy || (range === "custom" && (!from || !to))}>{busy ? "Updating…" : "Apply range"}</button>
         </form>
         {error && <div className="error" role="alert">{error}</div>}
         {busy && !data ? <div className="panel empty" aria-busy="true">Loading event analytics…</div> : data && <>
-          <section className="metric-grid analytics-metrics">
-            <div className="metric-card"><span>IN SELECTED PERIOD</span><MetricValue value={data.total} label="registrations in selected period" /></div>
-            <div className="metric-card"><span>ALL TIME</span><MetricValue value={data.registrationsAllTime} label="total registrations" /></div>
-            <div className="metric-card"><span>SEATS REMAINING</span><MetricValue value={data.remainingSeats} label="seats remaining" /></div>
-            <div className="metric-card"><span>CAPACITY USED</span><strong>{data.utilization}%</strong><div className="analytics-capacity"><span style={{ width: `${data.utilization}%` }} /></div></div>
-          </section>
+          <motion.section className="metric-grid analytics-metrics" initial="hidden" animate="visible" variants={{ hidden: {}, visible: { transition: { staggerChildren: prefersReducedMotion ? 0 : 0.06 } } }}>
+            <motion.div className="metric-card" variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }} transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: motionEase.out }}><span>IN SELECTED PERIOD</span><MetricValue value={data.total} label="registrations in selected period" /></motion.div>
+            <motion.div className="metric-card" variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }} transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: motionEase.out }}><span>ALL TIME</span><MetricValue value={data.registrationsAllTime} label="total registrations" /></motion.div>
+            <motion.div className="metric-card" variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }} transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: motionEase.out }}><span>SEATS REMAINING</span><MetricValue value={data.remainingSeats} label="seats remaining" /></motion.div>
+            <motion.div className="metric-card" variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }} transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: motionEase.out }}><span>CAPACITY USED</span><strong>{data.utilization}%</strong><div className="analytics-capacity"><motion.span initial={prefersReducedMotion ? false : { width: 0 }} animate={{ width: `${data.utilization}%` }} transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: motionEase.out }} /></div></motion.div>
+          </motion.section>
           <div className="grid-two analytics-content">
-            <section className="panel analytics-trend"><div className="panel-title"><h2>{data.granularity === "day" ? "Daily" : "Weekly"} registrations</h2><span className="muted">{data.range.from} — {data.range.to}</span></div>
-              {data.total ? <TrendChart points={data.trend} granularity={data.granularity} /> : <div className="empty">No registrations in this date range yet.</div>}
+            <motion.section className="panel analytics-trend" key={`${data.range.from}:${data.range.to}`} initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: motionEase.out }}><div className="panel-title"><h2>{data.granularity === "day" ? "Daily" : "Weekly"} registrations</h2><span className="muted">{data.range.from} — {data.range.to}</span></div>
+              {data.total ? <TrendChart points={data.trend} granularity={data.granularity} reducedMotion={Boolean(prefersReducedMotion)} /> : <div className="empty">No registrations in this date range yet.</div>}
               <details className="analytics-data-table">
                 <summary>View chart data</summary>
                 <div className="table-scroll">
@@ -134,10 +138,10 @@ export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
                 </div>
               </details>
               {data.truncated && <p className="help">The range contains more records than the chart limit; displayed totals are bounded to the latest 100,000 records.</p>}
-            </section>
-            <section className="panel"><div className="panel-title"><h2>Ticket mix</h2><span className="muted">{data.total} total in range</span></div>
-              {data.ticketDistribution.length ? <div className="analytics-ticket-list">{data.ticketDistribution.map((item) => <div className="analytics-ticket-row" key={item.id}><div className="analytics-ticket-heading"><strong>{item.name}</strong><span>{item.count} / {item.sold} all-time sold</span></div><div className="analytics-bar"><span style={{ width: `${Math.min(100, item.count / maxTicketCount * 100)}%` }} /></div><small className="muted">Capacity {item.capacity}</small></div>)}</div> : <div className="empty">Ticket categories will appear here.</div>}
-            </section>
+            </motion.section>
+            <motion.section className="panel" initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.42, delay: prefersReducedMotion ? 0 : 0.08, ease: motionEase.out }}><div className="panel-title"><h2>Ticket mix</h2><span className="muted">{data.total} total in range</span></div>
+              {data.ticketDistribution.length ? <div className="analytics-ticket-list">{data.ticketDistribution.map((item) => <motion.div className="analytics-ticket-row" key={item.id} layout={prefersReducedMotion ? false : "position"}><div className="analytics-ticket-heading"><strong>{item.name}</strong><span>{item.count} / {item.sold} all-time sold</span></div><div className="analytics-bar"><motion.span initial={prefersReducedMotion ? false : { width: 0 }} animate={{ width: `${Math.min(100, item.count / maxTicketCount * 100)}%` }} transition={{ duration: prefersReducedMotion ? 0 : 0.62, ease: motionEase.out }} /></div><small className="muted">Capacity {item.capacity}</small></motion.div>)}</div> : <div className="empty">Ticket categories will appear here.</div>}
+            </motion.section>
           </div>
           <section className="panel analytics-recent"><div className="panel-title"><h2>Recent activity</h2><Link href={`/events/${eventId}/participants`}>View participants →</Link></div>
             {data.recent.length ? <div className="list-simple">{data.recent.map((row, index) => <div key={`${row.createdAt}-${index}`}><strong>{row.fullName}</strong><span>{row.ticket.name} · {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: data.event.timeZone }).format(new Date(row.createdAt))}</span></div>)}</div> : <div className="empty">Recent registrations will appear here.</div>}

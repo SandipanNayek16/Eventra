@@ -7,12 +7,14 @@ test("cinematic opening, horizontal event story, and mobile fallback", async ({ 
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => sessionStorage.removeItem("eventra:opening-seen"));
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
 
   const opening = page.locator(".brand-opening");
   await expect(opening).toBeVisible({ timeout: 8000 });
   await page.screenshot({ path: `${evidence}/opening-desktop.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
-  await page.getByRole("button", { name: /skip intro/i }).click();
+  // The readiness-gated opening may finish during screenshot capture; Escape
+  // remains a reliable accessible skip path in either state.
+  await page.keyboard.press("Escape");
   await expect(opening).toHaveCount(0);
   await page.waitForFunction(() => document.querySelector(".marketing")?.getAttribute("data-hero-intro") === "complete");
   await page.screenshot({ path: `${evidence}/marketing-hero-desktop.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });

@@ -3,10 +3,12 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import EventraMark from "@/components/EventraMark";
+import { motion, useReducedMotion } from "motion/react";
 export default function Signup() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -34,7 +36,12 @@ export default function Signup() {
   }
   return (
     <main className="auth-page">
-      <section className="auth-visual">
+      <motion.section
+        className="auth-visual"
+        initial={reduceMotion ? false : { clipPath: "inset(0 100% 0 0)", opacity: 0.7 }}
+        animate={{ clipPath: "inset(0 0% 0 0)", opacity: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.76, 0, 0.24, 1] }}
+      >
         <Link href="/" className="brand">
           <EventraMark /> eventra
           <span className="lime">.</span>
@@ -45,8 +52,13 @@ export default function Signup() {
           together, better.
         </h2>
         <span className="mono">YOUR EVENT STARTS HERE.</span>
-      </section>
-      <section className="auth-panel">
+      </motion.section>
+      <motion.section
+        className="auth-panel"
+        initial={reduceMotion ? false : { opacity: 0, clipPath: "inset(0 0 0 12%)" }}
+        animate={{ opacity: 1, clipPath: "inset(0 0 0 0%)" }}
+        transition={{ duration: reduceMotion ? 0 : 0.48, delay: reduceMotion ? 0 : 0.12, ease: "easeOut" }}
+      >
         <h1>Make an entrance.</h1>
         <p>Create your free organization workspace.</p>
         <form onSubmit={submit}>
@@ -111,18 +123,18 @@ export default function Signup() {
             />
           </div>
           {error && (
-            <div className="error" role="alert">
+            <motion.div className="error" role="alert" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
               {error}
-            </div>
+            </motion.div>
           )}
-          <button className="button-primary" disabled={busy} aria-busy={busy}>
+          <motion.button className="button-primary" disabled={busy} aria-busy={busy} whileTap={reduceMotion || busy ? undefined : { scale: 0.985 }}>
             {busy ? "Creating workspace…" : "Create workspace"}
-          </button>
+          </motion.button>
         </form>
         <div className="auth-foot">
           Already have an account? <Link href="/login">Sign in</Link>
         </div>
-      </section>
+      </motion.section>
     </main>
   );
 }

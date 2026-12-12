@@ -1,5 +1,7 @@
 # Motion system
 
+> Historical implementation snapshot. The creative motion layer changed after this overview; use [CREATIVE_FRONTEND_V2.md](CREATIVE_FRONTEND_V2.md), [MOTION_DESIGN_SYSTEM.md](MOTION_DESIGN_SYSTEM.md), and [ANIMATION_INVENTORY.md](ANIMATION_INVENTORY.md) for the current state and verified inventory.
+
 Eventra uses one restrained motion language across the editorial homepage and organizer workflows. Shared timings and easing live in `src/lib/motion.ts`: 160 ms snap, 220 ms control feedback, 360 ms transitions, 680 ms reveals, and a 820 ms display entrance. CSS transitions and GSAP/Motion use matching ease curves.
 
 ## Marketing experience

@@ -10,6 +10,7 @@ import { assertUniqueTestDatabase, createEmptyTestDatabase } from "./database-sa
 
 const port = 3200;
 const origin = `http://127.0.0.1:${port}`;
+const smtpPort = await findAvailableLoopbackPort();
 const databaseUrl = `file:./eventra-production-smoke-${randomUUID()}.db`;
 const databasePath = assertUniqueTestDatabase(databaseUrl, "eventra-production-smoke-");
 assert.ok(existsSync(path.join(process.cwd(), ".next", "BUILD_ID")), "Run npm run build before the production smoke.");
@@ -29,7 +30,7 @@ const env = {
   EVENTRA_PRODUCTION_SMOKE: "1",
   EVENTRA_SMOKE_URL: origin,
   TRUSTED_PROXY_IP_HEADER: "x-real-ip",
-  SMTP_URL: "smtp://127.0.0.1:2525",
+  SMTP_URL: `smtp://127.0.0.1:${smtpPort}`,
   EMAIL_FROM: "EVENTRA Sandbox <events@eventra.test>",
   PORT: String(port),
 };
@@ -41,6 +42,28 @@ if (migration.status !== 0)
 console.info(`Prepared isolated production smoke database: ${databasePath}`);
 
 const nextCli = path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
+const emailSandboxCli = path.join(process.cwd(), "scripts", "email-sandbox.mjs");
+const captureDirectory = path.resolve("work", "email-captures");
+const beforeCaptures = await readdir(captureDirectory).catch(() => []);
+let emailServerLog = "";
+let emailServer;
+let emailServerExit = Promise.resolve();
+try {
+  emailServer = spawn(process.execPath, [emailSandboxCli], {
+    cwd: process.cwd(),
+    env: { ...process.env, EVENTRA_SMTP_PORT: String(smtpPort) },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  emailServerExit = new Promise((resolve) => emailServer.once("exit", resolve));
+  captureChildOutput(emailServer, (text) => {
+    emailServerLog = (emailServerLog + text).slice(-6000);
+  });
+  await waitForPort(smtpPort, emailServer, () => emailServerLog);
+} catch (error) {
+  await stopChild(emailServer, emailServerExit);
+  throw error;
+}
+
 const server = spawn(process.execPath, [nextCli, "start", "--hostname", "127.0.0.1", "--port", String(port)], {
   cwd: process.cwd(), env, stdio: ["ignore", "pipe", "pipe"],
 });
@@ -58,17 +81,13 @@ for (let attempt = 0; attempt < 40; attempt++) {
   await new Promise((resolve) => setTimeout(resolve, 500));
 }
 if (!serverReady) {
-  if (server.exitCode === null) {
-    if (process.platform === "win32" && server.pid) spawnSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { stdio: "ignore" });
-    else server.kill("SIGTERM");
-  }
+  await stopChild(server, serverExit);
+  await stopChild(emailServer, emailServerExit);
   throw new Error(`Local production server did not become ready.\n${serverLog.replace(/[A-Za-z0-9_-]{43}/g, "[TOKEN]")}`);
 }
 console.info(`Local production server ready at ${origin}.`);
 
 const output = path.resolve("outputs", `eventra-production-smoke-${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID()}`);
-const captureDirectory = path.resolve("work", "email-captures");
-const beforeCaptures = await readdir(captureDirectory).catch(() => []);
 await mkdir(output, { recursive: true });
 let browser;
 let context;
@@ -229,9 +248,46 @@ try {
   await context?.close();
   await browser?.close();
   if (server.exitCode === null) {
-    if (process.platform === "win32" && server.pid)
-      spawnSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { stdio: "ignore" });
-    else server.kill("SIGTERM");
-    await Promise.race([serverExit, new Promise((resolve) => setTimeout(resolve, 3000))]);
+    await stopChild(server, serverExit);
   }
+  await stopChild(emailServer, emailServerExit);
+}
+
+async function findAvailableLoopbackPort() {
+  const probe = createServer();
+  await new Promise((resolve, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", resolve);
+  });
+  const address = probe.address();
+  if (!address || typeof address === "string") throw new Error("Could not reserve a loopback SMTP port.");
+  await new Promise((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
+  return address.port;
+}
+
+async function waitForPort(portNumber, child, getLog) {
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (child.exitCode !== null) break;
+    const bound = await new Promise((resolve) => {
+      const probe = createServer();
+      probe.once("error", (error) => resolve(error.code === "EADDRINUSE"));
+      probe.listen(portNumber, "127.0.0.1", () => probe.close(() => resolve(false)));
+    });
+    if (bound) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`Local email sandbox failed to start. ${getLog()}`);
+}
+
+function captureChildOutput(child, append) {
+  for (const stream of [child.stdout, child.stderr])
+    stream?.on("data", (chunk) => append(chunk.toString()));
+}
+
+async function stopChild(child, exitPromise) {
+  if (!child || child.exitCode !== null) return;
+  if (process.platform === "win32" && child.pid)
+    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  else child.kill("SIGTERM");
+  await Promise.race([exitPromise, new Promise((resolve) => setTimeout(resolve, 3000))]);
 }

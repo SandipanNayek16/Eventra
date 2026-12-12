@@ -693,15 +693,21 @@ export default function EventBuilderWorkspace({
                 </span>
               </div>
               <div className="builder-section-list" aria-label="Page sections">
+                <AnimatePresence initial={false}>
                 {state.page.sections.map((section, index) => (
-                  <div
+                  <motion.div
                     key={section}
                     className={`builder-section-row ${selectedSection === section ? "is-selected" : ""}`}
+                    layout={prefersReducedMotion ? false : "position"}
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, x: -10 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
                     draggable
-                    onDragStart={(event) => startDrag(event, index)}
+                    onDragStartCapture={(event) => startDrag(event, index)}
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={(event) => dropItem(event, index)}
-                    onDragEnd={() => setDragIndex(null)}
+                    onDragEndCapture={() => setDragIndex(null)}
                   >
                     <button
                       type="button"
@@ -740,8 +746,9 @@ export default function EventBuilderWorkspace({
                         <ArrowDown size={13} />
                       </button>
                     </span>
-                  </div>
+                  </motion.div>
                 ))}
+                </AnimatePresence>
                 {!state.page.sections.length && (
                   <p className="builder-empty">
                     Your page is ready for its first section.
@@ -1060,6 +1067,7 @@ export default function EventBuilderWorkspace({
                     {(state.page.content[selectedSection] ?? "").length} / 5000
                   </span>
                   <StructuredSectionEditor
+                    key={selectedSection}
                     sectionName={selectedSection}
                     value={state.page.structuredSections?.[selectedSection]}
                     onChange={(value) => changePage({

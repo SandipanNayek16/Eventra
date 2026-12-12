@@ -265,7 +265,10 @@ export default function Home() {
           <EventraMark /> eventra
           <span className="lime">.</span>
         </Link>
-        <span className="footer-note" data-footer-item>Experiences start here.</span>
+        <span className="footer-note" data-footer-item>
+          Experiences start here.
+          <Link href="/motion-lab" aria-label="Explore Eventra motion studies">Motion studies <ArrowUpRight size={12} aria-hidden="true" /></Link>
+        </span>
         <span className="footer-copyright" data-footer-item>© 2026 EVENTRA STUDIO</span>
         <a className="footer-top" href="#top" aria-label="Back to top" data-footer-item>
           <span>Back to top</span>

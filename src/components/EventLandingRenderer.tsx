@@ -235,6 +235,7 @@ export default function EventLandingRenderer({
       <header
         id="event-page"
         className="public-hero"
+        data-event-transition-image
         style={
           {
             backgroundImage: `url("${event.bannerUrl || "https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=2000&q=85"}")`,

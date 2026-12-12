@@ -6,6 +6,9 @@ import { SMTPServer } from "smtp-server";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const captureDirectory = path.join(root, "work", "email-captures");
+const port = Number(process.env.EVENTRA_SMTP_PORT ?? 2525);
+if (!Number.isInteger(port) || port < 1024 || port > 65535)
+  throw new Error("EVENTRA_SMTP_PORT must be a valid local TCP port.");
 await mkdir(captureDirectory, { recursive: true });
 
 const server = new SMTPServer({
@@ -37,8 +40,8 @@ const server = new SMTPServer({
   },
 });
 
-server.listen(2525, "127.0.0.1", () => {
-  console.info("EVENTRA local SMTP capture listening at 127.0.0.1:2525 (no external delivery).");
+server.listen(port, "127.0.0.1", () => {
+  console.info(`EVENTRA local SMTP capture listening at 127.0.0.1:${port} (no external delivery).`);
   console.info(`Captured .eml messages are stored in ${captureDirectory}`);
 });
 
