@@ -240,7 +240,7 @@ test("failed sign-in returns control to the form", async ({ page }) => {
   await page.getByLabel("Password").fill("test-only-password");
   const submit = page.getByRole("button", { name: "Sign in to Eventra" });
   await submit.click();
-  await expect(page.getByRole("alert")).toContainText("Check your connection");
+  await expect(page.locator("form").getByRole("alert")).toContainText("Check your connection");
   await expect(submit).toBeEnabled();
   await expect(page.locator(".route-layer")).toHaveCount(0);
 });
