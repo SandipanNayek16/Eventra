@@ -30,8 +30,11 @@ test("records the opening, scroll story, motion lab, auth, organizer, and attend
   await page.locator("[data-collection-next]").click();
   await expect(page.locator("[data-collection-index]")).toHaveText("02 / 03");
   await page.locator(".marketing footer").scrollIntoViewIfNeeded();
-  await page.getByRole("link", { name: "Explore Eventra motion studies" }).click();
-  await expect(page.getByRole("heading", { name: /Motion, with a point of view/i })).toBeVisible();
+  const motionStudiesLink = page.getByRole("link", { name: "Explore Eventra motion studies" });
+  await expect(motionStudiesLink).toHaveAttribute("href", "/motion-lab");
+  await motionStudiesLink.click();
+  await expect(page).toHaveURL(/\/motion-lab$/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: /Motion, with a point of view/i })).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole("button", { name: "Replay vector" }).click();
   await page.getByRole("button", { name: "Replay type" }).click();
