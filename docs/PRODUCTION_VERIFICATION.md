@@ -13,7 +13,7 @@ Checked 12 December 2026 using read-only Neon and Vercel access. No hosted datab
 ## Vercel production
 
 - Project `eventra` has a ready production deployment on `eventra-event-techfest-2027.vercel.app`.
-- The observed production deployment was built from `main` at `283346c2aa426e7c4a2d47ae2254c094d665f33f`. The current local motion-catalog and recording changes are not in that deployment.
+- The observed production deployment was built from `main` at `283346c2aa426e7c4a2d47ae2254c094d665f33f`. The verified release changes are pushed on `codex/creative-overhaul` at `34b383408ccb4408f277e5697ab33c9db893935a` and passed GitHub Actions run 30; they have not been merged to `main` or deployed to production.
 - Production environment configuration includes the auth and PostgreSQL connection variables. Values were not read or copied into this report.
 - The `eventra-media` private Blob store is active, connected to production and preview, and is not over quota.
 - Vercel reported no runtime errors in the selected 24-hour error view and no runtime log entries in the latest 30-minute window.
