@@ -7,10 +7,7 @@ import sharp from "sharp";
 const browser = await chromium.launch();
 try {
   await mkdir("outputs/art", { recursive: true });
-  for (const [name, bend] of [
-    ["fold", 1.76],
-    ["fan", -0.62],
-  ]) {
+  for (const [name, bend] of [["fold", 1.76]]) {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
     });
@@ -57,7 +54,7 @@ try {
       if (channels[3].mean < 12) throw new Error("Empty artwork: " + label);
       if (publish)
         await sharp(bytes)
-          .resize(960)
+          .resize(publish.startsWith("fold-") ? 480 : 840)
           .webp({ quality: 91 })
           .toFile("public/art/" + publish + ".webp");
       await sharp(bytes)
@@ -73,12 +70,12 @@ try {
     await capture("angle");
     await page.mouse.move(1, 1);
     if (name === "fold") {
-      for (const t of [0.25, 0.5, 0.75, 1]) {
+      for (const t of [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]) {
         await page.evaluate(
-          (p) => window.scrollTo(0, Math.round(innerHeight * 0.34 * p)),
+          (p) => window.scrollTo(0, Math.round(innerHeight * 0.95 * p)),
           t,
         );
-        await capture(String(t), t === 1 ? "pass" : null);
+        await capture(String(t), t === 1 ? "pass" : "fold-" + t * 8);
       }
     }
     await page.close();

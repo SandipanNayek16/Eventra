@@ -91,6 +91,53 @@ function measure() {
   }
   if (window.WebGL2RenderingContext) {
     const gl = WebGL2RenderingContext.prototype;
+    // Count submitted work in the isolated browser, outside the shipping app.
+    const stats = (sample.render = {
+      calls: 0,
+      triangles: 0,
+      peakPixels: 0,
+      draws: 0,
+      gpuMs: [],
+    });
+    const clear = gl.clear;
+    gl.clear = function (...args) {
+      stats.calls = stats.triangles = 0;
+      stats.pixels = this.drawingBufferWidth * this.drawingBufferHeight;
+      stats.peakPixels = Math.max(stats.peakPixels, stats.pixels);
+      return clear.apply(this, args);
+    };
+    for (const method of ["drawElements", "drawArrays"]) {
+      const draw = gl[method];
+      gl[method] = function (...args) {
+        stats.calls++;
+        if (args[0] === this.TRIANGLES)
+          stats.triangles += args[method === "drawArrays" ? 2 : 1] / 3;
+        stats.maxTriangles = Math.max(stats.maxTriangles || 0, stats.triangles);
+        if (stats.timer === undefined)
+          stats.timer = !!this.getExtension("EXT_disjoint_timer_query_webgl2");
+        // Sparse per-draw samples. Never synchronously wait for the GPU.
+        const ext =
+          ++stats.draws % 37 === 0 &&
+          stats.timer &&
+          this.getExtension("EXT_disjoint_timer_query_webgl2");
+        if (!ext) return draw.apply(this, args);
+        const query = this.createQuery();
+        this.beginQuery(ext.TIME_ELAPSED_EXT, query);
+        draw.apply(this, args);
+        this.endQuery(ext.TIME_ELAPSED_EXT);
+        const poll = () => {
+          if (this.isContextLost()) return;
+          if (!this.getQueryParameter(query, this.QUERY_RESULT_AVAILABLE))
+            return requestAnimationFrame(poll);
+          if (!this.getParameter(ext.GPU_DISJOINT_EXT))
+            stats.gpuMs.push(
+              this.getQueryParameter(query, this.QUERY_RESULT) / 1e6,
+            );
+          this.deleteQuery(query);
+        };
+        requestAnimationFrame(poll);
+      };
+    }
     for (const fn of [
       "createProgram",
       "deleteProgram",
@@ -143,6 +190,8 @@ function summary() {
     ...data,
     frames: frames.length,
     median: sorted[Math.floor(sorted.length * 0.5)],
+    p90: sorted[Math.floor(sorted.length * 0.9)],
+    p99: sorted[Math.floor(sorted.length * 0.99)],
     p95: sorted[Math.floor(sorted.length * 0.95)],
     over25: frames.filter((x) => x > 25).length,
     longCount: long.length,
@@ -168,13 +217,14 @@ async function morph(page) {
   await page.mouse.move(1170, 480, { steps: 24 });
   await page.mouse.move(15, 40, { steps: 10 });
   await page.evaluate(async () => {
+    const scale = document.querySelector(".hero-reel") ? 0.95 / 0.34 : 1;
     for (const end of [0.35, 0, 0.29, 0.08, 0.35, 0]) {
       const start = scrollY;
       const steps = end === 0.29 || end === 0.08 ? 6 : 28;
       for (let n = 1; n <= steps; n++) {
         await new Promise((resolve) => requestAnimationFrame(resolve));
         window.scrollTo({
-          top: start + ((innerHeight * end - start) * n) / steps,
+          top: start + ((innerHeight * end * scale - start) * n) / steps,
           behavior: "instant",
         });
       }
@@ -219,6 +269,16 @@ export async function profile({
           window.perfSample.long = [];
         });
         await morph(page);
+        return page.evaluate(summary);
+      });
+      await trace(page, output, "hover", async () => {
+        await page.mouse.move(1070, 410);
+        await page.waitForTimeout(1000);
+        await page.evaluate(() => {
+          window.perfSample.frames = [];
+          window.perfSample.long = [];
+        });
+        await page.waitForTimeout(1100);
         return page.evaluate(summary);
       });
       await trace(page, output, "navigation", async () => {

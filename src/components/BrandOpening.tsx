@@ -1,4 +1,6 @@
 "use client";
+import { report as recordMetric } from "@/lib/metrics";
+import { preference } from "@/lib/graphics-quality";
 
 import { useLayoutEffect, useRef, useState } from "react";
 
@@ -25,7 +27,7 @@ function particles(canvas: HTMLCanvasElement, compact: boolean) {
     frame = 0;
   function draw(now: number) {
     if (!ctx || document.hidden) return;
-    const t = Math.min(1, Math.max(0, now - start) / (compact ? 480 : 820));
+    const t = Math.min(1, Math.max(0, now - start) / (compact ? 480 : 660));
     if (t >= 1) {
       ctx.clearRect(0, 0, size, size);
       return;
@@ -103,6 +105,7 @@ export default function BrandOpening() {
     if (
       seen ||
       motion.matches ||
+      preference() === "reduced" ||
       document.hidden ||
       location.hash ||
       scrollY > 0
@@ -112,7 +115,10 @@ export default function BrandOpening() {
       element.hidden = false;
       performance.mark("eventra:opening:start");
       doc.dataset.eventraOpening = "active";
-      deadline = window.setTimeout(finish, 1500);
+      deadline = window.setTimeout(() => {
+        recordMetric("opening");
+        finish();
+      }, 1500);
       window.addEventListener("keydown", key);
       window.addEventListener("pagehide", finish);
       document.addEventListener("visibilitychange", finish);
@@ -125,9 +131,9 @@ export default function BrandOpening() {
             performance.mark("eventra:opening:exit");
             element.dataset.exit = "true";
             window.dispatchEvent(new Event("eventra:opening:exit-start"));
-            close = window.setTimeout(finish, compact ? 360 : 480);
+            close = window.setTimeout(finish, compact ? 360 : 430);
           },
-          compact ? 500 : 820,
+          compact ? 500 : 660,
         );
       } catch {
         finish();

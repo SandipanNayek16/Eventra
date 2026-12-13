@@ -34,6 +34,7 @@ export default function Participants({
     [page, setPage] = useState(1),
     [totalPages, setTotalPages] = useState(1),
     [error, setError] = useState("");
+  const [exporting,setExporting]=useState(false);
   const [pending, setPending] = useState(true);
   const [retryingId, setRetryingId] = useState("");
   useEffect(() => {
@@ -137,8 +138,8 @@ export default function Participants({
             <p>{name}</p>
           </div>
           {id && (
-            <a className="button-primary" href={`/api/events/${id}/export`}>
-              Download CSV ↓
+            <a className="button-primary" onClick={()=>{setExporting(true);window.setTimeout(()=>setExporting(false),2500)}} href={`/api/events/${id}/export`}>
+              <span aria-live="polite">{exporting?"Requesting CSV…":"Download CSV ↓"}</span>
             </a>
           )}
         </div>

@@ -28,18 +28,50 @@ export default function HeroSceneLoader() {
     let stageReady = false;
     let observer: IntersectionObserver | undefined;
     const node = host.current;
+    const reduce = () =>
+      motion.matches || document.documentElement.dataset.graphics === "reduced";
+    const stages = node?.querySelectorAll<HTMLElement>("[data-fold]");
+    const indicator = node
+      ?.closest(".hero")
+      ?.querySelector<HTMLElement>(".hero-scroll");
+    let previous = "";
     const syncFallbackMorph = () => {
       if (!node) return;
-      const progress = motion.matches ? 0 : heroProgress();
+      const progress = reduce() ? 0 : heroProgress();
       const value = progress.toFixed(3);
-      if (node.style.getPropertyValue("--portal-progress") !== value)
-        node.style.setProperty("--portal-progress", value);
+      if (previous === value) return;
+      previous = value;
+      indicator?.style.setProperty("--phase", value);
+      if (
+        node.dataset.sceneReady === "true" &&
+        !reduce() &&
+        !mobile.matches &&
+        !coarsePointer.matches &&
+        !failed
+      )
+        return;
+      node.style.setProperty("--portal-progress", value);
+      node.toggleAttribute("data-still", !!constrainedDevice || reduce());
+      if (constrainedDevice || reduce()) return;
+      stages?.forEach((stage, i) => {
+        const amount = Math.max(0, 1 - Math.abs(progress * 8 - i - 1));
+        if (
+          (amount > 0 ||
+            (mobile.matches &&
+              progress > 0 &&
+              Math.abs(progress * 8 - i - 1) < 2)) &&
+          !stage.style.backgroundImage
+        )
+          stage.style.backgroundImage = "url(/art/fold-" + (i + 1) + ".webp)";
+        stage.style.opacity = String(amount);
+      });
     };
     const updateMode = () => {
+      previous = "";
       syncFallbackMorph();
-      setReducedMotion(motion.matches);
+      setReducedMotion(reduce());
       if (
-        motion.matches ||
+        reduce() ||
         mobile.matches ||
         coarsePointer.matches ||
         constrainedDevice ||
@@ -53,7 +85,11 @@ export default function HeroSceneLoader() {
         report("fallback");
         return;
       }
-      report("loading");
+      if (failed) {
+        report("fallback");
+        return;
+      }
+      if (node.dataset.sceneReady !== "true") report("loading");
       if (!stageReady) return;
       if (!observer && "IntersectionObserver" in window) {
         observer = new IntersectionObserver(
@@ -77,6 +113,7 @@ export default function HeroSceneLoader() {
     syncFallbackMorph();
     window.addEventListener("scroll", syncFallbackMorph, { passive: true });
     window.addEventListener("resize", syncFallbackMorph, { passive: true });
+    window.addEventListener("eventra:graphics", updateMode);
     motion.addEventListener("change", updateMode);
     mobile.addEventListener("change", updateMode);
     coarsePointer.addEventListener("change", updateMode);
@@ -86,11 +123,12 @@ export default function HeroSceneLoader() {
       observer?.disconnect();
       window.removeEventListener("scroll", syncFallbackMorph);
       window.removeEventListener("resize", syncFallbackMorph);
+      window.removeEventListener("eventra:graphics", updateMode);
       motion.removeEventListener("change", updateMode);
       mobile.removeEventListener("change", updateMode);
       coarsePointer.removeEventListener("change", updateMode);
     };
-  }, []);
+  }, [failed]);
 
   const markReady = () => {
     setReady(true);
@@ -101,6 +139,7 @@ export default function HeroSceneLoader() {
   const markFailed = () => {
     setReady(false);
     setFailed(true);
+
     document.documentElement.dataset.eventraHeroSceneState = "fallback";
     window.dispatchEvent(new Event("eventra:hero-scene"));
   };
@@ -115,6 +154,9 @@ export default function HeroSceneLoader() {
       aria-hidden="true"
     >
       <div className="hero-object-fallback" />
+      {Array.from({ length: 7 }, (_, i) => (
+        <span key={i} className="fold-stage" data-fold={i + 1} />
+      ))}
       <span className="hero-orb-ticket" />
       {enabled && !failed && (
         <HeroSceneBoundary onFailure={markFailed}>

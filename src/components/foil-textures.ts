@@ -18,9 +18,17 @@ export function createTicketArtwork() {
   context.font = "500 20px Arial, sans-serif";
   context.fillStyle = "rgba(22, 51, 37, .72)";
   context.fillText("ADMIT ONE     ·     SERIES 027", 72, 144);
-  context.font = "700 94px Arial, sans-serif";
+  context.font = "800 108px Arial, sans-serif";
   context.fillStyle = "rgba(11, 29, 22, .94)";
+  context.save();
+  context.fillStyle="rgba(244,255,252,.62)";
+  context.fillText("ALL ACCESS", 73, 352);
+  context.restore();
   context.fillText("ALL ACCESS", 72, 350);
+  context.save();
+  context.font="700 12px monospace";
+  context.fillText("E V E N T R A    /    0 2 7    ".repeat(5),74,578);
+  context.restore();
   context.font = "500 24px Arial, sans-serif";
   context.fillStyle = "rgba(20, 48, 34, .8)";
   context.fillText("THE NIGHT SERIES    /    MUMBAI", 78, 405);

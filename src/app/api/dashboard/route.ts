@@ -1,3 +1,4 @@
+import { publishedPresentationSchema } from "@/lib/publication";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getOrganization } from "@/lib/session";
@@ -31,7 +32,19 @@ export async function GET() {
     ]);
   return NextResponse.json({
     metrics: { totalEvents, activeEvents, registrations },
-    upcoming: events.filter((e) => e.startsAt >= now).slice(0, 4),
+    upcoming: events
+      .filter((e) => e.startsAt >= now)
+      .slice(0, 4)
+      .map((e) => {
+        const snapshot = publishedPresentationSchema.safeParse(
+          e.publishedEventConfig,
+        );
+        return {
+          ...e,
+          publicBanner:
+            e.isPublished && !e.isCancelled ? snapshot.data?.bannerUrl : null,
+        };
+      }),
     past: events.filter((e) => e.startsAt < now).slice(0, 4),
     recent,
   });

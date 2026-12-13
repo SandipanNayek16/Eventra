@@ -1,28 +1,33 @@
-import { describe, expect, it } from "vitest";
-import { QualityController, profiles } from "./graphics-quality";
+import { expect, it } from "vitest";
+import { QualityController, resolution } from "./graphics-quality";
 
-describe("frame-time quality", () => {
-  it("keeps ultra for isolated slow frames, lowers on sustained cost, then recovers cautiously", () => {
-    const quality = new QualityController();
-    const sample = (frames: number, ms: number) => {
-      for (let i = 0; i < frames; i++) quality.sample(ms);
-    };
-    expect(profiles[quality.tier]).toMatchObject({
-      name: "ultra",
-      points: 360,
-      dpr: 2,
-    });
-    sample(1, 64);
-    sample(29, 16);
-    expect(quality.tier).toBe(3);
-    sample(60, 25);
-    expect(quality.tier).toBe(2);
-    sample(300, 16.67);
-    expect(quality.tier).toBe(2);
-    sample(60, 16.67);
-    expect(quality.tier).toBe(3);
-    sample(150, 42);
-    sample(300, 900);
-    expect(quality.tier).toBe(0);
-  });
+it("starts balanced, tolerates one spike and catches intermittent pressure", () => {
+  const q = new QualityController();
+  q.sample(41);
+  for (let i = 0; i < 48; i++) q.sample(16.67);
+  expect(q.tier).toBe(1);
+  for (let i = 0; i < 20; i++) q.sample(i % 2 ? 33 : 16);
+  expect(q.tier).toBe(0);
+  for (let i = 0; i < 300; i++) q.sample(16.67);
+  expect(q.tier).toBe(0);
+  for (let i = 0; i < 180; i++) q.sample(16.67);
+  expect(q.tier).toBe(1);
+  for (let i=0;i<360;i++) q.sample(16.67);
+  expect(q.tier).toBe(2);
+});
+it("respects an explicit ceiling and protects slow hardware", () => {
+  const q = new QualityController("high");
+  for (let i = 0; i < 900; i++) q.sample(8.33);
+  expect(q.tier).toBe(2);
+  for (let i = 0; i < 3; i++) q.sample(20);
+  expect(q.tier).toBe(1);
+  q.select("ultra");
+  expect(q.tier).toBe(3);
+  for (let i = 0; i < 9; i++) q.sample(42);
+  expect(q.tier).toBe(0);
+});
+it("caps both native resolution and total pixels", () => {
+  expect(resolution(3, 500, 500, 1)).toBe(1);
+  expect(resolution(3, 500, 500, 3)).toBe(2);
+  expect(resolution(1, 2000, 2000, 3) ** 2 * 4e6).toBeLessThanOrEqual(600001);
 });

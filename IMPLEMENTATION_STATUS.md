@@ -32,3 +32,7 @@ Updated 13 December 2026
 - No official hiring score is claimed.
 
 See [V7 final release verification](docs/V7_FINAL_RELEASE_VERIFICATION.md), [V6 final release audit](docs/V6_FINAL_RELEASE_AUDIT.md), [assignment compliance](docs/ASSIGNMENT_COMPLIANCE.md), and [test results](docs/TEST_RESULTS.md). The V3 audit disclosed that `prisma/dev.db` was reset during an earlier diagnostic and its former records could not be recovered. V7 verification uses unique isolated test databases and does not modify or delete `prisma/dev.db` or `prisma/demo.db`.
+
+## Cinematic V4 · 13 December 2026
+
+The homepage starts at Balanced in Auto, adapts to frame pressure and saves graphics preferences locally. A sticky hero and a nine-pose fallback share a reversible 95vh scroll range. Published event HTML and metadata share the public API's publication and cancellation checks. The registration form still refreshes availability on focus and every 30 seconds, and capacity remains transactional. Dashboard banner links use the published snapshot. Production telemetry accepts bounded numeric measurements and fixed categories. No schema or mail provider change.

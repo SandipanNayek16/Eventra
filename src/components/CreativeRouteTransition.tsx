@@ -1,4 +1,5 @@
 "use client";
+import { report as recordMetric } from "@/lib/metrics";
 
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -41,6 +42,9 @@ function createSurface(
   kind: ReturnType<typeof styleFor>,
   source?: HTMLElement,
 ) {
+  const card =
+    kind === "pixel" ? source?.querySelector("[data-card-art], img") : null;
+  if (card) kind = "event";
   const layer = document.createElement("div");
   layer.className = "route-layer route-" + kind;
   const parts = kind === "panels" ? 5 : kind === "pixel" ? 48 : 1;
@@ -54,9 +58,10 @@ function createSurface(
     : "50% 50%";
   const image =
     kind === "event"
-      ? document.querySelector("[data-event-transition-image]")
+      ? (card ?? document.querySelector("[data-event-transition-image]"))
       : kind === "liquid"
-        ? document.querySelector(".auth-visual,.hero-image img")
+        ? (document.querySelector(".auth-visual img,.hero-image img") ??
+          document.querySelector(".auth-visual"))
         : null;
   const rect = image?.getBoundingClientRect();
   if (image && rect) {
@@ -71,8 +76,20 @@ function createSurface(
   host.replaceChildren(layer);
   const fast = kind === "dashboard" || kind === "editorial";
   function play(out: boolean) {
+    const destination =
+      !out && (card || kind === "liquid")
+        ? document
+            .querySelector(
+              card ? "[data-event-transition-image]" : ".auth-visual",
+            )
+            ?.getBoundingClientRect()
+        : null;
+    const toBounds = destination?.width
+      ? `translate3d(${destination.left}px,${destination.top}px,0) scale(${destination.width / innerWidth},${destination.height / innerHeight})`
+      : undefined;
     const items = parts === 1 ? [layer] : Array.from(layer.children);
-    const fromImage = kind === "event" && rect && rect.width > 0;
+    const fromImage =
+      (kind === "event" || kind === "liquid") && rect && rect.width > 0;
     const imageTransform = fromImage
       ? `translate3d(${rect.left}px,${Math.max(-rect.height * 0.7, rect.top)}px,0) scale(${rect.width / innerWidth},${rect.height / innerHeight})`
       : "scale(.84)";
@@ -81,6 +98,8 @@ function createSurface(
         const frames: Keyframe[] = {
           liquid: [
             {
+              transform: out ? imageTransform : (toBounds ?? "scale(1.09)"),
+              opacity: 0,
               clipPath: out
                 ? "ellipse(80% 0% at 50% 100%)"
                 : "ellipse(80% 0% at 50% 0%)",
@@ -89,6 +108,8 @@ function createSurface(
             {
               clipPath: "ellipse(120% 130% at 50% 50%)",
               filter: "saturate(1)",
+              transform: "none",
+              opacity: 1,
             },
           ],
           panels: [
@@ -107,9 +128,9 @@ function createSurface(
             {
               transform: out
                 ? imageTransform
-                : "translate(44vw,28vh) scale(.15)",
-              opacity: 0,
-              borderRadius: "46px",
+                : (toBounds ?? "translate(44vw,28vh) scale(.15)"),
+              opacity: out && card ? 1 : 0,
+              borderRadius: card ? "6px" : "46px",
             },
             { transform: "none", opacity: 1, borderRadius: "0px" },
           ],
@@ -187,6 +208,7 @@ export default function CreativeRouteTransition({
       const node = host.current;
       if (
         !node ||
+        document.documentElement.dataset.graphics === "reduced" ||
         !Element.prototype.animate ||
         target.pathname === location.pathname ||
         matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -216,7 +238,10 @@ export default function CreativeRouteTransition({
           run.committed = true;
           clearTimeout(run.timer);
           node.dataset.phase = "navigating";
-          run.timer = window.setTimeout(clear, 2500);
+          run.timer = window.setTimeout(() => {
+            recordMetric("transition");
+            clear();
+          }, 2500);
           run.commit();
         };
         node.dataset.phase = "exiting";

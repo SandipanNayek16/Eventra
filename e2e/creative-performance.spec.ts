@@ -92,7 +92,11 @@ test("coordinator commits once after exit and clears on back, forward and interr
       link.href = path;
       link.click();
       const active = layer.querySelector(".route-" + kind);
-      if (!active || active.childElementCount !== count || layer.childElementCount !== 1)
+      if (
+        !active ||
+        active.childElementCount !== count ||
+        layer.childElementCount !== 1
+      )
         throw Error("Unexpected " + kind + " surface");
       if (getComputedStyle(active).backgroundColor !== "rgba(0, 0, 0, 0)")
         throw Error("Opaque " + kind + " backing");
@@ -154,13 +158,13 @@ test("WebGL required — first frame, visible pixels, reverse scroll, interactio
   await expect(canvas).toBeVisible();
   await expect(scene).toHaveAttribute(
     "data-quality",
-    /ultra|high|balanced|low/,
+    /ultra|high|balanced|lite/,
   );
   for (const fraction of [0, 0.24, 0.5, 0.75, 1, 0.5, 0]) {
     await page.evaluate(
       (p) =>
         scrollTo({
-          top: Math.round(innerHeight * 0.34 * p),
+          top: Math.round(innerHeight * 0.95 * p),
           behavior: "instant",
         }),
       fraction,
@@ -240,7 +244,37 @@ test("failed sign-in returns control to the form", async ({ page }) => {
   await page.getByLabel("Password").fill("test-only-password");
   const submit = page.getByRole("button", { name: "Sign in to Eventra" });
   await submit.click();
-  await expect(page.locator("form").getByRole("alert")).toContainText("Check your connection");
+  await expect(page.locator("form").getByRole("alert")).toContainText(
+    "Check your connection",
+  );
   await expect(submit).toBeEnabled();
   await expect(page.locator(".route-layer")).toHaveCount(0);
+});
+
+test("early scroll uses the current pose and graphics preferences persist", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator(".brand-opening:not([hidden])").waitFor();
+  await page.evaluate(() => window.scrollTo(0, 380));
+  await expect(page.locator(".fold-stage").nth(3)).toHaveCSS("opacity", "1");
+  const canvas = page.locator(".hero-scene-canvas");
+  await expect(canvas).toHaveAttribute("data-portal-morph", "0.500", {
+    timeout: 20000,
+  });
+  await expect(canvas).toHaveAttribute("data-quality", "balanced");
+  const control = page.getByRole("combobox", { name: "Graphics quality" });
+  await control.selectOption("lite");
+  await expect(canvas).toHaveAttribute("data-quality", "lite");
+  await page.reload();
+  await expect(control).toHaveValue("lite");
+  await expect(canvas).toHaveAttribute("data-quality", "lite", {
+    timeout: 20000,
+  });
+  await control.selectOption("reduced");
+  await expect(canvas).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await control.selectOption("ultra");
+  await expect(canvas).toHaveCount(0);
 });

@@ -22,7 +22,7 @@ test("cinematic opening, horizontal event story, and mobile fallback", async ({ 
     const canvas = page.locator(".hero-scene canvas");
     const scene = page.locator(".hero-scene-canvas");
     await expect.poll(async () => Number(await scene.getAttribute("data-portal-morph"))).toBeLessThan(0.08);
-    await page.evaluate(() => window.scrollTo(0, window.innerHeight * 0.35));
+    await page.evaluate(() => window.scrollTo(0, window.innerHeight * 0.95));
     await expect.poll(async () => Number(await scene.getAttribute("data-portal-morph"))).toBeGreaterThan(0.9);
     await page.screenshot({ path: `${evidence}/portal-to-pass-morph.png`, animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -75,7 +75,7 @@ test("cinematic opening, horizontal event story, and mobile fallback", async ({ 
   await page.screenshot({ path: "test-results/footer-mobile.png", animations: "disabled", style: ".marketing-cursor{visibility:hidden!important}" });
   await page.evaluate(() => window.scrollTo(0, 0));
   const mobilePortal = page.locator(".hero-scene");
-  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 0.35));
+  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 0.95));
   await expect.poll(() => mobilePortal.evaluate((node) => Number.parseFloat(getComputedStyle(node).getPropertyValue("--portal-progress")))).toBeGreaterThan(0.9);
   const mobileTicket = mobilePortal.locator(".hero-orb-ticket");
   await expect.poll(() => mobileTicket.evaluate((node) => Number.parseFloat(getComputedStyle(node).opacity))).toBeGreaterThan(0.9);

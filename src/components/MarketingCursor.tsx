@@ -36,7 +36,7 @@ export default function MarketingCursor() {
       frame = speed > 0.1 ? requestAnimationFrame(tick) : 0;
     };
     const move = (e: PointerEvent) => {
-      if (!enabled.matches || e.pointerType !== "mouse") return;
+      if (document.documentElement.dataset.graphics==="reduced" || !enabled.matches || e.pointerType !== "mouse") return;
       const target = e.target;
       if (
         !(target instanceof Element) ||
@@ -79,6 +79,7 @@ export default function MarketingCursor() {
     document.documentElement.addEventListener("pointerleave", stop, options);
     window.addEventListener("pointerdown", press, options);
     window.addEventListener("pointerup", release, options);
+    window.addEventListener("eventra:graphics",stop,options);
     enabled.addEventListener("change", stop, options);
     return () => {
       controller.abort();

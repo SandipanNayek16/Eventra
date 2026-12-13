@@ -60,6 +60,13 @@ test("organizer publishes an event and attendees can register", async ({ page })
   });
   expect(publish.status()).toBe(200);
 
+  const publicResponse=await page.request.get(`/event/${event.slug}`);
+  expect(publicResponse.ok()).toBeTruthy();
+  const html=await publicResponse.text();
+  expect(html).toContain("<title>"+eventPayload.name+" | EVENTRA</title>");
+  expect(html).toContain('property="og:title"');
+  expect(html).toContain('type="application/ld+json"');
+  expect(html).toContain("Choose your pass");
   await page.goto(`/event/${event.slug}`);
   await expect(page.getByRole("heading", { name: event.name })).toBeVisible();
   await page.locator(".public-form input").nth(0).fill("ঋতু সেন · हिंदी · José");

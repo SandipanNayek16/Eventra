@@ -14,6 +14,8 @@ type Dash = {
     id: string;
     name: string;
     startsAt: string;
+    slug: string;
+    publicBanner?:string|null;
     isPublished: boolean;
     isClosed: boolean;
     isCancelled: boolean;
@@ -112,6 +114,10 @@ export default function Dashboard() {
               {data.upcoming.length ? (
                 <div className="event-list">
                   {data.upcoming.map((e) => (
+                    <div key={e.id} className="dashboard-listing">
+                      {e.publicBanner && <Link className="event-art" prefetch={false} href={"/event/"+e.slug} aria-label={"View public page for "+e.name}>
+                        <span data-card-art style={{backgroundImage:"url("+JSON.stringify(e.publicBanner)+")"}}/>
+                      </Link>}
                     <Link
                       className="event-row"
                       href={`/events/${e.id}`}
@@ -127,6 +133,7 @@ export default function Dashboard() {
                       </span>
                       <span className="muted">Manage →</span>
                     </Link>
+                    </div>
                   ))}
                 </div>
               ) : (

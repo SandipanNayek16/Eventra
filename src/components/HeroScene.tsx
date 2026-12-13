@@ -1,9 +1,15 @@
 "use client";
+import { report as recordMetric } from "@/lib/metrics";
 
 import * as THREE from "three";
 import { useEffect, useRef } from "react";
 import { heroProgress, subscribeFrame } from "@/lib/marketing-clock";
-import { profiles, QualityController } from "@/lib/graphics-quality";
+import {
+  profiles,
+  QualityController,
+  preference,
+  resolution,
+} from "@/lib/graphics-quality";
 import { foilVertex, foilFragment, lensFragment } from "./foil-shaders";
 import { createTicketArtwork, createParticles } from "./foil-textures";
 
@@ -49,6 +55,7 @@ export default function HeroScene({
     function fail() {
       if (signal.aborted || failed) return;
       failed = true;
+      recordMetric("webgl");
       unsubscribe?.();
       callbacks.current.onFailure();
     }
@@ -61,11 +68,14 @@ export default function HeroScene({
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: true,
-        antialias: true,
+        antialias: preference() === "ultra",
         powerPreference: "default",
       });
       const gpu = renderer;
-      gpu.debug.onShaderError = fail;
+      gpu.debug.onShaderError = () => {
+        recordMetric("shader");
+        fail();
+      };
       canvas.addEventListener("webglcontextlost", fail, { signal });
       gpu.toneMapping = THREE.ACESFilmicToneMapping;
       gpu.toneMappingExposure = 1.08;
@@ -76,13 +86,13 @@ export default function HeroScene({
       const rig = new THREE.Group();
       scene.add(rig);
       const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 30);
-      const quality = new QualityController();
+      const quality = new QualityController(preference());
       const pointer = new THREE.Vector2();
       const target = new THREE.Vector2();
       const velocity = new THREE.Vector2();
       const lensPoint = new THREE.Vector2(0.5, 0.5);
-      const geometry = keep(new THREE.PlaneGeometry(1, 1, 116, 38));
-      const lite = keep(new THREE.PlaneGeometry(1, 1, 56, 22));
+      const geometry = keep(new THREE.PlaneGeometry(1, 1, 88, 30));
+      const lite = keep(new THREE.PlaneGeometry(1, 1, 56, 20));
       const leaves: THREE.Mesh[] = [];
       const dust = createParticles();
       const particles = new THREE.Points(
@@ -108,7 +118,8 @@ export default function HeroScene({
             side: THREE.DoubleSide,
             vertexShader: foilVertex,
             fragmentShader: foilFragment,
-            alphaToCoverage: true,
+            alphaToCoverage:
+              gpu.getContext().getContextAttributes()?.antialias ?? false,
           }),
         );
         const leaf = new THREE.Mesh(geometry, material);
@@ -156,20 +167,27 @@ export default function HeroScene({
         left = 0,
         top = 0,
         inside = false;
+      let dirty = true;
       function resize() {
         const rect = element.getBoundingClientRect();
-        left = rect.left + window.scrollX;
-        top = rect.top + window.scrollY;
+        left = rect.left;
+        top = rect.top;
         width = Math.max(1, rect.width);
         height = Math.max(1, rect.height);
         const tier = profiles[quality.tier];
-        const dpr =
-          quality.tier === 3
-            ? Math.min(tier.dpr, Math.max(1.5, devicePixelRatio))
-            : tier.dpr;
-        gpu.setDrawingBufferSize(Math.round(width), Math.round(height), dpr);
-        camera.aspect = width / height;
-        camera.updateProjectionMatrix();
+        dirty = true;
+        const w = Math.round(width),
+          h = Math.round(height);
+        const dpr = resolution(quality.tier, w, h, devicePixelRatio);
+        if (
+          canvas.width !== Math.floor(w * dpr) ||
+          canvas.height !== Math.floor(h * dpr)
+        )
+          gpu.setDrawingBufferSize(w, h, dpr);
+        if (camera.aspect !== width / height) {
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+        }
         for (const leaf of leaves)
           leaf.geometry = quality.tier < 2 ? lite : geometry;
         dust.geometry.setDrawRange(0, tier.points);
@@ -178,10 +196,15 @@ export default function HeroScene({
       }
       function move(event: PointerEvent) {
         if (event.pointerType === "touch") return;
+        if (!inside) {
+          const bounds = element.getBoundingClientRect();
+          top = bounds.top;
+          left = bounds.left;
+        }
         inside = true;
         target.set(
-          (2 * (event.pageX - left)) / width - 1,
-          1 - (2 * (event.pageY - top)) / height,
+          (2 * (event.clientX - left)) / width - 1,
+          1 - (2 * (event.clientY - top)) / height,
         );
       }
       function reset() {
@@ -193,6 +216,14 @@ export default function HeroScene({
       element.addEventListener("pointercancel", reset, { signal });
       window.addEventListener("blur", reset, { signal });
       resize();
+      window.addEventListener(
+        "eventra:graphics",
+        () => {
+          quality.select(preference());
+          resize();
+        },
+        { signal },
+      );
       observer = new ResizeObserver(resize);
       observer.observe(element);
       await nextFrame();
@@ -208,24 +239,34 @@ export default function HeroScene({
         amount = 0,
         wasBusy = false,
         frames = 0;
+      let samples = 0,
+        missed = 0;
       function render(time: number, _dt: number, progress: number) {
         if (!activeNow || signal.aborted || failed) return;
         try {
           const interval = last ? time - last : 0;
-          const busy = inside || amount > 0.001 || progress !== lastProgress;
-          if (
-            shown &&
-            !busy &&
-            interval > 0 &&
-            interval < (quality.tier === 0 ? 48 : 30)
-          )
-            return;
+          const busy =
+            pointer.distanceToSquared(target) > 0.000001 ||
+            velocity.lengthSq() > 0.00001 ||
+            Math.abs(amount - (inside ? 1 : 0)) > 0.0008 ||
+            progress !== lastProgress;
+          if (shown && !dirty && !busy) {
+            wasBusy = false;
+            if (progress >= 0.85 || quality.tier === 0 || interval < 80) return;
+          }
+          dirty = false;
           last = time;
           const dt = Math.min(0.08, interval / 1000);
           // Sample the active cadence only, never penalize the idle frame cap.
-          if (wasBusy && busy && interval > 0 && quality.sample(interval)) resize();
+          if (wasBusy && busy && interval > 0 && quality.sample(interval))
+            resize();
+          if (wasBusy && busy && interval > 0 && samples < 180) {
+            if (interval > 25) missed++;
+            if (++samples === 180) recordMetric("frameMiss", missed / samples);
+          }
           wasBusy = busy;
-          elapsed += dt;
+          elapsed +=
+            dt * (1 - THREE.MathUtils.smoothstep(progress, 0.65, 0.85));
           const damp = THREE.MathUtils.damp;
           const x = pointer.x,
             y = pointer.y;
@@ -249,23 +290,27 @@ export default function HeroScene({
           uniforms.uTime.value = dust.material.uniforms.uTime.value = elapsed;
           uniforms.uProgress.value = progress;
           const arc = Math.sin(Math.PI * progress);
-          const settled = THREE.MathUtils.smoothstep(progress, 0.58, 1);
-          const opening = 1 - THREE.MathUtils.smoothstep(progress, 0, 0.74);
+          const settled = THREE.MathUtils.smoothstep(progress, 0.75, 1);
+          const opening = 1 - THREE.MathUtils.smoothstep(progress, 0.16, 0.81);
           rig.rotation.set(
             -0.17 - 0.26 * opening + 0.12 * pointer.y,
             0.14 + 0.32 * arc - 0.33 * opening + 0.2 * pointer.x,
-            0.125 - 0.58 * opening + 0.045 * Math.sin(elapsed * 0.45),
+            0.125 - 0.58 * opening + 0.018 * opening * Math.sin(elapsed * 0.45),
           );
-          rig.position.y = 0.038 * Math.sin(elapsed * 0.77) + 0.11 * arc;
+          rig.position.y =
+            0.019 * opening * Math.sin(elapsed * 0.77) + 0.11 * arc;
           particles.rotation.z = -0.45 * progress + 0.03 * elapsed;
           camera.position.set(
-            0.32 * opening - 0.38 * arc + 0.08 * pointer.x,
+            0.32 * opening - 0.53 * arc + 0.08 * pointer.x,
             0.26 * arc + 0.09 * pointer.y,
-            5.56 + 1.04 * arc - 0.1 * settled,
+            5.56 + 0.85 * arc - 0.1 * settled,
           );
-          camera.fov = 38 + 2.6 * arc - 0.8 * settled;
+          const fov = 38 + 2.6 * arc - 0.8 * settled;
+          if (camera.fov !== fov) {
+            camera.fov = fov;
+            camera.updateProjectionMatrix();
+          }
           camera.lookAt(0, 0.085 * arc, 0);
-          camera.updateProjectionMatrix();
           gpu.render(scene, camera);
           if (failed || gpu.getContext().isContextLost()) {
             fail();
@@ -276,7 +321,9 @@ export default function HeroScene({
           lastProgress = progress;
           if (inside || amount > 0) {
             if (amount < 0.001 && !inside) amount = 0;
-            element.dataset.distortion = amount.toFixed(3);
+            const strength = amount.toFixed(3);
+            if (element.dataset.distortion !== strength)
+              element.dataset.distortion = strength;
           }
           if (!shown && ++frames >= 2) {
             shown = true;
@@ -291,6 +338,7 @@ export default function HeroScene({
         unsubscribe?.();
         unsubscribe = undefined;
         last = 0;
+        dirty = true;
         if (
           activeNow &&
           prepared &&

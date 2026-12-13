@@ -26,15 +26,18 @@ export default function MarketingMotion() {
       window.scrollTo({ top, behavior: "smooth" });
     let destroySmoothScroll: (() => void) | undefined;
 
+    const reduce = () =>
+      motionPreference.matches ||
+      document.documentElement.dataset.graphics === "reduced";
     async function startMotion() {
-      if (disposed || importing || revert || motionPreference.matches) return;
+      if (disposed || importing || revert || reduce()) return;
       importing = true;
       try {
         const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
           import("gsap"),
           import("gsap/ScrollTrigger"),
         ]);
-        if (disposed || motionPreference.matches) return;
+        if (disposed || reduce()) return;
         gsap.registerPlugin(ScrollTrigger);
         const cleanups = createMotionScope();
         revert = () => cleanups.dispose();
@@ -66,7 +69,7 @@ export default function MarketingMotion() {
                 disposed ||
                 destroySmoothScroll ||
                 !finePointer.matches ||
-                motionPreference.matches
+                reduce()
               )
                 return;
               const lenis = new Lenis({
@@ -99,14 +102,13 @@ export default function MarketingMotion() {
         });
         const context = gsap.context(() => {
           gsap.to(".hero-line:first-child .hero-line-inner", {
-            fontWeight: 720,
             scaleX: 0.91,
             skewX: -4,
             ease: "none",
             scrollTrigger: {
-              trigger: ".hero",
+              trigger: ".hero-reel",
               start: "top top",
-              end: "55% top",
+              end: "bottom bottom",
               scrub: true,
             },
           });
@@ -365,10 +367,10 @@ export default function MarketingMotion() {
           );
 
           gsap.to(".hero-image img", {
-            yPercent: 5,
+            scale: 1.035,
             ease: "none",
             scrollTrigger: {
-              trigger: ".hero",
+              trigger: ".hero-reel",
               start: "top top",
               end: "bottom top",
               scrub: true,
@@ -573,17 +575,18 @@ export default function MarketingMotion() {
     }
 
     const updatePreference = () => {
-      if (motionPreference.matches) {
+      if (reduce()) {
         entrances.forEach((animation) => animation.cancel());
         revert?.();
         revert = undefined;
-      } else {
+      } else if (document.documentElement.dataset.openingDone) {
         void startMotion();
       }
     };
+    window.addEventListener("eventra:graphics", updatePreference);
     motionPreference.addEventListener("change", updatePreference);
     const entrance = () => {
-      if (motionPreference.matches) return;
+      if (reduce()) return;
       marketingRoot.querySelectorAll(".hero-line-inner").forEach((line, i) => {
         const anim = line.animate(
           [
@@ -615,6 +618,7 @@ export default function MarketingMotion() {
       cancel();
       entrances.forEach((a) => a.cancel());
       window.removeEventListener("eventra:opening:exit-start", entrance);
+      window.removeEventListener("eventra:graphics", updatePreference);
       motionPreference.removeEventListener("change", updatePreference);
       revert?.();
     };

@@ -3,7 +3,7 @@
 export function heroProgress() {
   return Math.min(
     1,
-    Math.max(0, window.scrollY / Math.max(1, window.innerHeight * 0.34)),
+    Math.max(0, window.scrollY / Math.max(1, window.innerHeight * 0.95)),
   );
 }
 
@@ -70,7 +70,7 @@ export function afterOpening(action: () => void, idle = false) {
     window.removeEventListener("eventra:opening-done", run);
     frame = requestAnimationFrame(() => {
       if (idle && typeof window.requestIdleCallback === "function")
-        job = requestIdleCallback(action, { timeout: 450 });
+        job = requestIdleCallback(action, { timeout: 190 });
       else action();
     });
   }

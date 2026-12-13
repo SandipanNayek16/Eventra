@@ -1,3 +1,4 @@
+import GraphicsSettings from "@/components/GraphicsSettings";
 import Link from "@/components/AppLink";
 import MarketingCursor from "@/components/MarketingCursor";
 import "./marketing.css";
@@ -44,7 +45,9 @@ export default function Home() {
           </MagneticLink>
         </div>
       </nav>
+      <div className="hero-reel">
       <section className="hero">
+        <GraphicsSettings />
         <picture className="hero-image">
           <source media="(max-width: 680px)" srcSet={photoMobile} />
           <img src={photo} width={1728} height={1080} alt="" fetchPriority="high" decoding="async" crossOrigin="anonymous" />
@@ -84,6 +87,7 @@ export default function Home() {
           E<span>®</span>
         </div>
       </section>
+      </div>
       <section className="intro" id="about" data-reveal="copy">
         <div className="section-kicker">
           <span>01 / THE PLATFORM</span>
