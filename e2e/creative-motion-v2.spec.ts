@@ -77,7 +77,7 @@ test("records the opening, scroll story, motion lab, auth, organizer, and attend
   await expect(page).toHaveURL(/\/organization\/settings\?welcome=1/);
 
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Good things start here." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Make it a moment." })).toBeVisible();
   await page.goto("/events/new");
   await expect(page.getByRole("heading", { name: "Start with the details." })).toBeVisible();
   await page.getByPlaceholder("e.g. Night in bloom").fill("A gathering worth remembering");

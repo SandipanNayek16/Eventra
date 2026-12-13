@@ -48,9 +48,9 @@ async function captureRoute(page: Page, path: string, label: string, viewport: {
   else if (label === "signup") await expect(page.locator(".auth-panel h1")).toHaveText("Make an entrance.");
   else if (label === "login") await expect(page.locator(".auth-panel h1")).toHaveText("Welcome back.");
   else if (label === "dashboard") {
-    await expect(page.getByRole("heading", { name: "Good things start here." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Make it a moment." })).toBeVisible();
     await expect(page.getByText("Loading your workspace…")).toHaveCount(0);
-    await expect(page.locator(".metric-grid")).toBeVisible();
+    await expect(page.locator(".dash-kpis")).toBeVisible();
   }
   else if (label === "organization-settings")
     await expect(page.getByRole("heading", { name: "Organization settings." })).toBeVisible();

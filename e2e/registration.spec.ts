@@ -20,7 +20,7 @@ test("organizer publishes an event and attendees can register", async ({ page })
   expect(signup.status()).toBe(201);
 
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Good things start here." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Make it a moment." })).toBeVisible();
 
   const eventPayload = {
     name: `Gathering ${suffix}`,

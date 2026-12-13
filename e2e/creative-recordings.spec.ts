@@ -201,8 +201,8 @@ test("captures twelve separate creative flow recordings", async ({ browser }) =>
   const dashboardContext = await prepareContext(browser, { storageState });
   const dashboardPage = await beginPage(dashboardContext);
   await dashboardPage.goto("/dashboard", { waitUntil: "domcontentloaded" });
-  await expect(dashboardPage.getByRole("heading", { name: "Good things start here." })).toBeVisible();
-  await dashboardPage.locator(".metric-card").first().hover();
+  await expect(dashboardPage.getByRole("heading", { name: "Make it a moment." })).toBeVisible();
+  await dashboardPage.locator(".dash-kpi").first().hover();
   await saveRecording(dashboardContext, dashboardPage, "09-organizer-dashboard");
 
   const builderContext = await prepareContext(browser, { storageState });
