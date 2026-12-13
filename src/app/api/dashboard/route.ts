@@ -7,9 +7,10 @@ export async function GET() {
   if (!org)
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const now = new Date();
-  const [totalEvents, activeEvents, registrations, events, recent] =
+  const [totalEvents, publishedEvents, activeEvents, registrations, upcoming, past, recent] =
     await Promise.all([
       db.event.count({ where: { organizationId: org.id } }),
+      db.event.count({ where: { organizationId: org.id, isPublished: true, isCancelled: false } }),
       db.event.count({
         where: {
           organizationId: org.id,
@@ -22,10 +23,16 @@ export async function GET() {
       }),
       db.registration.count({ where: { event: { organizationId: org.id } } }),
       db.event.findMany({
-        where: { organizationId: org.id },
+        where: { organizationId: org.id, endsAt: { gt: now }, isCancelled: false },
         include: { _count: { select: { registrations: true } } },
         orderBy: { startsAt: "asc" },
-        take: 100,
+        take: 6,
+      }),
+      db.event.findMany({
+        where: { organizationId: org.id, endsAt: { lte: now } },
+        include: { _count: { select: { registrations: true } } },
+        orderBy: { endsAt: "desc" },
+        take: 4,
       }),
       db.registration.findMany({
         where: { event: { organizationId: org.id } },
@@ -38,21 +45,20 @@ export async function GET() {
       }),
     ]);
   return NextResponse.json({
-    metrics: { totalEvents, activeEvents, registrations },
-    upcoming: events
-      .filter((e) => e.startsAt >= now)
-      .slice(0, 4)
-      .map((e) => {
+    metrics: { totalEvents, publishedEvents, activeEvents, registrations },
+    upcoming: upcoming.slice(0, 4).map((e) => {
         const snapshot = publishedPresentationSchema.safeParse(
           e.publishedEventConfig,
         );
         return {
-          ...e,
+          id: e.id, name: e.name, slug: e.slug, startsAt: e.startsAt,
+          endsAt: e.endsAt, isPublished: e.isPublished, isClosed: e.isClosed,
+          isCancelled: e.isCancelled, _count: { registrations: e._count.registrations },
           publicBanner:
             e.isPublished && !e.isCancelled ? snapshot.data?.bannerUrl : null,
         };
       }),
-    past: events.filter((e) => e.startsAt < now).slice(0, 4),
+    past: past.map((e) => ({ id: e.id, name: e.name, slug: e.slug, startsAt: e.startsAt, endsAt: e.endsAt, isPublished: e.isPublished, isClosed: e.isClosed, isCancelled: e.isCancelled, _count: { registrations: e._count.registrations } })),
     recent,
   });
 }
