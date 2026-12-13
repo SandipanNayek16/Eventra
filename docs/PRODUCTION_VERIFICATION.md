@@ -1,6 +1,12 @@
 # Hosted verification
 
-## Email delivery verification on 13 December 2026
+## Gmail SMTP in production on 13 December 2026
+
+Deployment eventra-na293rmhq-sandys-projects-bdc061d3.vercel.app serves main a7dbffa. Production now uses authenticated Gmail SMTP with the matching sender. SMTP takes precedence over the retained Resend settings. The SMTP URL and sender are sensitive production variables.
+
+The organizer retried only the previously rejected registration. The endpoint returned 200 and accepted. Its database record showed two attempts in total, no last error, no pending retry and the event still unpublished. An exact subject search confirmed arrival in the Gmail inbox. Sender and recipient were the same Gmail account for this check. Delivery to a separate mailbox and bulk sending were not measured. Gmail sending limits apply.
+
+## Earlier Resend delivery verification on 13 December 2026
 
 Production redeployment eventra-dl7h45j97-sandys-projects-bdc061d3.vercel.app served main a7dbffa after the sender setting changed. The previous Gmail sender was rejected with HTTP 403 because the domain was unverified. With the approved Resend test sender, a fresh registration in the isolated workspace returned 201. The database recorded accepted on the first attempt with no error or scheduled retry. The Resend dashboard separately showed Delivered for the matching subject. This confirms receiving-server acceptance for the Resend account address only. Inbox placement and delivery to other attendees remain unverified.
 
