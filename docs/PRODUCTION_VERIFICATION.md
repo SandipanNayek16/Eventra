@@ -1,6 +1,14 @@
 # Hosted verification
 
-## V4 on 13 December 2026
+## Email delivery verification on 13 December 2026
+
+Production redeployment eventra-dl7h45j97-sandys-projects-bdc061d3.vercel.app served main a7dbffa after the sender setting changed. The previous Gmail sender was rejected with HTTP 403 because the domain was unverified. With the approved Resend test sender, a fresh registration in the isolated workspace returned 201. The database recorded accepted on the first attempt with no error or scheduled retry. The Resend dashboard separately showed Delivered for the matching subject. This confirms receiving-server acceptance for the Resend account address only. Inbox placement and delivery to other attendees remain unverified.
+
+Analytics showed one registration and no remaining seats. CSV, confirmation, PDF and QR verification returned 200. The PDF signature and QR were valid. The test event was unpublished and the public endpoint then returned 404. The test records remain private. No bulk recovery was triggered.
+
+Before public sending, verify a domain you control in Resend, configure EMAIL_FROM on that domain in Vercel Production, redeploy and test with a consented external recipient. Review pending recovery jobs before enabling general delivery.
+
+## Earlier V4 verification on 13 December 2026
 
 The [production domain](https://eventra-event-techfest-2027.vercel.app/) resolved to READY deployment eventra-by5m37soi-sandys-projects-bdc061d3.vercel.app from [main commit a7dbffa5de97bc02b31c94a1959c82ba53d5cd65](https://github.com/SandipanNayek16/Eventra/commit/a7dbffa5de97bc02b31c94a1959c82ba53d5cd65). The isolated [preview](https://eventra-gcyrzjxeq-sandys-projects-bdc061d3.vercel.app/) passed homepage, login and signup HTTP 200 content checks before promotion. The same three routes passed on production. Preview did not use production authentication or data.
 
