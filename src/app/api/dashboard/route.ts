@@ -11,14 +11,21 @@ export async function GET() {
     await Promise.all([
       db.event.count({ where: { organizationId: org.id } }),
       db.event.count({
-        where: { organizationId: org.id, isPublished: true, isClosed: false },
+        where: {
+          organizationId: org.id,
+          isPublished: true,
+          isClosed: false,
+          isCancelled: false,
+          startsAt: { lte: now },
+          endsAt: { gt: now },
+        },
       }),
       db.registration.count({ where: { event: { organizationId: org.id } } }),
       db.event.findMany({
         where: { organizationId: org.id },
         include: { _count: { select: { registrations: true } } },
         orderBy: { startsAt: "asc" },
-        take: 8,
+        take: 100,
       }),
       db.registration.findMany({
         where: { event: { organizationId: org.id } },
