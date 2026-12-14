@@ -1,5 +1,11 @@
 # Hosted verification
 
+## Workspace release on 14 December 2026
+
+GitHub `main` advanced to `69b974df1ca01eb5fb0cb2cf0b4516703e621685`. Vercel confirmed the corresponding production deployment as Ready, and the canonical public landing page returned HTTP 200. Before the main update, the matching protected Preview used its own Neon branch/database and passed hosted authentication, workspace API, private Vercel Blob upload/read, event publish, public registration, confirmation page, PDF ticket and QR verification checks. Synthetic event data stayed in Preview; production data was not modified for this workspace release.
+
+The Preview has no email provider by design, and its synthetic confirmation correctly displayed that email could not be sent. Production Gmail SMTP acceptance and inbox receipt are documented below for parent main commit `a7dbffa` (13 December). The workspace release made no changes to the email delivery code or production mail environment, so email was not sent a second time during this release.
+
 ## Gmail SMTP in production on 13 December 2026
 
 Deployment eventra-na293rmhq-sandys-projects-bdc061d3.vercel.app serves main a7dbffa. Production now uses authenticated Gmail SMTP with the matching sender. SMTP takes precedence over the retained Resend settings. The SMTP URL and sender are sensitive production variables.
