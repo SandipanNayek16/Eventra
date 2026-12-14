@@ -92,7 +92,7 @@ The first loaded 320px review exposed overflowing dashboard cards and decorative
 | Separate recordings | Nine interaction-specific WebM captures generated from the isolated E2E workspace |
 | Full existing E2E suite | Passed: 21 tests, including builder workflows, creative motion and performance fallbacks, visual route checks at assigned viewport sizes, and workspace data/permissions |
 | Isolated production smoke | Passed against a disposable local database and SMTP sink; exercised registration, ticket PDF, QR, capacity and email acceptance in the sandbox |
-| Hosted preview | Pending branch push, preview variables, deployment and service checks |
+| Hosted preview | Passed on commit `4c48f81` at [the protected Preview URL](https://eventra-git-codex-workspace-tra-2887d5-sandys-projects-bdc061d3.vercel.app/). The isolated Neon database served all workspace APIs and dashboard; a private image upload/read, event publish, public registration, confirmation page, PDF and QR verification also passed. Preview correctly reports email unavailable because it has no outbound provider. |
 
 ### Refinement passes
 
@@ -102,13 +102,13 @@ The first loaded 320px review exposed overflowing dashboard cards and decorative
 
 ## Known limits
 
-- Hosted preview has a new isolated Neon branch and database with the application schema. Vercel Preview does not yet have its auth and database environment values because this feature branch has not been pushed. Hosted route/service verification has therefore not run.
+- The protected Vercel Preview is wired to its own Neon branch/database and a dedicated session secret. Hosted workspace APIs, private Blob upload/read, event publishing, public registration, confirmation, ticket PDF and QR verification passed. Preview email deliberately has no provider and correctly reports that the confirmation email could not be sent; this preview test does not prove production inbox delivery.
 - The workspace E2E and production smoke are local isolated database checks. They do not prove hosted database health, third-party email inbox delivery, production load, failover, WCAG conformance, browser coverage beyond the Playwright target, or performance on a range of physical devices.
 - Analytics query the matching count accurately but only bucket up to 100,000 selected registration timestamps in application memory. The response discloses truncation; a high-volume deployment should move the grouping to SQL.
 - The organization-wide event list and calendar have explicit 100-item pagination. The dashboard shows the nearest six candidates before presenting four.
 - Theme and sidebar settings are device-scoped cookies, not synced across user devices.
 - Mobile navigation uses an accessible native dialog and CSS transitions. A full motion design system with live notifications was intentionally not added; no fabricated notification count or realtime claim is displayed.
-- TaskForge inspection, assistive-technology testing, image contrast review across every template state, browser-specific manual testing and final hosted preview checks remain incomplete.
+- TaskForge inspection, assistive-technology testing, image contrast review across every template state and browser-specific manual testing remain incomplete.
 
 ## Production isolation
 
