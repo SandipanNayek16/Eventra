@@ -1,5 +1,9 @@
 "use client";
 import LoadingSurface from "@/components/LoadingSurface";
+import {
+  useWorkspaceOrganization,
+  useWorkspacePreferences,
+} from "@/components/workspace/preferences";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRouteNavigation } from "@/components/CreativeRouteTransition";
@@ -46,10 +50,7 @@ type Field = {
 };
 type Ticket = { id?: string; name: string; capacity: number; sold?: number };
 type DateTimeKey =
-  | "startsAt"
-  | "endsAt"
-  | "registrationOpens"
-  | "registrationCloses";
+  "startsAt" | "endsAt" | "registrationOpens" | "registrationCloses";
 type DateTimeChoices = Partial<Record<DateTimeKey, AmbiguousTimeChoice>>;
 type Data = {
   revision: number;
@@ -71,7 +72,7 @@ type Data = {
   logoUrl: string;
   themeColor: string;
   pageConfig: {
-    template: "editorial" | "poster" | "minimal";
+    template: "editorial" | "poster" | "minimal" | "obsidian" | "pulse";
     headline: string;
     highlights: string[];
     sections: string[];
@@ -172,7 +173,11 @@ function toEventPayload(data: Data, choices: DateTimeChoices) {
   return {
     ...data,
     expectedRevision: data.revision,
-    startsAt: eventLocalToInstant(data.startsAt, data.timeZone, choices.startsAt),
+    startsAt: eventLocalToInstant(
+      data.startsAt,
+      data.timeZone,
+      choices.startsAt,
+    ),
     endsAt: eventLocalToInstant(data.endsAt, data.timeZone, choices.endsAt),
     registrationOpens: data.registrationOpens
       ? eventLocalToInstant(
@@ -231,8 +236,7 @@ function EventDateTimeField({
             onChange={(event) =>
               onChoiceChange(
                 (event.target.value || undefined) as
-                  | AmbiguousTimeChoice
-                  | undefined,
+                  AmbiguousTimeChoice | undefined,
               )
             }
             required
@@ -254,20 +258,36 @@ function EventDateTimeField({
     </div>
   );
 }
-export default function EventEditor({ eventId }: { eventId?: string }) {
+export default function EventEditor({
+  eventId,
+  initialTemplate = "editorial",
+}: {
+  eventId?: string;
+  initialTemplate?: "editorial" | "poster" | "minimal" | "obsidian" | "pulse";
+}) {
   const navigate = useRouteNavigation();
   const router = useRouter();
-  const [d, setD] = useState<Data>(defaultData);
+  const [d, setD] = useState<Data>(() => {
+    const initial = defaultData();
+    return {
+      ...initial,
+      pageConfig: { ...initial.pageConfig, template: initialTemplate },
+    };
+  });
   const [loaded, setLoaded] = useState(!eventId);
-  const [org, setOrg] = useState("");
-  const [orgId, setOrgId] = useState("");
+  const { name: org, id: orgId } = useWorkspaceOrganization();
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
-  const reducedMotion = useReducedMotion();
-  const [uploading, setUploading] = useState<"bannerUrl" | "logoUrl" | null>(null);
+  const systemReduced = useReducedMotion();
+  const workspacePreferences = useWorkspacePreferences();
+  const reducedMotion =
+    systemReduced || workspacePreferences.motion === "reduced";
+  const [uploading, setUploading] = useState<"bannerUrl" | "logoUrl" | null>(
+    null,
+  );
   const [draftReady, setDraftReady] = useState(false);
   const [builderRevision, setBuilderRevision] = useState(0);
   const [draftStatus, setDraftStatus] = useState<
@@ -285,12 +305,6 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
     cancelled: false,
   });
   useEffect(() => {
-    fetch("/api/session")
-      .then((r) => r.json())
-      .then((x) => {
-        setOrg(x.organization?.name ?? "");
-        setOrgId(x.organization?.id ?? "");
-      });
     if (eventId)
       fetch(`/api/events/${eventId}`)
         .then(async (r) => {
@@ -378,7 +392,8 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
             pageConfig: {
               ...parsed.data.pageConfig,
               template: parsed.data.pageConfig.template ?? "editorial",
-              headingFont: parsed.data.pageConfig.headingFont ?? "Playfair Display",
+              headingFont:
+                parsed.data.pageConfig.headingFont ?? "Playfair Display",
               bodyFont: parsed.data.pageConfig.bodyFont ?? "Manrope Variable",
               headingWeight: parsed.data.pageConfig.headingWeight ?? "500",
               bodyWeight: parsed.data.pageConfig.bodyWeight ?? "400",
@@ -527,9 +542,8 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...patch,
-          expectedRevision: patch.published === true
-            ? d.revision + 1
-            : d.revision,
+          expectedRevision:
+            patch.published === true ? d.revision + 1 : d.revision,
         }),
       });
       const x = await r.json();
@@ -680,9 +694,15 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
           <LoadingSurface kind="editor" />
         ) : (
           <form onSubmit={save}>
+            <nav className="ws-editor-nav" aria-label="Event setup steps">
+              <a href="#event-essentials">01 Essentials</a>
+              <a href="#event-design">02 Page & form design</a>
+              <a href="#event-tickets">03 Tickets</a>
+              <a href="#event-review">04 Review & save</a>
+            </nav>
             <div className="form-layout">
               <div>
-                <section className="form-card">
+                <section className="form-card" id="event-essentials">
                   <h2>01 / The essentials</h2>
                   <div className="field">
                     <label htmlFor="event-name">Event name *</label>
@@ -851,7 +871,8 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                       placeholder="https://..."
                     />
                     <input
-                      className="upload-input" disabled={!!uploading}
+                      className="upload-input"
+                      disabled={!!uploading}
                       aria-label="Upload event banner"
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -861,7 +882,9 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     />
                     <span className="help">
                       JPEG, PNG or WebP. Maximum 4 MB.{" "}
-                      {uploading==="bannerUrl" && <span role="status">Uploading banner…</span>}
+                      {uploading === "bannerUrl" && (
+                        <span role="status">Uploading banner…</span>
+                      )}
                     </span>
                   </div>
                   <div className="field">
@@ -874,7 +897,8 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                       placeholder="https://..."
                     />
                     <input
-                      className="upload-input" disabled={!!uploading}
+                      className="upload-input"
+                      disabled={!!uploading}
                       aria-label="Upload event logo"
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -882,7 +906,11 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                         uploadImage(e.target.files?.[0], "logoUrl")
                       }
                     />
-                    {uploading==="logoUrl" && <span className="help" role="status">Uploading logo…</span>}
+                    {uploading === "logoUrl" && (
+                      <span className="help" role="status">
+                        Uploading logo…
+                      </span>
+                    )}
                   </div>
                 </section>
                 <EventBuilderWorkspace
@@ -933,8 +961,8 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                     } satisfies LandingEvent
                   }
                 />{" "}
-                <section className="form-card">
-                  <h2>04 / Free tickets & capacity</h2>
+                <section className="form-card" id="event-tickets">
+                  <h2>03 / Free tickets & capacity</h2>
                   <div className="field">
                     <label htmlFor="event-capacity">
                       Event-wide registration limit
@@ -1066,7 +1094,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
                 </section>
               </div>
               <aside>
-                <section className="form-card">
+                <section className="form-card" id="event-review">
                   <h2>Before you publish</h2>
                   <p className="help">
                     Your event page is public once published. Registration

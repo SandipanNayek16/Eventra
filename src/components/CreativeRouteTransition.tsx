@@ -31,9 +31,14 @@ function styleFor(path: string) {
   if (/^\/(login|signup)$/.test(path)) return "liquid";
   if (path.startsWith("/event/")) return "pixel";
   if (path.startsWith("/confirmation/")) return "event";
-  if (path === "/events/new" || path.endsWith("/preview")) return "portal";
+  if (path === "/events/new" || path.endsWith("/preview")) return "dashboard";
   if (/\/(analytics|participants)$/.test(path)) return "editorial";
-  if (/^\/(dashboard|organization|events)(\/|$)/.test(path)) return "dashboard";
+  if (
+    /^\/(dashboard|organization|events|calendar|analytics|attendees|templates|appearance|help)(\/|$)/.test(
+      path,
+    )
+  )
+    return "dashboard";
   return "panels";
 }
 
@@ -43,7 +48,10 @@ function createSurface(
   source?: HTMLElement,
 ) {
   const card =
-    kind === "pixel" ? source?.querySelector("[data-card-art], img") : null;
+    kind === "pixel"
+      ? (source?.querySelector("[data-card-art], img") ??
+        source?.closest(".ws-event-card")?.querySelector("[data-card-art]"))
+      : null;
   if (card) kind = "event";
   const layer = document.createElement("div");
   layer.className = "route-layer route-" + kind;

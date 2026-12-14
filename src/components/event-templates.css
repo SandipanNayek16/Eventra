@@ -1,0 +1,130 @@
+.landing-template-obsidian {
+  --landing-accent: #c4ff70;
+  background: #090d0b;
+  color: #f1f3eb;
+}
+.landing-template-obsidian .public-nav {
+  background: #111713;
+  color: #f1f3eb;
+  border-color: #324235;
+}
+.landing-template-obsidian .public-footer {
+  background: #090d0b;
+  color: #f1f3eb;
+  border-color: #324235;
+}
+.landing-template-obsidian .public-hero {
+  min-height: 580px;
+  background-color: #111713;
+  background-image:
+    radial-gradient(ellipse at 75% 35%, #77958144, transparent 42%),
+    linear-gradient(140deg, #111713, #090d0b) !important;
+  border-bottom: 1px solid #779581;
+}
+.landing-template-obsidian .public-hero::before {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 119px, #c4ff7012 120px),
+    linear-gradient(0deg, #090d0b44, transparent 60%);
+}
+.landing-template-obsidian .public-body {
+  background: #090d0b;
+}
+.landing-template-obsidian .public-hero h1 {
+  font-family: var(--ui);
+  font-weight: 700;
+  letter-spacing: -0.065em;
+}
+.landing-template-obsidian .public-main,
+.landing-template-obsidian .public-main h2,
+.landing-template-obsidian .public-section h3 {
+  color: #f1f3eb;
+}
+.landing-template-obsidian .public-main p {
+  color: #b7c3b7;
+}
+.landing-template-obsidian .public-section {
+  border-color: #324235;
+}
+.landing-template-obsidian .public-ticket {
+  background: #18221c;
+  border: 1px solid #3c5140;
+  color: #f1f3eb;
+}
+.landing-template-obsidian .public-ticket label,
+.landing-template-obsidian .public-ticket h2,
+.landing-template-obsidian .public-ticket h3 {
+  color: #f1f3eb;
+}
+.landing-template-obsidian .public-ticket input,
+.landing-template-obsidian .public-ticket select,
+.landing-template-obsidian .public-ticket textarea {
+  background: #090d0b;
+  color: #f1f3eb;
+  border-color: #779581;
+}
+.landing-template-pulse {
+  --landing-accent: #d9ff65;
+  background: #fff4eb;
+  color: #421e14;
+}
+.landing-template-pulse .public-nav,
+.landing-template-pulse .public-footer {
+  background: #fff4eb;
+  color: #421e14;
+  border-color: #cf927c;
+}
+.landing-template-pulse .public-hero {
+  min-height: 620px;
+  text-align: center;
+  justify-content: center;
+  background-color: #b32813;
+  background-image:
+    radial-gradient(ellipse at 75% 28%, #f6a23a99, transparent 40%),
+    repeating-linear-gradient(130deg, transparent 0 48px, #fff2 49px 51px),
+    linear-gradient(135deg, #b32813, #54190f) !important;
+}
+.landing-template-pulse .public-body {
+  background: #fff4eb;
+}
+.landing-template-pulse .public-hero::before {
+  background:
+    radial-gradient(ellipse at 50% 100%, #d8ff4b22, transparent 55%),
+    linear-gradient(135deg, #802210e6, #54190fb3);
+}
+.landing-template-pulse .public-hero-content {
+  margin: auto;
+  max-width: 900px;
+}
+.landing-template-pulse .public-hero h1 {
+  font-family: var(--ui);
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: clamp(48px, 8vw, 118px);
+  line-height: 0.9;
+  letter-spacing: -0.055em;
+}
+.landing-template-pulse .public-hero p {
+  margin-inline: auto;
+}
+.landing-template-pulse .public-section {
+  border-top: 2px solid #cf927c;
+}
+.landing-template-pulse .public-ticket {
+  border: 2px solid #9b4b32;
+  border-radius: 22px;
+  box-shadow: 8px 8px 0 #b3d94f;
+}
+.template-thumb-obsidian .builder-template-art {
+  background: linear-gradient(120deg, #090d0b, #324a35);
+  color: #c4ff70;
+}
+.template-thumb-pulse .builder-template-art {
+  background: linear-gradient(120deg, #b32813, #f1783d);
+  color: #d9ff65;
+}
+@media (max-width: 650px) {
+  .landing-template-obsidian .public-hero,
+  .landing-template-pulse .public-hero {
+    min-height: 420px;
+  }
+}

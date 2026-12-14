@@ -1,13 +1,13 @@
 # Implementation status
 
-Updated 13 December 2026
+Updated 14 December 2026
 
 | Area | Status | Evidence / limitation |
 |---|---|---|
 | Marketing site and motion | Creative performance branch | Short, skippable opening, transparent single-layer navigation, shared scroll clock and adaptive three-layer foil sculpture with matched mobile artwork. See [performance measurements](docs/PERFORMANCE_COMPARISON_V3.md). |
 | Authentication and organizations | Local and production auth smoke passed | Hashed passwords, signed sessions, tenant-scoped route checks, and two-organization E2E. Disposable signup, login, and session checks passed against Neon locally and through the live Vercel deployment; test records were removed. Email verification and password reset are absent. |
 | Event creation and timezone | Implemented; locally tested | Event-local dates, IANA timezones, DST-aware handling, CRUD, cancellation, publication and closed-registration paths. |
-| Dashboard and analytics | Command Centre redesign; API query accuracy improved | Dashboard API now separately queries upcoming and completed events by end time, excludes cancelled events from upcoming, reports published and currently-running counts separately, and returns explicit event summary fields. The chart and calendar remain presentation-only; broader event search and workspace views are not yet implemented. |
+| Dashboard and analytics | Command Centre workspace implemented; local browser regression passed | Persistent sidebar, dark/light/system theme, command palette, responsive event gallery, calendar, attendees, organizer settings, five real template previews, organization analytics and actual workspace E2E are implemented. Dashboard status queries separately count published/live events and retain future events after historical entries. The full 21-test Playwright suite, 83 Vitest tests and isolated production smoke passed. Hosted preview verification remains pending. See [workspace design and evidence](docs/WORKSPACE_REDESIGN.md). |
 | Landing page builder | Implemented; locally E2E tested | Differentiated templates, three-panel editor, shared preview/public renderer, structured schedule/speaker/sponsor/FAQ/venue/contact sections, gallery/video, media ownership and publication snapshots. |
 | Dynamic registration form | Implemented; locally E2E tested | Nine field types, required identity roles, historical answer snapshots, text/number/date/checkbox constraints validated in preview, public form and server API. Private participant file upload is omitted. |
 | Tickets, publishing and registration | Implemented; local SQLite verified | Atomic SQLite capacity reservation, idempotency, immutable presentation snapshots, distinct human reference/confirmation/QR/download credentials, neutral cancellation state and glyph-checked Unicode PDF tickets with original-identity attachment fallback. PostgreSQL schema and rate-limit SQL passed smoke checks; final-seat concurrency and full registration behavior on PostgreSQL remain unverified. |

@@ -23,7 +23,10 @@ import EventLandingRenderer, {
 import EventRegistrationFields from "@/components/EventRegistrationFields";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { motionEase, motionTiming } from "@/lib/motion";
-import type { LandingSectionKind, StructuredLandingSection } from "@/lib/landing-sections";
+import type {
+  LandingSectionKind,
+  StructuredLandingSection,
+} from "@/lib/landing-sections";
 import StructuredSectionEditor from "@/components/StructuredSectionEditor";
 import { fieldSchema } from "@/lib/validation";
 import { validateRegistrationField } from "@/lib/registration-validation";
@@ -107,6 +110,16 @@ const templates: Array<{
   name: string;
   description: string;
 }> = [
+  {
+    id: "obsidian",
+    name: "Obsidian",
+    description: "Dark stage, chrome lines, acid lime",
+  },
+  {
+    id: "pulse",
+    name: "Pulse",
+    description: "Electric color, bold festival rhythm",
+  },
   {
     id: "editorial",
     name: "Editorial",
@@ -238,6 +251,7 @@ export default function EventBuilderWorkspace({
   >("canvas");
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const [previewAnswers, setPreviewAnswers] = useState<
     Record<string, string | string[]>
   >({});
@@ -246,8 +260,8 @@ export default function EventBuilderWorkspace({
   const currentField =
     state.form.find((field) => field.id === selectedFieldId) ?? state.form[0];
   const validationPreviewValue = currentField
-    ? previewAnswers[currentField.id] ??
-      (currentField.type === "checkbox" ? [] : "")
+    ? (previewAnswers[currentField.id] ??
+      (currentField.type === "checkbox" ? [] : ""))
     : "";
   const validationPreviewError = currentField
     ? validateRegistrationField(currentField, validationPreviewValue)
@@ -310,7 +324,9 @@ export default function EventBuilderWorkspace({
     )
       errors.push("Choice options must not repeat.");
     if (new Set(state.form.map((field) => field.id)).size !== state.form.length)
-      errors.push("Question IDs must be unique. Reload the builder to repair this form.");
+      errors.push(
+        "Question IDs must be unique. Reload the builder to repair this form.",
+      );
     for (const field of state.form) {
       const parsed = fieldSchema.safeParse(field);
       if (!parsed.success) {
@@ -437,10 +453,14 @@ export default function EventBuilderWorkspace({
       name = `New section ${counter++}`;
     addSection(name);
   }
-  function addStructuredSection(kind: Extract<LandingSectionKind, "gallery" | "video">, baseName: string) {
+  function addStructuredSection(
+    kind: Extract<LandingSectionKind, "gallery" | "video">,
+    baseName: string,
+  ) {
     let name = baseName;
     let counter = 2;
-    while (state.page.sections.includes(name)) name = `${baseName} ${counter++}`;
+    while (state.page.sections.includes(name))
+      name = `${baseName} ${counter++}`;
     changePage({
       sections: [...state.page.sections, name],
       content: { ...state.page.content, [name]: "" },
@@ -458,7 +478,9 @@ export default function EventBuilderWorkspace({
       },
     });
     setSelectedSection(name);
-    setNotice(kind === "gallery" ? "Gallery section added" : "Video section added");
+    setNotice(
+      kind === "gallery" ? "Gallery section added" : "Video section added",
+    );
   }
   function addField(type: BuilderField["type"]) {
     const field: BuilderField = {
@@ -547,10 +569,19 @@ export default function EventBuilderWorkspace({
 
   return (
     <section
-      className="event-builder"
+      id="event-design"
+      className={`event-builder ${expanded ? "ws-builder-expanded" : ""}`}
       aria-label="Landing page and registration form builder"
     >
       <div className="builder-topbar">
+        <button
+          className="button-secondary"
+          type="button"
+          aria-pressed={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Exit focused workspace" : "Expand workspace"}
+        </button>
         <div
           className="builder-mode-switch"
           role="tablist"
@@ -694,60 +725,69 @@ export default function EventBuilderWorkspace({
               </div>
               <div className="builder-section-list" aria-label="Page sections">
                 <AnimatePresence initial={false}>
-                {state.page.sections.map((section, index) => (
-                  <motion.div
-                    key={section}
-                    className={`builder-section-row ${selectedSection === section ? "is-selected" : ""}`}
-                    layout={prefersReducedMotion ? false : "position"}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, x: -10 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-                    draggable
-                    onDragStartCapture={(event) => startDrag(event, index)}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => dropItem(event, index)}
-                    onDragEndCapture={() => setDragIndex(null)}
-                  >
-                    <button
-                      type="button"
-                      className="builder-section-select"
-                      onClick={() => {
-                        setSelectedSection(section);
-                        setMobilePanel("properties");
-                      }}
-                      aria-current={
-                        selectedSection === section ? "true" : undefined
+                  {state.page.sections.map((section, index) => (
+                    <motion.div
+                      key={section}
+                      className={`builder-section-row ${selectedSection === section ? "is-selected" : ""}`}
+                      layout={prefersReducedMotion ? false : "position"}
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0, y: 8 }
                       }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={
+                        prefersReducedMotion
+                          ? undefined
+                          : { opacity: 0, x: -10 }
+                      }
+                      transition={{
+                        duration: prefersReducedMotion ? 0 : 0.22,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      draggable
+                      onDragStartCapture={(event) => startDrag(event, index)}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => dropItem(event, index)}
+                      onDragEndCapture={() => setDragIndex(null)}
                     >
-                      <span className="builder-drag-grip" aria-hidden="true">
-                        ⠿
-                      </span>
-                      <span>
-                        <small>{String(index + 1).padStart(2, "0")}</small>
-                        {section}
-                      </span>
-                    </button>
-                    <span className="builder-row-tools">
                       <button
                         type="button"
-                        aria-label={`Move ${section} up`}
-                        onClick={() => moveItem(index, index - 1)}
-                        disabled={index === 0}
+                        className="builder-section-select"
+                        onClick={() => {
+                          setSelectedSection(section);
+                          setMobilePanel("properties");
+                        }}
+                        aria-current={
+                          selectedSection === section ? "true" : undefined
+                        }
                       >
-                        <ArrowUp size={13} />
+                        <span className="builder-drag-grip" aria-hidden="true">
+                          ⠿
+                        </span>
+                        <span>
+                          <small>{String(index + 1).padStart(2, "0")}</small>
+                          {section}
+                        </span>
                       </button>
-                      <button
-                        type="button"
-                        aria-label={`Move ${section} down`}
-                        onClick={() => moveItem(index, index + 1)}
-                        disabled={index === state.page.sections.length - 1}
-                      >
-                        <ArrowDown size={13} />
-                      </button>
-                    </span>
-                  </motion.div>
-                ))}
+                      <span className="builder-row-tools">
+                        <button
+                          type="button"
+                          aria-label={`Move ${section} up`}
+                          onClick={() => moveItem(index, index - 1)}
+                          disabled={index === 0}
+                        >
+                          <ArrowUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Move ${section} down`}
+                          onClick={() => moveItem(index, index + 1)}
+                          disabled={index === state.page.sections.length - 1}
+                        >
+                          <ArrowDown size={13} />
+                        </button>
+                      </span>
+                    </motion.div>
+                  ))}
                 </AnimatePresence>
                 {!state.page.sections.length && (
                   <p className="builder-empty">
@@ -777,10 +817,20 @@ export default function EventBuilderWorkspace({
                   <button type="button" onClick={addCustomSection}>
                     Custom text section <span>+</span>
                   </button>
-                  <button type="button" onClick={() => addStructuredSection("gallery", "Event gallery")}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      addStructuredSection("gallery", "Event gallery")
+                    }
+                  >
                     Image gallery section <span>+</span>
                   </button>
-                  <button type="button" onClick={() => addStructuredSection("video", "Promotional video")}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      addStructuredSection("video", "Promotional video")
+                    }
+                  >
                     Promotional video section <span>+</span>
                   </button>
                 </div>
@@ -1070,12 +1120,14 @@ export default function EventBuilderWorkspace({
                     key={selectedSection}
                     sectionName={selectedSection}
                     value={state.page.structuredSections?.[selectedSection]}
-                    onChange={(value) => changePage({
-                      structuredSections: {
-                        ...state.page.structuredSections,
-                        [selectedSection]: value,
-                      },
-                    })}
+                    onChange={(value) =>
+                      changePage({
+                        structuredSections: {
+                          ...state.page.structuredSections,
+                          [selectedSection]: value,
+                        },
+                      })
+                    }
                   />
                   <div className="builder-inspector-divider" />
                   <label className="builder-label" htmlFor="page-headline">
@@ -1121,33 +1173,112 @@ export default function EventBuilderWorkspace({
                   </div>
                   <div className="builder-inspector-divider" />
                   <span className="builder-label">Typography</span>
-                  <label className="builder-label" htmlFor="heading-font">Heading font</label>
-                  <select id="heading-font" className="builder-control" value={state.page.headingFont ?? "Playfair Display"} onChange={(event) => changePage({ headingFont: event.target.value })}>
-                    {fontChoices.map((font) => <option key={font} value={font}>{font.replace(" Variable", "")}</option>)}
+                  <label className="builder-label" htmlFor="heading-font">
+                    Heading font
+                  </label>
+                  <select
+                    id="heading-font"
+                    className="builder-control"
+                    value={state.page.headingFont ?? "Playfair Display"}
+                    onChange={(event) =>
+                      changePage({ headingFont: event.target.value })
+                    }
+                  >
+                    {fontChoices.map((font) => (
+                      <option key={font} value={font}>
+                        {font.replace(" Variable", "")}
+                      </option>
+                    ))}
                   </select>
-                  <label className="builder-label" htmlFor="body-font">Body font</label>
-                  <select id="body-font" className="builder-control" value={state.page.bodyFont ?? "Manrope Variable"} onChange={(event) => changePage({ bodyFont: event.target.value })}>
-                    {fontChoices.map((font) => <option key={font} value={font}>{font.replace(" Variable", "")}</option>)}
+                  <label className="builder-label" htmlFor="body-font">
+                    Body font
+                  </label>
+                  <select
+                    id="body-font"
+                    className="builder-control"
+                    value={state.page.bodyFont ?? "Manrope Variable"}
+                    onChange={(event) =>
+                      changePage({ bodyFont: event.target.value })
+                    }
+                  >
+                    {fontChoices.map((font) => (
+                      <option key={font} value={font}>
+                        {font.replace(" Variable", "")}
+                      </option>
+                    ))}
                   </select>
                   <div className="builder-font-weight-grid">
                     <div>
-                      <label className="builder-label" htmlFor="heading-weight">Heading weight</label>
-                      <select id="heading-weight" className="builder-control" value={state.page.headingWeight ?? "500"} onChange={(event) => changePage({ headingWeight: event.target.value })}>
-                        {["400", "500", "600", "700"].map((weight) => <option key={weight} value={weight}>{weight}</option>)}
+                      <label className="builder-label" htmlFor="heading-weight">
+                        Heading weight
+                      </label>
+                      <select
+                        id="heading-weight"
+                        className="builder-control"
+                        value={state.page.headingWeight ?? "500"}
+                        onChange={(event) =>
+                          changePage({ headingWeight: event.target.value })
+                        }
+                      >
+                        {["400", "500", "600", "700"].map((weight) => (
+                          <option key={weight} value={weight}>
+                            {weight}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div>
-                      <label className="builder-label" htmlFor="body-weight">Body weight</label>
-                      <select id="body-weight" className="builder-control" value={state.page.bodyWeight ?? "400"} onChange={(event) => changePage({ bodyWeight: event.target.value })}>
-                        {["400", "500", "600"].map((weight) => <option key={weight} value={weight}>{weight}</option>)}
+                      <label className="builder-label" htmlFor="body-weight">
+                        Body weight
+                      </label>
+                      <select
+                        id="body-weight"
+                        className="builder-control"
+                        value={state.page.bodyWeight ?? "400"}
+                        onChange={(event) =>
+                          changePage({ bodyWeight: event.target.value })
+                        }
+                      >
+                        {["400", "500", "600"].map((weight) => (
+                          <option key={weight} value={weight}>
+                            {weight}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
-                  <div className="builder-font-sample" style={{ fontFamily: `"${state.page.headingFont ?? "Playfair Display"}", Georgia, serif`, fontWeight: state.page.headingWeight ?? "500" }}>
+                  <div
+                    className="builder-font-sample"
+                    style={{
+                      fontFamily: `"${state.page.headingFont ?? "Playfair Display"}", Georgia, serif`,
+                      fontWeight: state.page.headingWeight ?? "500",
+                    }}
+                  >
                     A gathering worth remembering.
-                    <small style={{ fontFamily: `"${state.page.bodyFont ?? "Manrope Variable"}", Arial, sans-serif`, fontWeight: state.page.bodyWeight ?? "400" }}>Live type preview · Headings and body are chosen independently.</small>
+                    <small
+                      style={{
+                        fontFamily: `"${state.page.bodyFont ?? "Manrope Variable"}", Arial, sans-serif`,
+                        fontWeight: state.page.bodyWeight ?? "400",
+                      }}
+                    >
+                      Live type preview · Headings and body are chosen
+                      independently.
+                    </small>
                   </div>
-                  <button type="button" className="builder-quiet-action" onClick={() => changePage({ headingFont: "Playfair Display", bodyFont: "Manrope Variable", headingWeight: "500", bodyWeight: "400" })}>Reset typography</button>
+                  <button
+                    type="button"
+                    className="builder-quiet-action"
+                    onClick={() =>
+                      changePage({
+                        headingFont: "Playfair Display",
+                        bodyFont: "Manrope Variable",
+                        headingWeight: "500",
+                        bodyWeight: "400",
+                      })
+                    }
+                  >
+                    Reset typography
+                  </button>
                   {sectionIndex >= 0 && (
                     <button
                       type="button"
@@ -1228,9 +1359,7 @@ export default function EventBuilderWorkspace({
                       updateField({
                         type,
                         identityRole: role,
-                        options: ["select", "radio", "checkbox"].includes(
-                          type,
-                        )
+                        options: ["select", "radio", "checkbox"].includes(type)
                           ? currentField.options.length
                             ? currentField.options
                             : ["First option", "Second option"]
@@ -1245,8 +1374,10 @@ export default function EventBuilderWorkspace({
                           type === "number" ? currentField.minValue : undefined,
                         maxValue:
                           type === "number" ? currentField.maxValue : undefined,
-                        minDate: type === "date" ? currentField.minDate : undefined,
-                        maxDate: type === "date" ? currentField.maxDate : undefined,
+                        minDate:
+                          type === "date" ? currentField.minDate : undefined,
+                        maxDate:
+                          type === "date" ? currentField.maxDate : undefined,
                         minSelections:
                           type === "checkbox"
                             ? currentField.minSelections
@@ -1337,7 +1468,10 @@ export default function EventBuilderWorkspace({
                   <h4 className="builder-label">Response rules</h4>
                   {["text", "textarea"].includes(currentField.type) && (
                     <div className="builder-rule-grid">
-                      <label className="builder-label" htmlFor="field-min-length">
+                      <label
+                        className="builder-label"
+                        htmlFor="field-min-length"
+                      >
                         Minimum characters
                         <input
                           id="field-min-length"
@@ -1356,7 +1490,10 @@ export default function EventBuilderWorkspace({
                           }
                         />
                       </label>
-                      <label className="builder-label" htmlFor="field-max-length">
+                      <label
+                        className="builder-label"
+                        htmlFor="field-max-length"
+                      >
                         Maximum characters
                         <input
                           id="field-max-length"
@@ -1379,7 +1516,10 @@ export default function EventBuilderWorkspace({
                   )}
                   {currentField.type === "number" && (
                     <div className="builder-rule-grid">
-                      <label className="builder-label" htmlFor="field-min-value">
+                      <label
+                        className="builder-label"
+                        htmlFor="field-min-value"
+                      >
                         Minimum value
                         <input
                           id="field-min-value"
@@ -1396,7 +1536,10 @@ export default function EventBuilderWorkspace({
                           }
                         />
                       </label>
-                      <label className="builder-label" htmlFor="field-max-value">
+                      <label
+                        className="builder-label"
+                        htmlFor="field-max-value"
+                      >
                         Maximum value
                         <input
                           id="field-max-value"
@@ -1425,7 +1568,9 @@ export default function EventBuilderWorkspace({
                           type="date"
                           value={currentField.minDate ?? ""}
                           onChange={(event) =>
-                            updateField({ minDate: event.target.value || undefined })
+                            updateField({
+                              minDate: event.target.value || undefined,
+                            })
                           }
                         />
                       </label>
@@ -1437,7 +1582,9 @@ export default function EventBuilderWorkspace({
                           type="date"
                           value={currentField.maxDate ?? ""}
                           onChange={(event) =>
-                            updateField({ maxDate: event.target.value || undefined })
+                            updateField({
+                              maxDate: event.target.value || undefined,
+                            })
                           }
                         />
                       </label>
@@ -1445,7 +1592,10 @@ export default function EventBuilderWorkspace({
                   )}
                   {currentField.type === "checkbox" && (
                     <div className="builder-rule-grid">
-                      <label className="builder-label" htmlFor="field-min-selections">
+                      <label
+                        className="builder-label"
+                        htmlFor="field-min-selections"
+                      >
                         Minimum selections
                         <input
                           id="field-min-selections"
@@ -1464,7 +1614,10 @@ export default function EventBuilderWorkspace({
                           }
                         />
                       </label>
-                      <label className="builder-label" htmlFor="field-max-selections">
+                      <label
+                        className="builder-label"
+                        htmlFor="field-max-selections"
+                      >
                         Maximum selections
                         <input
                           id="field-max-selections"
@@ -1486,7 +1639,9 @@ export default function EventBuilderWorkspace({
                     </div>
                   )}
                   <div className="builder-validation-preview">
-                    <span className="builder-eyebrow">LIVE VALIDATION PREVIEW</span>
+                    <span className="builder-eyebrow">
+                      LIVE VALIDATION PREVIEW
+                    </span>
                     <EventRegistrationFields
                       fields={[currentField]}
                       values={{ [currentField.id]: validationPreviewValue }}

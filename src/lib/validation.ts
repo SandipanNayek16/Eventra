@@ -269,7 +269,7 @@ export const eventSchema = z
       .regex(/^#[0-9a-fA-F]{6}$/)
       .default("#b8fc68"),
     pageConfig: z.object({
-      template: z.enum(["editorial", "poster", "minimal"]).default("editorial"),
+      template: z.enum(["editorial", "poster", "minimal", "obsidian", "pulse"]).default("editorial"),
       headline: z.string().max(140),
       highlights: z.array(z.string().max(160)).max(8),
       sections: z.array(z.string().max(60)).max(12),

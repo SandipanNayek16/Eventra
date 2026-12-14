@@ -1,0 +1,84 @@
+.recent-activity > div {
+  position: relative;
+  padding-inline-start: 24px;
+}
+.recent-activity > div::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #557940;
+  box-shadow: 0 0 0 4px #7ca35920;
+}
+.recent-activity > div:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: calc(50% + 9px);
+  height: calc(100% - 16px);
+  width: 1px;
+  background: #71876155;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .recent-activity > div {
+    animation: signup-arrival 280ms ease-out 240ms backwards;
+  }
+  .recent-activity > div:nth-child(2) {
+    animation-delay: 290ms;
+  }
+  .recent-activity > div:nth-child(3) {
+    animation-delay: 340ms;
+  }
+  .recent-activity > div:nth-child(n + 4) {
+    animation-delay: 390ms;
+  }
+  .event-row .status {
+    animation: status-settle 280ms ease-out 200ms backwards;
+  }
+  @keyframes signup-arrival {
+    from {
+      opacity: 0;
+      translate: -6px 0;
+    }
+  }
+  @keyframes status-settle {
+    from {
+      opacity: 0;
+      scale: 0.92;
+    }
+  }
+}
+
+.dashboard-listing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dashboard-listing .event-row {
+  flex: 1;
+  min-width: 0;
+}
+.event-art {
+  width: clamp(46px, 7vw, 86px);
+  aspect-ratio: 1.35;
+  overflow: hidden;
+  border-radius: 6px;
+  flex: none;
+}
+.event-art span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: center/cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .event-art span {
+    transition: transform 0.35s ease;
+  }
+  .event-art:is(:hover, :focus-visible) span {
+    transform: scale(1.08);
+  }
+}
