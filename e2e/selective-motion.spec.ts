@@ -24,3 +24,30 @@ test("workspace highlights respect pointer and reduced motion preferences", asyn
   await expect(card.locator(".surface-light")).toBeHidden();
   await expect(card).not.toHaveAttribute("data-light-active", "");
 });
+
+test("dashboard refreshes real activity on focus and ignores another workspace", async ({ page }) => {
+  const signup = await page.request.post("/api/auth/register", { data: {
+    name: "Activity verification", email: `activity-${randomUUID()}@example.test`,
+    phone: "+1 415 555 0100", password: "workspace-test-password-2026",
+  } });
+  expect(signup.status()).toBe(201);
+  const snapshot = await (await page.request.get("/api/dashboard")).json();
+  await page.goto("/dashboard");
+  await expect(page.locator("html")).toHaveAttribute("data-surface-light-ready", "true");
+  await expect(page.getByText("Your activity will appear here when people register.")).toBeVisible();
+  const activity = { id: "test-registration", fullName: "Alex Activity",
+    createdAt: snapshot.asOf, ticket: { name: "General" }, event: { id: "test-event", name: "Test event" } };
+  let otherWorkspace = false;
+  await page.route("**/api/dashboard", (route) => route.fulfill({ json: {
+    ...snapshot, organization: otherWorkspace ? { ...snapshot.organization, id: "other" } : snapshot.organization,
+    recent: [otherWorkspace ? { ...activity, fullName: "Other workspace" } : activity],
+  } }));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByText("Alex Activity")).toBeVisible();
+  otherWorkspace = true;
+  const refreshed = page.waitForResponse("**/api/dashboard");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await refreshed;
+  await expect(page.getByText("Other workspace")).toHaveCount(0);
+  await expect(page.getByText("Alex Activity")).toBeVisible();
+});

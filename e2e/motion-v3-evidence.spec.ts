@@ -4,7 +4,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 
 test("capture V3 motion and responsive workspace evidence", async ({ browser }) => {
   test.skip(process.env.EVENTRA_CAPTURE_V3 !== "1", "Opt-in visual evidence capture.");
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const directory = "docs/motion-v3-evidence/after";
   await mkdir(directory, { recursive: true });
   const context = await browser.newContext({
@@ -22,6 +22,8 @@ test("capture V3 motion and responsive workspace evidence", async ({ browser }) 
   await page.screenshot({ path: directory + "/home.png", caret: "initial" });
   await page.goto("/login");
   await page.screenshot({ path: directory + "/login.png", caret: "initial" });
+  await page.goto("/signup");
+  await page.screenshot({ path: directory + "/signup.png", animations: "disabled", style: "nextjs-portal { display:none!important; }" });
   const response = await page.request.post("/api/auth/register", {
     data: {
       name: "V3 visual studio",
@@ -55,6 +57,7 @@ test("capture V3 motion and responsive workspace evidence", async ({ browser }) 
     data: { ticketId: owned.tickets[0].id, answers: { "full-name": "Alex Morgan", email: "guest@example.test" } },
   });
   expect(registration.status()).toBe(201);
+  const { registration: ticket } = await registration.json();
   for (const route of ["dashboard", "calendar", "templates"]) {
     await page.goto("/" + route);
     await expect(page.locator(".ws-shell")).toBeVisible();
@@ -68,6 +71,23 @@ test("capture V3 motion and responsive workspace evidence", async ({ browser }) 
       await page.getByRole("button", { name: "7D" }).click();
       await expect(page.getByText("Loading registration history…")).not.toBeVisible();
     }
+  }
+  const workflowRoutes = [
+    ["events", "/events", "My events."],
+    ["builder", `/events/${event.id}`, "Shape your event."],
+    ["event-analytics", `/events/${event.id}/analytics`, event.name],
+    ["participants", `/events/${event.id}/participants`, "People coming along."],
+    ["settings", "/organization/settings", "Organization settings."],
+    ["appearance", "/appearance", "Set the atmosphere."],
+    ["public-event", `/event/${event.slug}`, event.name],
+    ["confirmation", `/confirmation/${ticket.confirmationToken}`, "Your place is confirmed."],
+  ];
+  for (const [label, path, heading] of workflowRoutes) {
+    await page.goto(path);
+    await expect(page.locator("main").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeVisible();
+    await page.screenshot({ path: `${directory}/${label}.png`, fullPage: true,
+      animations: "disabled", style: "nextjs-portal { display:none!important; }" });
   }
   await context.close();
   if (video) await copyFile(await video.path(), directory + "/home-workspace.webm");

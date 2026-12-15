@@ -7,6 +7,7 @@ import { Activity, CalendarDays, Globe, Plus, Ticket, Users } from "lucide-react
 import WorkspaceIllustration from "./WorkspaceIllustration";
 import { CapacityGauge, useCreativeMotion } from "@/components/CreativeEffects";
 import { useWorkspacePreferences } from "./preferences";
+import { AnimatePresence, motion as animated } from "motion/react";
 type EventRow = {
   id: string;
   name: string;
@@ -108,6 +109,23 @@ export default function WorkspaceDashboard({ initial, chart }: {
       });
     return () => controller.abort();
   }, [retry]);
+  useEffect(() => {
+    let controller: AbortController | undefined;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      controller?.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      void fetch("/api/dashboard", { signal, cache: "no-store" })
+        .then((response) => response.ok ? response.json() : null)
+        .then((value: DashboardData | null) => {
+          if (value && !signal.aborted && value.organization.id === initial.organization.id) setData(value);
+        })
+        .catch(() => { /* Keep the last successful snapshot on background refresh. */ });
+    };
+    window.addEventListener("focus", refresh);
+    return () => { controller?.abort(); window.removeEventListener("focus", refresh); };
+  }, [initial.organization.id]);
   if (error)
     return (
       <main className="ws-page">
@@ -299,9 +317,12 @@ export default function WorkspaceDashboard({ initial, chart }: {
           </section>
           <section className="dash-panel">
             <h2>Latest sign-ups</h2>
-            {data.recent.length ? (
-              data.recent.map((item) => (
-                <article className="dash-recent-row" key={item.id}>
+            <AnimatePresence initial={false}>
+              {data.recent.map((item) => (
+                <animated.article className="dash-recent-row" key={item.id}
+                  initial={motion && preferences.motion === "full" ? { opacity: 0, y: 6 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: motion && preferences.motion === "full" ? .22 : 0 }}>
                   <span className="dash-person">
                     {item.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
                   </span>
@@ -318,9 +339,10 @@ export default function WorkspaceDashboard({ initial, chart }: {
                     {relativeTime(item.createdAt, data.asOf)}
                   </time>
                   <Link className="ws-activity-action" href={`/events/${item.event.id}/participants`} aria-label={`View registrations for ${item.event.name}`}>↗</Link>
-                </article>
-              ))
-            ) : (
+                </animated.article>
+              ))}
+            </AnimatePresence>
+            {!data.recent.length && (
               <div className="dash-empty">
                 <WorkspaceIllustration kind="people" />
                 Your activity will appear here when people register.

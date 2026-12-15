@@ -52,3 +52,7 @@ See [V7 final release verification](docs/V7_FINAL_RELEASE_VERIFICATION.md), [V6 
 ## Cinematic V4 · 13 December 2026
 
 The homepage starts at Balanced in Auto, adapts to frame pressure and saves graphics preferences locally. A sticky hero and a nine-pose fallback share a reversible 95vh scroll range. Published event HTML and metadata share the public API's publication and cancellation checks. The registration form still refreshes availability on focus and every 30 seconds, and capacity remains transactional. Dashboard banner links use the published snapshot. Production telemetry accepts bounded numeric measurements and fixed categories. No schema or mail provider change.
+
+## Selective motion V3 workflow follow-up
+
+Dashboard activity refreshes on window focus with organization-bound responses. New sign-ups receive a short entrance. Public FAQs retain native disclosure semantics with progressive animation, and organization logo uploads show a drag target. Expanded isolated workflow captures and local verification details are in [Selective motion V3](docs/MOTION_V3.md).

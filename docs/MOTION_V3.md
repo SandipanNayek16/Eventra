@@ -29,3 +29,13 @@ Local production profiling after simplifying the reflection shader recorded a 1,
 The isolated production smoke passed registration, ticket and QR checks with a sandbox SMTP acceptance. This pass did not send live email or verify a deployed Vercel revision.
 
 Lint, TypeScript, 85 unit tests, the production build and 30 browser tests passed. Three opt-in browser tests were skipped in the full run. The V3 evidence capture passed separately.
+
+## Workflow follow-up
+
+The dashboard refreshes its authenticated snapshot when the window regains focus. Only newly mounted sign-ups enter with motion, and a response for a different organization is ignored. Background failures retain the last successful snapshot. No polling or simulated registrations are used.
+
+Public FAQ disclosures now animate their height where supported and retain native keyboard behavior. Organization settings show a drop target while a file is dragged over the logo area. Both use static alternatives when motion is unavailable.
+
+The [expanded captures](motion-v3-evidence/after) include signup, event management, builder, event analytics, participants, organization settings, appearance, public event and confirmation. They use isolated local fixtures. The opt-in capture also records navigation through these pages. Live email delivery and physical-device performance remain outside this local verification.
+
+The follow-up passed lint, type checking, 85 unit tests, the production build, isolated production smoke and 31 browser tests. Three opt-in tests were skipped in the full suite, and the expanded capture passed separately. The latest local profile measured a 1,337 ms loader exit, 1,803 ms cold scene readiness, 487 ms warm readiness, 33.3 ms morph p95 (11 of 190 intervals above 25 ms), and 33.3 ms mobile workspace p95. The morph result exceeded the previous 16.8 ms measurement. This follow-up did not change the hero renderer or shader, and the browser trace does not establish the cause of the difference.

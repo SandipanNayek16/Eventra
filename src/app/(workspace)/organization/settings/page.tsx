@@ -21,6 +21,7 @@ export default function OrganizationSettings() {
   const [saved, setSaved] = useState<Profile | null>(null);
   const upload = useRef<XMLHttpRequest | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [draggingLogo, setDraggingLogo] = useState(false);
   const removeDialog = useRef<HTMLDialogElement>(null);
   const dirty = Boolean(
     profile && saved && JSON.stringify(profile) !== JSON.stringify(saved),
@@ -210,9 +211,17 @@ export default function OrganizationSettings() {
             <form className="form-card organization-settings" onSubmit={save}>
               <div
                 className="organization-logo-row"
-                onDragOver={(event) => event.preventDefault()}
+                data-dragging={draggingLogo || undefined}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (event.dataTransfer.types.includes("Files")) setDraggingLogo(true);
+                }}
+                onDragLeave={(event) => {
+                  if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDraggingLogo(false);
+                }}
                 onDrop={(event) => {
                   event.preventDefault();
+                  setDraggingLogo(false);
                   uploadLogo(event.dataTransfer.files[0]);
                 }}
               >
