@@ -1,5 +1,5 @@
 export const profiles = [
-  { name: "lite", dpr: 0.75, pixels: 320000, points: 72, detail: 0 },
+  { name: "lite", dpr: 0.65, pixels: 180000, points: 72, detail: 0 },
   { name: "balanced", dpr: 1, pixels: 440000, points: 168, detail: 0.4 },
   { name: "high", dpr: 1.35, pixels: 990000, points: 260, detail: 0.8 },
   { name: "ultra", dpr: 2, pixels: 1800000, points: 360, detail: 1 },

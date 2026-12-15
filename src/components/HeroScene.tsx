@@ -93,6 +93,7 @@ export default function HeroScene({
       const lensPoint = new THREE.Vector2(0.5, 0.5);
       const geometry = keep(new THREE.PlaneGeometry(1, 1, 88, 30));
       const lite = keep(new THREE.PlaneGeometry(1, 1, 56, 20));
+      const low = keep(new THREE.PlaneGeometry(1, 1, 36, 14));
       const leaves: THREE.Mesh[] = [];
       const dust = createParticles();
       const particles = new THREE.Points(
@@ -189,7 +190,8 @@ export default function HeroScene({
           camera.updateProjectionMatrix();
         }
         for (const leaf of leaves)
-          leaf.geometry = quality.tier < 2 ? lite : geometry;
+          leaf.geometry =
+            quality.tier === 0 ? low : quality.tier === 1 ? lite : geometry;
         dust.geometry.setDrawRange(0, tier.points);
         uniforms.uDetail.value = tier.detail;
         element.dataset.quality = tier.name;
