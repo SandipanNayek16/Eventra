@@ -5,6 +5,7 @@ import MetricValue from "@/components/MetricValue";
 import type { getWorkspaceDashboard } from "@/lib/workspace-dashboard";
 import { Activity, CalendarDays, Globe, Plus, Ticket, Users } from "lucide-react";
 import WorkspaceIllustration from "./WorkspaceIllustration";
+import { CapacityGauge } from "@/components/CreativeEffects";
 type EventRow = {
   id: string;
   name: string;
@@ -218,12 +219,7 @@ export default function WorkspaceDashboard({ initial, chart }: {
               events.
             </p>
           </div>
-          <div className="ws-capacity-ring" role="meter" aria-label="Organization capacity used"
-            aria-valuemin={0} aria-valuemax={data.metrics.capacity || 1}
-            aria-valuenow={Math.min(data.metrics.capacityUsed, data.metrics.capacity || 1)}
-            style={{ background: `conic-gradient(var(--ws-accent) ${Math.min(100, data.metrics.capacity ? data.metrics.capacityUsed / data.metrics.capacity * 100 : 0)}%, var(--ws-line) 0)` }}>
-            <span>{capacityLabel}%</span>
-          </div>
+          <CapacityGauge used={data.metrics.capacityUsed} capacity={data.metrics.capacity} />
         </section>
         </div>
         <div className="dash-grid dash-grid-bottom">

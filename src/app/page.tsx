@@ -1,4 +1,5 @@
 import GraphicsSettings from "@/components/GraphicsSettings";
+import { PressureHeading } from "@/components/CreativeEffects";
 import Link from "@/components/AppLink";
 import MarketingCursor from "@/components/MarketingCursor";
 import "./marketing.css";
@@ -183,7 +184,10 @@ export default function Home() {
       <section className="event-collection" id="gatherings">
         <div className="event-collection-head" data-reveal="line">
           <span className="section-kicker">03 / ROOMS WORTH WALKING INTO</span>
-          <h2>Different nights.<br /><em>One shared feeling.</em></h2>
+          <div className="collection-titles">
+            <h2>Different nights.</h2>
+            <PressureHeading />
+          </div>
           <p>From the first light on stage to the last question in the room, create a place for people to be there together.</p>
         </div>
         <div className="event-collection-story" data-horizontal-story>

@@ -3,12 +3,14 @@ import Link from "@/components/AppLink";
 import { FormEvent, useState } from "react";
 import { useRouteNavigation } from "@/components/CreativeRouteTransition";
 import EventraMark from "@/components/EventraMark";
-import { motion, useReducedMotion } from "motion/react";
+import { AuthAtmosphere } from "@/components/CreativeEffects";
+import { motion } from "motion/react";
+import { useCreativeMotion } from "@/components/CreativeEffects";
 export default function Signup() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const navigate = useRouteNavigation();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = !useCreativeMotion();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -41,12 +43,8 @@ export default function Signup() {
   }
   return (
     <main className="auth-page">
-      <motion.section
-        className="auth-visual"
-        initial={reduceMotion ? false : { clipPath: "inset(0 100% 0 0)", opacity: 0.7 }}
-        animate={{ clipPath: "inset(0 0% 0 0)", opacity: 1 }}
-        transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.76, 0, 0.24, 1] }}
-      >
+      <section className="auth-visual">
+        <AuthAtmosphere variant="ferrofluid" />
         <Link href="/" className="brand">
           <EventraMark /> eventra
           <span className="lime">.</span>
@@ -57,13 +55,8 @@ export default function Signup() {
           together, better.
         </h2>
         <span className="mono">YOUR EVENT STARTS HERE.</span>
-      </motion.section>
-      <motion.section
-        className="auth-panel"
-        initial={reduceMotion ? false : { opacity: 0, clipPath: "inset(0 0 0 12%)" }}
-        animate={{ opacity: 1, clipPath: "inset(0 0 0 0%)" }}
-        transition={{ duration: reduceMotion ? 0 : 0.48, delay: reduceMotion ? 0 : 0.12, ease: "easeOut" }}
-      >
+      </section>
+      <section className="auth-panel">
         <h1>Make an entrance.</h1>
         <p>Create your free organization workspace.</p>
         <form onSubmit={submit}>
@@ -139,7 +132,7 @@ export default function Signup() {
         <div className="auth-foot">
           Already have an account? <Link href="/login">Sign in</Link>
         </div>
-      </motion.section>
+      </section>
     </main>
   );
 }

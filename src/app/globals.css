@@ -1,5 +1,6 @@
 @import "tailwindcss" source("../");
 @import "@fontsource-variable/space-grotesk/wght.css";
+@import "@fontsource-variable/roboto-flex/standard.css";
 @import "@fontsource-variable/dm-sans/wght.css";
 @import "@fontsource/playfair-display/latin.css";
 :root {
@@ -4143,3 +4144,59 @@ body {
   .dash-welcome{background:linear-gradient(112deg,#dfeeda,#d4e8d4 47%,#c8dfc1);border-color:#b5cdae;box-shadow:0 18px 55px #728b5b22}.dash-welcome p:last-child{color:#4e634f}
   .command-palette{background:#fff;border-color:#c8d9c3;box-shadow:0 30px 100px #43563d33}.command-palette>button:hover{background:#edf5e9}
 }
+/* Creative effects retain the underlying content and native controls. */
+.auth-visual .auth-atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  opacity: .36;
+  pointer-events: none;
+}
+.auth-visual:has(.auth-atmosphere)::after { z-index: -1; }
+.auth-atmosphere .fluid-glass { pointer-events: auto; }
+.auth-atmosphere .ferrofluid-container { opacity: .8; }
+.collection-titles { min-width: 0; }
+.pressure-heading { width: min(100%, 10.5em); height: clamp(43px, 7.3vw, 98px); font-size: clamp(48px, 8.2vw, 110px); }
+.pressure-heading .text-pressure-title {
+  text-transform: none !important;
+  font-style: italic;
+  letter-spacing: -.065em;
+}
+.gallery-view-controls { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.gallery-view-controls button {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: .45rem .85rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.gallery-view-controls button[aria-pressed="true"] { background: #c4ff70; color: #15200e; border-color: #c4ff70; }
+.motion-gallery { height: clamp(280px, 45vw, 480px); overflow: hidden; border-radius: 18px; background: #111713; }
+.motion-gallery-fallback { padding: 1rem; border: 1px solid currentColor; border-radius: 12px; }
+.template-scroll-stack { height: min(65vh, 560px); margin-top: 1rem; border-radius: 18px; }
+.template-scroll-stack .scroll-stack__inner { padding-inline: clamp(1rem, 4%, 3rem); }
+.template-scroll-stack .scroll-stack-card { height: auto; padding: 0; border-radius: 18px; background: transparent; }
+.template-scroll-stack .ws-template { min-height: 0; }
+.capacity-gauge { align-self: center; justify-self: center; }
+.ticket-experience { margin: 1rem 0; }
+.ticket-experience summary { cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
+.ticket-experience-content { display: grid; justify-items: center; gap: 1rem; padding: 1rem 0; }
+.ticket-experience .ticket-lanyard { width: min(100%, 400px); height: 320px; border-radius: 16px; background: #111713; }
+.ticket-experience .tear-ticket__content { font-size: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .auth-visual { animation: auth-art-enter .8s cubic-bezier(.76, 0, .24, 1) both; }
+  .auth-panel { animation: auth-panel-enter .48s ease-out .12s both; }
+  @keyframes auth-art-enter {
+    from { clip-path: inset(0 100% 0 0); opacity: .7; }
+    to { clip-path: inset(0); opacity: 1; }
+  }
+  @keyframes auth-panel-enter {
+    from { clip-path: inset(0 0 0 12%); opacity: 0; }
+    to { clip-path: inset(0); opacity: 1; }
+  }
+}
+html[data-graphics="reduced"] .auth-visual,
+html[data-graphics="reduced"] .auth-panel { animation: none; }

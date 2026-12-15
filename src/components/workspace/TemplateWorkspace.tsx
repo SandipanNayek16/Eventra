@@ -1,0 +1,60 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import Link from "@/components/AppLink";
+import { useCreativeMotion } from "@/components/CreativeEffects";
+
+const ScrollStack = dynamic(() => import("@/components/react-bits/ScrollStack"), { ssr: false });
+const ScrollStackItem = dynamic(() => import("@/components/react-bits/ScrollStack").then((module) => module.ScrollStackItem), { ssr: false });
+
+const templates = [
+  ["obsidian", "Obsidian", "A cinematic dark stage with lime accents for conferences and creative communities."],
+  ["pulse", "Pulse", "Electric coral and oversized typography for music, festivals and live experiences."],
+  ["editorial", "Editorial", "Immersive photography and refined typography for talks, culture and community."],
+  ["poster", "Poster", "An expressive centered composition for festivals, launches and celebrations."],
+  ["minimal", "Minimal", "Quiet spacing and focused content for workshops and professional gatherings."],
+] as const;
+
+function TemplateCard({ template }: { template: typeof templates[number] }) {
+  const [id, name, description] = template;
+  return <article className={`ws-event-card ws-template ws-template-${id}`}>
+    <div className="ws-template-art" aria-hidden="true">
+      <small>EVENTRA / {name.toUpperCase()}</small>
+      <b>Make<br />a moment.</b>
+      <span>YOU’RE INVITED ↗</span>
+    </div>
+    <div>
+      <h2>{name}</h2>
+      <p>{description}</p>
+      <Link href={`/templates/${id}`}>Preview template ↗</Link>
+      <Link className="ws-create" href={`/events/new?template=${id}`}>Use {name}</Link>
+    </div>
+  </article>;
+}
+
+export default function TemplateWorkspace() {
+  const motion = useCreativeMotion();
+  const [stack, setStack] = useState(false);
+  return <main className="ws-page">
+    <header>
+      <p>THE FIRST IMPRESSION</p>
+      <h1>A stage for every story.</h1>
+      <p>Five working page layouts. Choose a starting point and make it yours in the builder.</p>
+    </header>
+    {motion && <div className="gallery-view-controls" aria-label="Template view">
+      <button type="button" aria-pressed={!stack} onClick={() => setStack(false)}>Grid</button>
+      <button type="button" aria-pressed={stack} onClick={() => setStack(true)}>Scroll stack</button>
+    </div>}
+    {motion && stack
+      ? <ScrollStack className="template-scroll-stack" smoothScroll={false} itemDistance={140}
+          itemStackDistance={18} stackPosition={16} holdDistance={60} dimAmount={0.08}>
+          {templates.map((template) => <ScrollStackItem key={template[0]}>
+            <TemplateCard template={template} />
+          </ScrollStackItem>)}
+        </ScrollStack>
+      : <div className="ws-event-grid">
+          {templates.map((template) => <TemplateCard key={template[0]} template={template} />)}
+        </div>}
+  </main>;
+}

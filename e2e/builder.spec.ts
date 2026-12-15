@@ -284,6 +284,16 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await expect(galleryEditor.locator('input[type="text"]').first()).toHaveValue(
     /\/api\/uploads\//,
   );
+  await galleryEditor.getByRole("button", { name: "Add image" }).click();
+  await galleryEditor.getByLabel("Alternative text").last().fill("The second gallery view");
+  await galleryEditor.getByLabel("Upload gallery image").last().setInputFiles({
+    name: "event-gallery-second.png",
+    mimeType: "image/png",
+    buffer: galleryImage,
+  });
+  await expect.poll(async () => galleryEditor.locator("input").evaluateAll(
+    (inputs) => inputs.filter((input) => input instanceof HTMLInputElement && input.value.includes("/api/uploads/")).length,
+  )).toBeGreaterThanOrEqual(2);
   await expect(page.locator(".builder-preview-well")).toContainText(
     "An evening for new ideas.",
   );
@@ -525,7 +535,7 @@ test("page and form builders preserve drafts, history, templates, and shared pre
     page.locator(
       '.public-section[data-section-name="Event gallery"] .event-gallery-item',
     ),
-  ).toHaveCount(1);
+  ).toHaveCount(2);
   await expect(
     page.getByRole("button", {
       name: "Open image 1: Audience gathered in a bright hall",
@@ -543,6 +553,14 @@ test("page and form builders preserve drafts, history, templates, and shared pre
     page.getByRole("dialog", { name: "Event photo gallery" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close gallery" }).click();
+  await page.getByRole("button", { name: "Circular gallery" }).click();
+  await expect(page.locator(".motion-gallery, .motion-gallery-fallback").first()).toBeVisible();
+  await page.getByRole("button", { name: "Open photo 2" }).click();
+  await expect(page.getByRole("dialog", { name: "Event photo gallery" })).toBeVisible();
+  await page.getByRole("button", { name: "Close gallery" }).click();
+  await page.getByRole("button", { name: "Flying posters" }).click();
+  await expect(page.locator(".motion-gallery, .motion-gallery-fallback").first()).toBeVisible();
+  await page.getByRole("button", { name: "Grid", exact: true }).click();
   await page
     .getByRole("button", { name: "Play A short look at the gathering." })
     .click();

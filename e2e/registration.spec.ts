@@ -105,6 +105,10 @@ test("organizer publishes an event and attendees can register", async ({ page })
   await expect(page).toHaveURL(/\/confirmation\/[A-Za-z0-9_-]{43}$/, { timeout: 10000 });
   await expect(page.getByRole("heading", { name: "Your place is confirmed." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your ticket is ready." })).toBeVisible();
+  await expect(page.getByText("Explore the interactive pass")).toBeVisible();
+  await page.getByText("Explore the interactive pass").click();
+  await expect(page.getByText("Decorative preview. Your admission details and download remain above.")).toBeVisible();
+  await page.getByText("Explore the interactive pass").click();
   await page.screenshot({ path: `${output}/ticket-confirmation.png`, fullPage: true, animations: "disabled", style: "nextjs-portal { display:none!important; }" });
   const reference = submittedBody.registration.reference;
   const confirmationToken = submittedBody.registration.confirmationToken;

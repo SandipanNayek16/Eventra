@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { MotionGallery, useCreativeMotion } from "@/components/CreativeEffects";
 
 export type EventGalleryImage = {
   id: string;
@@ -19,9 +20,13 @@ export default function EventGallery({
 }) {
   const entries = images.filter((item) => item.imageUrl);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [view, setView] = useState<"grid" | "circular" | "flying">("grid");
+  const motion = useCreativeMotion();
+  const visibleView = motion ? view : "grid";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const viewControlsRef = useRef<HTMLDivElement>(null);
   const touchStart = useRef<number | null>(null);
 
   useEffect(() => {
@@ -71,11 +76,28 @@ export default function EventGallery({
 
   return (
     <>
-      <div className={`event-gallery event-gallery-${layout}`}>
+      {entries.length > 1 && motion && <div ref={viewControlsRef} className="gallery-view-controls" role="group" aria-label="Gallery view">
+        {(["grid", "circular", "flying"] as const).map((mode) => <button key={mode} type="button"
+          aria-pressed={visibleView === mode} onClick={() => setView(mode)}>
+          {mode === "grid" ? "Grid" : mode === "circular" ? "Circular gallery" : "Flying posters"}
+        </button>)}
+      </div>}
+      {visibleView !== "grid" && <MotionGallery mode={visibleView}
+        items={entries.map((item) => ({ image: item.imageUrl!, alt: item.altText, text: item.caption }))}
+        onSelect={(index) => {
+          triggerRef.current = viewControlsRef.current?.querySelector<HTMLButtonElement>("button[aria-pressed='true']") ?? null;
+          setActiveIndex(index);
+        }} />}
+      {visibleView !== "grid" && <div className="gallery-view-controls gallery-photo-select">
+        {entries.map((item, index) => <button key={item.id} type="button" onClick={(event) => {
+          triggerRef.current = event.currentTarget;
+          setActiveIndex(index);
+        }}>Open photo {index + 1}</button>)}
+      </div>}
+      {visibleView === "grid" && <div className={`event-gallery event-gallery-${layout}`}>
         {entries.map((item, index) => (
           <button
             key={item.id}
-            ref={activeIndex === index ? triggerRef : undefined}
             className="event-gallery-item"
             type="button"
             aria-label={`Open image ${index + 1}${item.altText ? `: ${item.altText}` : ""}`}
@@ -90,7 +112,7 @@ export default function EventGallery({
             {item.caption && <span className="event-gallery-caption">{item.caption}</span>}
           </button>
         ))}
-      </div>
+      </div>}
       {activeIndex !== null && entries[activeIndex] && (
         <dialog
           open

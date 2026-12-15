@@ -1,5 +1,11 @@
 # Implementation status
 
+## Selective creative effects · 15 December 2026
+
+React Bits Fluid Glass and Ferrofluid enhance the authentication artwork, Text Pressure enhances the homepage heading, Scroll Stack offers a template view, and Circular Gallery and Flying Posters offer public gallery views. The dashboard capacity indicator uses Slosh Gauge. Confirmations offer a decorative Lanyard and Tear Ticket preview. Native content and controls remain available with reduced motion or unavailable WebGL.
+
+See [source and integration notes](docs/REACT_BITS_EFFECTS.md) for the pinned upstream revision and limitations.
+
 Dashboard navigation uses the workspace theme during transitions and displays a responsive loading skeleton while dashboard data streams.
 
 ## Command Centre V2 · 15 December 2026

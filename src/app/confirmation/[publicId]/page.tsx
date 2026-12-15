@@ -10,6 +10,7 @@ import {
 import { ticketQrDataUrl } from "@/lib/ticket";
 import { ensureTicketAccessTokens } from "@/lib/ticket-access";
 import TicketActions from "@/components/TicketActions";
+import { TicketExperience } from "@/components/CreativeEffects";
 import EventraMark from "@/components/EventraMark";
 import Image from "next/image";
 
@@ -195,6 +196,7 @@ export default async function Confirmation({
           </div>
           {qrDataUrl && <Image className="ticket-preview-qr" src={qrDataUrl} width={144} height={144} alt="Opaque ticket verification QR code" data-verification-token={verificationToken ?? undefined} unoptimized />}
         </section>
+        {!registration.event.isCancelled && <TicketExperience />}
         <Link
           href={`/event/${presentation.eventSlug}`}
           className="button-secondary"

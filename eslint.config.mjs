@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "coverage/**",
     "work/**",
     "outputs/**",
+    // Pinned upstream React Bits source is maintained separately from app code.
+    "src/components/react-bits/**",
   ]),
 ]);
 
