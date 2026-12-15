@@ -1,5 +1,7 @@
 'use client';
 
+import { reportGraphicsFailure } from "@/lib/creative-motion";
+
 import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes } from 'react';
 import './CircularGallery.css';
 
@@ -440,10 +442,11 @@ const CircularGallery = ({
       depth: false,
       stencil: false
     });
-    if (!container || !canvas || !labelLayer || !caption || !gl) return undefined;
+    if (!container || !canvas || !labelLayer || !caption) return undefined;
+    if (!gl) { reportGraphicsFailure(canvas); return undefined; }
 
     const program = link(gl);
-    if (!program) return undefined;
+    if (!program) { reportGraphicsFailure(canvas); return undefined; }
     const u = program.uniforms;
 
     const vertices: number[] = [];

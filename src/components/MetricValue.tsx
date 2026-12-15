@@ -21,7 +21,7 @@ export default function MetricValue({
   const systemReduced = useReducedMotion();
   const workspacePreferences = useWorkspacePreferences();
   const reducedMotion =
-    systemReduced || workspacePreferences.motion === "reduced";
+    systemReduced || workspacePreferences.motion !== "full";
   const count = useMotionValue(value);
   const rounded = useTransform(count, (current) =>
     Math.round(current).toLocaleString(),

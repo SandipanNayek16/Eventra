@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import Link from "@/components/AppLink";
 import { useCreativeMotion } from "@/components/CreativeEffects";
+import { useWorkspacePreferences } from "./preferences";
 
 const ScrollStack = dynamic(() => import("@/components/react-bits/ScrollStack"), { ssr: false });
 const ScrollStackItem = dynamic(() => import("@/components/react-bits/ScrollStack").then((module) => module.ScrollStackItem), { ssr: false });
@@ -34,7 +35,9 @@ function TemplateCard({ template }: { template: typeof templates[number] }) {
 }
 
 export default function TemplateWorkspace() {
-  const motion = useCreativeMotion();
+  const creativeMotion = useCreativeMotion();
+  const preferences = useWorkspacePreferences();
+  const motion = creativeMotion && preferences.motion === "full";
   const [stack, setStack] = useState(false);
   return <main className="ws-page">
     <header>

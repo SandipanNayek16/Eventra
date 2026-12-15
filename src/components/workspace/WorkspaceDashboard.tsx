@@ -5,7 +5,8 @@ import MetricValue from "@/components/MetricValue";
 import type { getWorkspaceDashboard } from "@/lib/workspace-dashboard";
 import { Activity, CalendarDays, Globe, Plus, Ticket, Users } from "lucide-react";
 import WorkspaceIllustration from "./WorkspaceIllustration";
-import { CapacityGauge } from "@/components/CreativeEffects";
+import { CapacityGauge, useCreativeMotion } from "@/components/CreativeEffects";
+import { useWorkspacePreferences } from "./preferences";
 type EventRow = {
   id: string;
   name: string;
@@ -63,6 +64,14 @@ export default function WorkspaceDashboard({ initial, chart }: {
   const [retry, setRetry] = useState(0);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const welcome = useRef<HTMLElement>(null);
+  const motion = useCreativeMotion();
+  const preferences = useWorkspacePreferences();
+  useEffect(() => {
+    if (!motion || preferences.motion !== "full") {
+      welcome.current?.style.removeProperty("--ticket-x");
+      welcome.current?.style.removeProperty("--ticket-y");
+    }
+  }, [motion, preferences.motion]);
   useEffect(() => {
     const timer = setTimeout(() => setOnboardingDismissed(sessionStorage.getItem(`eventra-onboarding:${initial.organization.id}`) === "hidden"), 0);
     return () => clearTimeout(timer);
@@ -115,7 +124,7 @@ export default function WorkspaceDashboard({ initial, chart }: {
       <main className="dash-content">
         <section className="dash-welcome" ref={welcome}
           onPointerMove={(event) => {
-            if (event.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+            if (event.pointerType !== "mouse" || !motion || preferences.motion !== "full") return;
             const rect = event.currentTarget.getBoundingClientRect();
             welcome.current?.style.setProperty("--ticket-x", `${((event.clientX - rect.left) / rect.width - .5) * 12}px`);
             welcome.current?.style.setProperty("--ticket-y", `${((event.clientY - rect.top) / rect.height - .5) * 8}px`);

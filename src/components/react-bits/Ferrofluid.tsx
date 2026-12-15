@@ -1,5 +1,7 @@
 'use client';
 
+import { reportGraphicsFailure } from "@/lib/creative-motion";
+
 import { useEffect, useRef, type CSSProperties, type HTMLAttributes } from 'react';
 import './Ferrofluid.css';
 
@@ -566,13 +568,14 @@ const Ferrofluid = ({
       depth: false,
       stencil: false
     });
-    if (!container || !canvas || !gl) return undefined;
+    if (!container || !canvas) return undefined;
+    if (!gl) { reportGraphicsFailure(canvas); return undefined; }
 
     const floatTargets = Boolean(gl.getExtension('EXT_color_buffer_float'));
     const sim = link(gl, SIM_FRAGMENT);
     const bounds = link(gl, BOUND_FRAGMENT);
     const render = link(gl, RENDER_FRAGMENT);
-    if (!sim || !bounds || !render) return undefined;
+    if (!sim || !bounds || !render) { reportGraphicsFailure(canvas); return undefined; }
 
     const buffer = gl.createBuffer();
     const vao = gl.createVertexArray();

@@ -1,5 +1,6 @@
 "use client";
 import { report as recordMetric } from "@/lib/metrics";
+import { pageAllowsMotion } from "@/lib/creative-motion";
 
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -114,6 +115,13 @@ function createSurface(
               filter: "saturate(.55)",
             },
             {
+              offset: .55,
+              clipPath: "ellipse(105% 75% at 50% 45%)",
+              transform: "scale(1.025)",
+              opacity: .92,
+              filter: "saturate(.85)",
+            },
+            {
               clipPath: "ellipse(120% 130% at 50% 50%)",
               filter: "saturate(1)",
               transform: "none",
@@ -139,8 +147,9 @@ function createSurface(
                 : (toBounds ?? "translate(44vw,28vh) scale(.15)"),
               opacity: out && card ? 1 : 0,
               borderRadius: card ? "6px" : "46px",
+              clipPath: card ? "inset(0 round 6px)" : "inset(0 round 46px)",
             },
-            { transform: "none", opacity: 1, borderRadius: "0px" },
+            { transform: "none", opacity: 1, borderRadius: "0px", clipPath: "inset(0 round 0px)" },
           ],
           editorial: [
             { clipPath: out ? "inset(0 100% 0 0)" : "inset(0 0 0 100%)" },
@@ -217,7 +226,7 @@ export default function CreativeRouteTransition({
       const node = host.current;
       if (
         !node ||
-        document.documentElement.dataset.graphics === "reduced" ||
+        !pageAllowsMotion() ||
         !Element.prototype.animate ||
         target.pathname === location.pathname ||
         matchMedia("(prefers-reduced-motion: reduce)").matches

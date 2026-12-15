@@ -1,5 +1,7 @@
 'use client';
 
+import { reportGraphicsFailure } from "@/lib/creative-motion";
+
 import React, { useEffect, useRef } from 'react';
 
 import './FlyingPosters.css';
@@ -223,16 +225,17 @@ const FlyingPosters = ({
     const root = rootRef.current;
     const canvas = canvasRef.current;
     const gl = canvas?.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true });
-    if (!root || !canvas || !gl) return undefined;
+    if (!root || !canvas) return undefined;
+    if (!gl) { reportGraphicsFailure(canvas); return undefined; }
 
     const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
     const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
     const program = gl.createProgram();
-    if (!vertex || !fragment || !program) return undefined;
+    if (!vertex || !fragment || !program) { reportGraphicsFailure(canvas); return undefined; }
     gl.attachShader(program, vertex);
     gl.attachShader(program, fragment);
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return undefined;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { reportGraphicsFailure(canvas); return undefined; }
     gl.useProgram(program);
 
     const uniforms: Record<string, WebGLUniformLocation | null> = {};

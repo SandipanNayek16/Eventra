@@ -1,5 +1,7 @@
 'use client';
 
+import { reportGraphicsFailure } from "@/lib/creative-motion";
+
 import React, {
   useEffect,
   useLayoutEffect,
@@ -351,6 +353,7 @@ const SloshGauge: React.FC<SloshGaugeProps> = ({
     };
     const restore = () => {
       water.current = createWater(el);
+      if (!water.current) reportGraphicsFailure(el);
       sync();
     };
     const lost = (event: Event) => {

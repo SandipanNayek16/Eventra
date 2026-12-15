@@ -1,5 +1,7 @@
 'use client';
 
+import { reportGraphicsFailure } from "@/lib/creative-motion";
+
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import './FluidGlass.css';
 
@@ -725,7 +727,7 @@ const FluidGlass = ({
       stencil: false,
       powerPreference: 'high-performance'
     });
-    if (!gl) return;
+    if (!gl) { reportGraphicsFailure(canvas); return; }
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
     const programs = new Map<string, ProgramEntry>();
@@ -755,6 +757,7 @@ const FluidGlass = ({
       if (!gl.getProgramParameter(entry.program, gl.LINK_STATUS)) {
         console.error(gl.getShaderInfoLog(entry.fragment) || gl.getProgramInfoLog(entry.program));
         entry.failed = true;
+        reportGraphicsFailure(canvas);
         return false;
       }
       const uniforms: Uniforms = {};

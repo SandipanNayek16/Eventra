@@ -175,3 +175,76 @@ html[data-graphics="reduced"] :is(.auth-visual h2, .event-gallery-lightbox-media
 @media (forced-colors: active), print {
   .opening-letter { -webkit-text-fill-color: currentColor; background: none; }
 }
+
+/* The opening keeps its existing duration and stagger. */
+.opening-letter {
+  background-size: 220% 100%;
+  animation: lift-letter .44s cubic-bezier(.2,.7,.15,1) both,
+    opening-foil .65s ease-out both;
+}
+@keyframes opening-foil {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+.opening-content svg { filter: drop-shadow(0 0 10px #c4ff7040); }
+
+.creative-graphics-surface { position: relative; }
+.auth-atmosphere > .creative-graphics-surface,
+.motion-gallery > .creative-graphics-surface { width: 100%; height: 100%; }
+.motion-gallery-fallback {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 12px;
+  border: 1px solid var(--ws-line, #779581);
+  border-radius: 14px;
+}
+.motion-gallery-fallback button {
+  flex: 0 0 min(220px, 70vw);
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  scroll-snap-align: start;
+}
+.motion-gallery-fallback img { width: 100%; height: auto; border-radius: 8px; }
+.ws-capacity-liquid { position: relative; width: 92px; height: 100px; display: grid; place-items: center; }
+.ws-capacity-liquid svg { width: 100%; }
+.ws-capacity-liquid span { position: absolute; color: var(--ws-text); font-weight: 700; text-shadow: 0 1px 4px var(--ws-panel); }
+.ticket-preview-foil {
+  width: min(280px, 90%);
+  aspect-ratio: 1.65;
+  display: grid;
+  align-content: space-between;
+  padding: 18px;
+  border: 1px solid #d4e6ca;
+  border-radius: 16px;
+  color: #20342b;
+  background: repeating-linear-gradient(125deg, #ffffff18 0 2px, transparent 2px 7px),
+    linear-gradient(135deg, #e9f8cb, #8aa9ac 32%, #d6c8f5 55%, #c5e98f 75%, #779581);
+  box-shadow: 0 12px 28px #0003;
+}
+
+.ws-shell .ws-welcome-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mask: url("/workspace-ticket.svg") center / contain no-repeat;
+  background: linear-gradient(115deg, transparent 36%, #f4ffe400 42%, #f4ffe47a 49%, transparent 57%);
+  background-size: 240% 100%;
+  background-position: 100% 0;
+  transition: background-position .5s ease;
+}
+.ws-shell .dash-welcome:hover .ws-welcome-art::after { background-position: 0 0; }
+.ws-shell .dash-welcome[data-motion="reduced"] .ws-welcome-art::after { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .opening-letter { animation: none; }
+  .ws-shell .ws-welcome-art::after { display: none; }
+}
+html[data-graphics="reduced"] .ws-welcome-art::after,
+[data-motion="reduced"] .ws-welcome-art::after,
+[data-motion="subtle"] .ws-welcome-art::after { display: none; }
+@media (forced-colors: active), print {
+  .opening-letter { -webkit-text-fill-color: currentColor; background: none; }
+}

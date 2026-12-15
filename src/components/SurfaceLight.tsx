@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { pageAllowsMotion } from "@/lib/creative-motion";
 
 // Pointer lighting adapted from React Bits Spotlight Card. The visual layer is
 // opt-in so existing controls retain their own positioning and hit areas.
@@ -18,7 +19,7 @@ export default function SurfaceLight() {
       active = null;
     }
     function move(event: PointerEvent) {
-      if (!fine.matches || event.pointerType !== "mouse") return;
+      if (!fine.matches || !pageAllowsMotion() || event.pointerType !== "mouse") { clear(); return; }
       const target = event.target instanceof Element
         ? event.target.closest<HTMLElement>("[data-surface-light]") : null;
       if (!target || target.closest('[data-motion="reduced"]') ||
@@ -45,12 +46,16 @@ export default function SurfaceLight() {
     document.addEventListener("pointerout", leave, { passive: true });
     window.addEventListener("blur", clear);
     fine.addEventListener("change", clear);
+    window.addEventListener("eventra:graphics", clear);
+    window.addEventListener("eventra-workspace-preference", clear);
     return () => {
       clear();
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerout", leave);
       window.removeEventListener("blur", clear);
       fine.removeEventListener("change", clear);
+      window.removeEventListener("eventra:graphics", clear);
+      window.removeEventListener("eventra-workspace-preference", clear);
     };
   }, []);
   return null;

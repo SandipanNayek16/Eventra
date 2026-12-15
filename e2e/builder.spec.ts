@@ -557,7 +557,11 @@ test("page and form builders preserve drafts, history, templates, and shared pre
   await expect(page.locator(".motion-gallery, .motion-gallery-fallback").first()).toBeVisible();
   await page.getByRole("button", { name: "Open photo 2" }).click();
   await expect(page.getByRole("dialog", { name: "Event photo gallery" })).toBeVisible();
-  await page.getByRole("button", { name: "Close gallery" }).click();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("dialog", { name: "Event photo gallery" })).toContainText("An evening for new ideas.");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Event photo gallery" })).toHaveCount(0);
   await page.getByRole("button", { name: "Flying posters" }).click();
   await expect(page.locator(".motion-gallery, .motion-gallery-fallback").first()).toBeVisible();
   await page.getByRole("button", { name: "Grid", exact: true }).click();

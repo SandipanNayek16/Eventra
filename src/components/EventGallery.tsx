@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MotionGallery, useCreativeMotion } from "@/components/CreativeEffects";
 
 export type EventGalleryImage = {
@@ -18,19 +18,29 @@ export default function EventGallery({
   images: EventGalleryImage[];
   layout?: "masonry" | "grid" | "filmstrip";
 }) {
-  const entries = images.filter((item) => item.imageUrl);
+  const entries = useMemo(() => images.filter((item) => item.imageUrl?.trim()), [images]);
+  const galleryItems = useMemo(() => entries.map((item) => ({
+    image: item.imageUrl!, alt: item.altText, text: item.caption,
+  })), [entries]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+  const markFailed = (url: string) => setFailedImages((previous) => new Set(previous).add(url));
   const [view, setView] = useState<"grid" | "circular" | "flying">("grid");
   const motion = useCreativeMotion();
-  const visibleView = motion ? view : "grid";
+  const visibleView = motion && !failedImages.size ? view : "grid";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const viewControlsRef = useRef<HTMLDivElement>(null);
   const touchStart = useRef<number | null>(null);
+  const isOpen = activeIndex !== null && !!entries[activeIndex];
+  const selectPhoto = useCallback((index: number) => {
+    triggerRef.current = viewControlsRef.current?.querySelector<HTMLButtonElement>("button[aria-pressed='true']") ?? null;
+    setActiveIndex(index);
+  }, []);
 
   useEffect(() => {
-    if (activeIndex === null) return;
+    if (!isOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
@@ -64,7 +74,7 @@ export default function EventGallery({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [activeIndex, entries.length]);
+  }, [isOpen, entries.length]);
 
   const close = () => {
     setActiveIndex(null);
@@ -76,18 +86,14 @@ export default function EventGallery({
 
   return (
     <>
-      {entries.length > 1 && motion && <div ref={viewControlsRef} className="gallery-view-controls" role="group" aria-label="Gallery view">
+      {entries.length > 1 && motion && !failedImages.size && <div ref={viewControlsRef} className="gallery-view-controls" role="group" aria-label="Gallery view">
         {(["grid", "circular", "flying"] as const).map((mode) => <button key={mode} type="button"
           aria-pressed={visibleView === mode} onClick={() => setView(mode)}>
           {mode === "grid" ? "Grid" : mode === "circular" ? "Circular gallery" : "Flying posters"}
         </button>)}
       </div>}
       {visibleView !== "grid" && <MotionGallery mode={visibleView}
-        items={entries.map((item) => ({ image: item.imageUrl!, alt: item.altText, text: item.caption }))}
-        onSelect={(index) => {
-          triggerRef.current = viewControlsRef.current?.querySelector<HTMLButtonElement>("button[aria-pressed='true']") ?? null;
-          setActiveIndex(index);
-        }} />}
+        items={galleryItems} onSelect={selectPhoto} />}
       {visibleView !== "grid" && <div className="gallery-view-controls gallery-photo-select">
         {entries.map((item, index) => <button key={item.id} type="button" onClick={(event) => {
           triggerRef.current = event.currentTarget;
@@ -107,7 +113,8 @@ export default function EventGallery({
             }}
           >
             <span className="event-gallery-image-wrap">
-              <Image unoptimized loading="lazy" fill sizes="(max-width: 760px) 90vw, 40vw" src={item.imageUrl!} alt={item.altText ?? ""} />
+              {failedImages.has(item.imageUrl!) ? <span>Photo unavailable</span> :
+                <Image unoptimized loading="lazy" fill sizes="(max-width: 760px) 90vw, 40vw" src={item.imageUrl!} alt={item.altText ?? ""} onError={() => markFailed(item.imageUrl!)} />}
             </span>
             {item.caption && <span className="event-gallery-caption">{item.caption}</span>}
           </button>
@@ -135,7 +142,8 @@ export default function EventGallery({
               touchStart.current = null;
             }}
           >
-            <Image key={entries[activeIndex].id} unoptimized fill sizes="100vw" src={entries[activeIndex].imageUrl!} alt={entries[activeIndex].altText ?? "Event photo"} priority />
+            {failedImages.has(entries[activeIndex].imageUrl!) ? <p>Photo unavailable</p> :
+              <Image key={entries[activeIndex].id} unoptimized fill sizes="100vw" src={entries[activeIndex].imageUrl!} alt={entries[activeIndex].altText ?? "Event photo"} priority onError={() => markFailed(entries[activeIndex].imageUrl!)} />}
           </div>
           <div className="event-gallery-lightbox-footer">
             <p>{entries[activeIndex].caption || entries[activeIndex].altText || "Event photograph"}</p>
