@@ -12,6 +12,7 @@ test("workspace highlights respect pointer and reduced motion preferences", asyn
   });
   expect(response.status()).toBe(201);
   await page.goto("/dashboard");
+  await expect(page.locator("html")).toHaveAttribute("data-surface-light-ready", "true");
   const card = page.locator(".ws-kpi-link").first();
   await expect(card).toBeVisible();
   await card.hover();

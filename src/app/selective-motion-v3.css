@@ -1,0 +1,245 @@
+/* Local adaptations of React Bits motion techniques. All decoration is optional. */
+.brand-opening[data-exit] .opening-panel {
+  animation-name: opening-diagonal-exit;
+}
+.opening-panel {
+  background: radial-gradient(ellipse at 65% 25%, #263b29 0, transparent 42%),
+    linear-gradient(#0b0f0c, #141b15 55%, #0b0f0c);
+}
+@keyframes opening-diagonal-exit {
+  from { clip-path: inset(0); }
+  to { clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); }
+}
+
+.ws-welcome-fibers {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 61%;
+  height: 100%;
+  pointer-events: none;
+  opacity: .32;
+  mask-image: linear-gradient(90deg, transparent, #000 28%, #000 78%, transparent);
+  z-index: 0;
+}
+.ws-shell .ws-welcome-art {
+  filter: drop-shadow(0 14px 18px #0003);
+}
+.ws-shell .dash-welcome h1 {
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--ws-accent) 22%, transparent);
+}
+.ws-shell .ws-kpi-link {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.ws-shell .ws-kpi-link:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 3px;
+}
+.ws-ribbon-tooltip {
+  position: absolute;
+  top: 4%;
+  bottom: auto;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ws-chart-tooltip.ws-ribbon-tooltip {
+  animation: none;
+}
+.ws-plot .ws-chart-line { stroke-linejoin: round; stroke-linecap: round; }
+
+/* Preview and photograph treatments retain sharp, readable resting images. */
+.event-gallery-image-wrap { position: relative; overflow: hidden; }
+.event-gallery-image-wrap::after,
+.event-edition::after {
+  pointer-events: none;
+}
+.event-gallery-image-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(#d5f2a9a0 1px, transparent 1.5px);
+  background-size: 5px 5px;
+  opacity: 0;
+}
+.ws-template-art {
+  transform-origin: center;
+  backface-visibility: hidden;
+}
+.public-choice-field input,
+.registration-field-control input[type="checkbox"] {
+  accent-color: #719c48;
+}
+.public-choice-field label:has(input:checked) {
+  color: var(--event-accent, inherit);
+}
+.status-mark { width: 16px; height: 16px; flex: none; vertical-align: middle; }
+.loading-status { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 12px; }
+.builder-save-state .status-mark { margin-right: 4px; }
+.ws-calendar button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--ws-accent);
+}
+.ws-toast { transform-origin: bottom right; }
+.footer-wordmark { position: relative; isolation: isolate; }
+.footer-wordmark::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: #779581;
+  opacity: 0;
+  pointer-events: none;
+}
+.scrub-number { display: flex; align-items: center; gap: 6px; }
+.scrub-number input { min-width: 0; flex: 1; }
+.scrub-handle {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  color: var(--ws-muted, #779581);
+  cursor: ew-resize;
+  user-select: none;
+}
+@media (pointer: coarse) { .scrub-handle { display: none; } }
+.ticket-foil .ticket-preview-qr,
+.ticket-foil .ticket-preview-copy { position: relative; z-index: 3; }
+.ticket-foil::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 28%, #e2f8ff26 43%, #fff5 48%, transparent 58%);
+  background-size: 240% 100%;
+  background-position: 100% 0;
+}
+.route-pixel span:nth-child(3n) { background: #203024; }
+.route-pixel span:nth-child(5n) { background: #283b2a; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-graphics="reduced"]) .brand-opening .opening-content svg {
+    animation: opening-mark-light 650ms ease-out both;
+  }
+  html:not([data-graphics="reduced"]) .brand-opening .opening-note {
+    animation: opening-note-fold 460ms 180ms ease-out both;
+  }
+  html:not([data-graphics="reduced"]) footer .brand:hover .footer-wordmark::after,
+  html:not([data-graphics="reduced"]) footer .brand:focus-visible .footer-wordmark::after {
+    animation: wordmark-echo 450ms ease-out;
+  }
+  .ws-shell[data-motion="full"] .ws-welcome-fibers {
+    animation: fibers-enter 700ms ease-out both;
+  }
+  .ws-shell[data-motion="full"] .dash-welcome .ws-welcome-art {
+    animation: ticket-enter 550ms cubic-bezier(.2,.75,.25,1) backwards;
+  }
+  .ws-shell:not([data-motion="reduced"]) :is(.ws-calendar button, .dash-segment button,
+    .builder-device-switch button, .builder-mode-switch button) {
+    transition: background-color 180ms ease, box-shadow 180ms ease, scale 150ms ease;
+  }
+  .ws-shell:not([data-motion="reduced"]) :is(.dash-segment button,
+    .builder-device-switch button, .builder-mode-switch button):active {
+    scale: .96;
+  }
+  .ws-shell:not([data-motion="reduced"]) .ws-toast {
+    animation: toast-enter 220ms cubic-bezier(.2,.8,.2,1) both;
+  }
+  html:not([data-graphics="reduced"]) .loading-status .status-pending rect,
+  html:not([data-graphics="reduced"]) .ws-shell:not([data-motion="reduced"]) .status-pending rect {
+    animation: status-pulse 700ms ease-in-out infinite alternate;
+  }
+  .public-choice-field label:has(input:checked) input {
+    animation: check-settle 230ms cubic-bezier(.2,.8,.2,1);
+  }
+  .ticket-foil::before { transition: background-position 520ms ease; }
+  .ticket-preview-foil {
+    animation: foil-enter 460ms cubic-bezier(.2,.75,.2,1) both;
+  }
+  @supports (animation-timeline: view()) {
+    .marketing .story-heading h2 em {
+      animation: heading-fold linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+      transform-origin: top;
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ticket-foil:hover::before,
+  .ticket-foil:focus-within::before { background-position: 0 0; }
+  html:not([data-graphics="reduced"]) .ws-shell[data-motion="full"] .ws-kpi-link:hover {
+    border-color: color-mix(in srgb, var(--metric-color) 52%, var(--ws-line));
+    box-shadow: 0 5px 22px color-mix(in srgb, var(--metric-color) 9%, transparent);
+  }
+  html:not([data-graphics="reduced"]) .ws-shell[data-motion="full"] .dash-welcome:hover .ws-welcome-fibers {
+    opacity: .55;
+    transition: opacity 250ms ease;
+  }
+  html:not([data-graphics="reduced"]) .event-gallery-item:hover .event-gallery-image-wrap::after,
+  html:not([data-graphics="reduced"]) .event-gallery-item:focus-visible .event-gallery-image-wrap::after {
+    animation: photo-dots 420ms ease-out both;
+  }
+  .ws-shell[data-motion="full"] .ws-template:hover .ws-template-art {
+    transform: perspective(900px) rotateY(-3deg);
+    transition: transform 240ms ease;
+  }
+  .ws-shell[data-motion="full"] .ws-template .ws-template-art {
+    transition: transform 240ms ease;
+  }
+}
+@keyframes opening-mark-light {
+  0% { filter: drop-shadow(0 0 0 transparent); }
+  55% { filter: drop-shadow(0 0 9px #c4ff7080); }
+  100% { filter: drop-shadow(0 0 2px #c4ff7030); }
+}
+@keyframes opening-note-fold {
+  from { clip-path: inset(0 0 100%); }
+  to { clip-path: inset(0); }
+}
+@keyframes fibers-enter {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: .32; transform: translateX(0); }
+}
+@keyframes ticket-enter {
+  from { opacity: 0; transform: translateY(8px) rotate(-2deg); }
+  to { opacity: 1; transform: translate(var(--ticket-x, 0px), var(--ticket-y, 0px)); }
+}
+@keyframes toast-enter {
+  from { opacity: 0; transform: translateY(6px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes status-pulse { to { opacity: .35; } }
+@keyframes check-settle {
+  45% { transform: scale(1.13); }
+  to { transform: scale(1); }
+}
+@keyframes foil-enter {
+  from { opacity: .65; transform: perspective(700px) rotateX(8deg) translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes heading-fold {
+  from { opacity: .8; transform: perspective(700px) rotateX(12deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes photo-dots {
+  0% { opacity: .45; clip-path: inset(0 100% 0 0); }
+  45% { opacity: .3; clip-path: inset(0); }
+  100% { opacity: 0; clip-path: inset(0 0 0 100%); }
+}
+@keyframes wordmark-echo {
+  from { opacity: .55; transform: translate(0, 0); }
+  to { opacity: 0; transform: translate(3px, 5px); }
+}
+html[data-graphics="reduced"] :is(.ws-welcome-fibers, .ws-welcome-art, .ticket-preview-foil,
+  .opening-content svg, .opening-note),
+.ws-shell[data-motion="reduced"] :is(.ws-welcome-fibers, .ws-welcome-art, .ws-toast) {
+  animation: none;
+  transition: none;
+}
+@media (max-width: 650px) {
+  .ws-welcome-fibers { width: 48%; opacity: .18; }
+  .ws-ribbon-tooltip { position: static; display: block; transform: none; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce), print {
+  .ws-welcome-fibers { opacity: .22; }
+  .ws-ribbon-tooltip { transform: none; }
+}

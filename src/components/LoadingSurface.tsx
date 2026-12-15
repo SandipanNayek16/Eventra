@@ -1,4 +1,5 @@
 import "./loading-surface.css";
+import StatusMark from "./StatusMark";
 
 const labels = {
   dashboard: "Loading your workspace…",
@@ -19,6 +20,7 @@ export default function LoadingSurface({
       aria-busy="true"
     >
       <span className="sr-only">{labels[kind]}</span>
+      <div className="loading-status" aria-hidden="true"><StatusMark /> {labels[kind]}</div>
       {kind === "dashboard" && (
         <div className="loading-welcome" aria-hidden="true"><i/><i/><i/></div>
       )}

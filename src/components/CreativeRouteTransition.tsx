@@ -129,12 +129,12 @@ function createSurface(
             },
           ],
           panels: [
-            { transform: out ? "translateY(101%)" : "translateY(-101%)" },
-            { transform: "none" },
+            { transform: out ? "translateY(101%)" : "translateY(-101%)", clipPath: "polygon(0 0, 100% 8%, 100% 100%, 0 92%)" },
+            { transform: "none", clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%)" },
           ],
           pixel: [
-            { opacity: 0, transform: "scale(.45)" },
-            { opacity: 1, transform: "scale(1)" },
+            { opacity: 0, clipPath: "inset(45% 45% 45% 45%)" },
+            { opacity: 1, clipPath: "inset(0)" },
           ],
           portal: [
             { clipPath: "circle(0 at " + point + ")" },

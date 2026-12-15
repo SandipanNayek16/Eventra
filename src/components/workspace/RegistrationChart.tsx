@@ -1,11 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import WorkspaceIllustration from "./WorkspaceIllustration";
 
 type Trend = { trend: Array<{ date: string; count: number }>; total: number; interval: string; truncated: boolean };
 const formatDay = (value: string) => new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(value + "T00:00:00Z"));
 
 export default function RegistrationChart({ initial }: { initial?: Trend }) {
+  const fillId = useId();
+  const ribbonId = useId();
   const [days, setDays] = useState("30");
   const [interval, setInterval] = useState<"day" | "week" | "month">("day");
   const [from, setFrom] = useState("");
@@ -78,15 +80,24 @@ export default function RegistrationChart({ initial }: { initial?: Trend }) {
               const position = ((e.clientX - rect.left) / rect.width) * 700;
               setPoint(Math.max(0, Math.min(trend.length - 1, Math.round(((position - 48) / 626) * (trend.length - 1)))));
             }} onPointerLeave={() => setPoint(null)}>
-            <defs><linearGradient id="registration-fill" x1="0" y1="0" x2="0" y2="1">
+            <defs><linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
               <stop stopColor="var(--ws-accent)" stopOpacity=".32" /><stop offset="1" stopColor="var(--ws-accent)" stopOpacity=".02" />
+            </linearGradient><linearGradient id={ribbonId}>
+              <stop stopColor="#779581" /><stop offset="1" stopColor="var(--ws-accent)" />
             </linearGradient></defs>
             {Array.from({ length: tickCount + 1 }, (_, index) => Math.round(index * max / tickCount) / max).map((fraction) => <g key={fraction}>
               <line x1="48" x2="674" y1={y(max * fraction)} y2={y(max * fraction)} stroke="var(--ws-line)" strokeDasharray="4 4" />
               <text x="40" y={y(max * fraction) + 4} textAnchor="end">{Math.round(max * fraction)}</text>
             </g>)}
-            {style === "area" && trend.length > 0 && <path d={`${line} L ${x(trend.length - 1)} 174 L 48 174 Z`} fill="url(#registration-fill)" />}
+            {style === "area" && trend.length > 0 && <path d={`${line} L ${x(trend.length - 1)} 174 L 48 174 Z`} fill={`url(#${fillId})`} />}
             <path d={line} pathLength="1" className="ws-chart-line" fill="none" stroke="var(--ws-accent)" strokeWidth="3" />
+            <g aria-hidden="true">
+              {trend.map((entry, i) => {
+                const width = 626 / Math.max(1, trend.length);
+                return <rect key={entry.date} x={48 + i * width} y="181" width={Math.max(.2, width - 1)} height="4"
+                  rx="1" fill={`url(#${ribbonId})`} opacity={.15 + .85 * entry.count / max} />;
+              })}
+            </g>
             {[...new Set([0, Math.round((trend.length - 1) / 3), Math.round((trend.length - 1) * 2 / 3), trend.length - 1])].map((i) =>
               <text key={i} x={x(i)} y="200" textAnchor={i === 0 ? "start" : i === trend.length - 1 ? "end" : "middle"}>{formatDay(trend[i].date)}</text>)}
             {active && point !== null && <g><line x1={x(point)} x2={x(point)} y1="20" y2="174" stroke="var(--ws-accent)" strokeDasharray="3 3" />
@@ -97,7 +108,10 @@ export default function RegistrationChart({ initial }: { initial?: Trend }) {
               onFocus={() => setPoint(0)} onChange={(e) => setPoint(Number(e.target.value))}
               aria-valuetext={active ? `${formatDay(active.date)}: ${active.count} registrations` : undefined} />
           </label>
-          {active && <output className="ws-chart-tooltip">{formatDay(active.date)} · {active.count} registrations</output>}
+          {active && point !== null && <output className="ws-chart-tooltip ws-ribbon-tooltip"
+            style={{ left: `${Math.min(85, Math.max(15, x(point) / 7))}%` }}>
+            {formatDay(active.date)} · {active.count} registrations
+          </output>}
         </div>
         {data.truncated && <p>Display limited to 1,200 periods. Narrow the range for more detail.</p>}
       </>}

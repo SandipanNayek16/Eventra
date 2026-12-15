@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "@/components/AppLink";
 import MetricValue from "@/components/MetricValue";
 import type { getWorkspaceDashboard } from "@/lib/workspace-dashboard";
@@ -48,6 +48,20 @@ function Sparkline({ values }: { values: number[] }) {
   const max = Math.max(...values, 1);
   const points = values.map((value, index) => `${index * 100 / Math.max(1, values.length - 1)},${26 - value / max * 22}`).join(" ");
   return <svg className="ws-sparkline" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
+}
+function WelcomeFibers() {
+  const gradient = useId();
+  return <svg className="ws-welcome-fibers" viewBox="0 0 500 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id={gradient}>
+      <stop stopColor="#779581" stopOpacity="0" />
+      <stop offset=".58" stopColor="#c4ff70" stopOpacity=".65" />
+      <stop offset="1" stopColor="#a8c5ff" stopOpacity=".1" />
+    </linearGradient></defs>
+    <g fill="none" stroke={`url(#${gradient})`} strokeWidth="1">
+      {Array.from({ length: 22 }, (_, i) => <path key={i}
+        d={`M-30 ${35 + i * 9} C120 ${-55 + i * 10}, 205 ${225 + i * 2}, 315 ${115 + i * 3} S450 ${10 + i * 9}, 540 ${i * 11}`} />)}
+    </g>
+  </svg>;
 }
 function relativeTime(value: string, reference: string) {
   const minutes = Math.max(0, Math.floor((Date.parse(reference) - Date.parse(value)) / 60000));
@@ -152,6 +166,7 @@ export default function WorkspaceDashboard({ initial, chart }: {
             </div>
           </div>
           <div className="ws-welcome-art" aria-hidden="true" />
+          <WelcomeFibers />
         </section>
         <section className="dash-kpis">
           {metrics.map(([label, value, Icon, href, caption]) => (

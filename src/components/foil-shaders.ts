@@ -97,7 +97,8 @@ void main(){
   reflection.xy+=uPointer*vec2(.21,.14);
   float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),3.);
   vec3 env=studio(reflection);
-  float sweep=dot(q,vec2(1.,.68))+.44*reflection.x+.3*sin(uTime*.64);
+  // The studio reflection follows the unfolding timeline in both directions.
+  float sweep=dot(q,vec2(1.,.68))+.44*reflection.x+.3*sin(uTime*.64+uProgress*1.4);
   vec3 spectral=.5+.5*cos(6.28*(sweep+vec3(.09,.42,.73)));
   vec3 chrome=env*(.84+.19*spectral)+.5*fresnel;
   vec3 col=chrome;

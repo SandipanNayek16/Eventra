@@ -1,5 +1,9 @@
 # Implementation status
 
+## Selective motion V3
+
+The opening, sculpture reflections, route masks, dashboard artwork, registration chart, builder numeric controls and contextual feedback have been refined. See [V3 integration and verification notes](docs/MOTION_V3.md).
+
 ## Selective creative effects · 15 December 2026
 
 React Bits Fluid Glass and Ferrofluid enhance the authentication artwork, Text Pressure enhances the homepage heading, Scroll Stack offers a template view, and Circular Gallery and Flying Posters offer public gallery views. The dashboard capacity indicator uses Slosh Gauge. Confirmations offer a decorative Lanyard and Tear Ticket preview. Native content and controls remain available with reduced motion or unavailable WebGL.

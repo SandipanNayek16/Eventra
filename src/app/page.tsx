@@ -268,7 +268,7 @@ export default function Home() {
       <footer data-reveal="footer">
         <span className="footer-rule" aria-hidden="true" />
         <Link href="/" className="brand" data-footer-item>
-          <EventraMark /> eventra
+          <EventraMark /> <span className="footer-wordmark" data-text="eventra">eventra</span>
           <span className="lime">.</span>
         </Link>
         <span className="footer-note" data-footer-item>

@@ -44,12 +44,14 @@ export default function SurfaceLight() {
     }
     document.addEventListener("pointermove", move, { passive: true });
     document.addEventListener("pointerout", leave, { passive: true });
+    document.documentElement.dataset.surfaceLightReady = "true";
     window.addEventListener("blur", clear);
     fine.addEventListener("change", clear);
     window.addEventListener("eventra:graphics", clear);
     window.addEventListener("eventra-workspace-preference", clear);
     return () => {
       clear();
+      delete document.documentElement.dataset.surfaceLightReady;
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerout", leave);
       window.removeEventListener("blur", clear);

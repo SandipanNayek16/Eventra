@@ -6,10 +6,44 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 function particles(canvas: HTMLCanvasElement, compact: boolean) {
   const ctx = canvas.getContext("2d");
+  const word = canvas.parentElement?.querySelector<HTMLElement>(".opening-word");
+  if (!ctx || !word) return () => {};
+  const bounds = canvas.getBoundingClientRect();
+  const wordBounds = word.getBoundingClientRect();
+  if (!bounds.width) return () => {};
+  const size = bounds.width;
+  const scale = Math.min(devicePixelRatio, compact ? 1 : 1.5);
+  canvas.width = canvas.height = Math.round(scale * size);
+  const mask = document.createElement("canvas");
+  mask.width = mask.height = Math.round(size);
+  const ink = mask.getContext("2d", { willReadFrequently: true });
+  if (!ink) return () => {};
+  const style = getComputedStyle(word);
+  ink.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  ink.textAlign = "center";
+  ink.textBaseline = "alphabetic";
+  const metrics = ink.measureText("EVENTRA");
+  const centerX = wordBounds.left - bounds.left + wordBounds.width / 2;
+  const centerY = wordBounds.top - bounds.top + wordBounds.height / 2;
+  ink.fillText("EVENTRA", centerX, centerY + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2, wordBounds.width * .92);
+  const pixels = ink.getImageData(0, 0, mask.width, mask.height).data;
+  const candidates: Array<{ x: number; y: number }> = [];
+  const step = compact ? 4 : 5;
+  for (let y = 0; y < mask.height; y += step) {
+    for (let x = 0; x < mask.width; x += step) {
+      if (pixels[(y * mask.width + x) * 4 + 3] > 150) candidates.push({ x, y });
+    }
+  }
+  const stride = Math.max(1, Math.ceil(candidates.length / (compact ? 110 : 300)));
+  const points = candidates.filter((_, index) => index % stride === 0).map((point, index) => ({
+    ...point,
+    dx: Math.cos(index * 2.39996) * size * (.15 + (index % 9) * .025),
+    dy: Math.sin(index * 2.39996) * size * (.15 + (index % 9) * .025),
+  }));
   const sprite = document.createElement("canvas");
   sprite.width = sprite.height = 32;
   const pen = sprite.getContext("2d");
-  if (!ctx || !pen) return () => {};
+  if (!pen) return () => {};
   const glow = pen.createRadialGradient(16, 16, 0, 16, 16, 16);
   glow.addColorStop(0, "#fff");
   glow.addColorStop(0.16, "#d6ff91");
@@ -17,11 +51,7 @@ function particles(canvas: HTMLCanvasElement, compact: boolean) {
   glow.addColorStop(1, "#d6ff9100");
   pen.fillStyle = glow;
   pen.fillRect(0, 0, 32, 32);
-  const size = Math.min(compact ? 320 : 680, innerWidth, innerHeight);
-  const scale = Math.min(devicePixelRatio, compact ? 1 : 1.5);
-  canvas.width = canvas.height = Math.round(scale * size);
   ctx.scale(scale, scale);
-  const count = compact ? 22 : 72;
   const start = performance.now();
   let last = -100,
     frame = 0;
@@ -36,15 +66,14 @@ function particles(canvas: HTMLCanvasElement, compact: boolean) {
     if (now - last < (compact ? 31 : 15)) return;
     last = now;
     ctx.clearRect(0, 0, size, size);
-    ctx.globalAlpha = Math.sin(t * Math.PI);
-    for (let i = 0; i < count; i++) {
-      const angle = 2.4 * i + t * 1.6;
-      const radius = size * (0.1 + (0.18 + (i % 7) * 0.03) * (1 - t) ** 2);
-      const w = 6 + (i % 5) * 2;
+    ctx.globalAlpha = Math.min(1, t * 7) * Math.min(1, (1 - t) * 5);
+    const scatter = (1 - Math.min(1, t / .78)) ** 3;
+    for (const [i, point] of points.entries()) {
+      const w = 3 + (i % 3);
       ctx.drawImage(
         sprite,
-        size / 2 + Math.cos(angle) * radius - w / 2,
-        size / 2 + Math.sin(angle) * radius - w / 2,
+        point.x + point.dx * scatter - w / 2,
+        point.y + point.dy * scatter - w / 2,
         w,
         w,
       );

@@ -28,6 +28,8 @@ import type {
   StructuredLandingSection,
 } from "@/lib/landing-sections";
 import StructuredSectionEditor from "@/components/StructuredSectionEditor";
+import ScrubNumber from "@/components/ScrubNumber";
+import StatusMark from "@/components/StatusMark";
 import { fieldSchema } from "@/lib/validation";
 import { validateRegistrationField } from "@/lib/registration-validation";
 
@@ -615,7 +617,7 @@ export default function EventBuilderWorkspace({
             className={`builder-save-state is-${autosaveStatus}`}
             role="status"
           >
-            <i />{" "}
+            <StatusMark state={autosaveStatus === "saving" ? "pending" : "success"} />{" "}
             {autosaveStatus === "saving"
               ? "Saving local draft…"
               : autosaveStatus === "restored"
@@ -1481,44 +1483,16 @@ export default function EventBuilderWorkspace({
                         htmlFor="field-min-length"
                       >
                         Minimum characters
-                        <input
-                          id="field-min-length"
-                          className="builder-control"
-                          type="number"
-                          min={0}
-                          max={5000}
-                          value={currentField.minLength ?? ""}
-                          onChange={(event) =>
-                            updateField({
-                              minLength:
-                                event.target.value === ""
-                                  ? undefined
-                                  : Number(event.target.value),
-                            })
-                          }
-                        />
+                        <ScrubNumber id="field-min-length" min={0} max={5000}
+                          value={currentField.minLength} onChange={(minLength) => updateField({ minLength })} />
                       </label>
                       <label
                         className="builder-label"
                         htmlFor="field-max-length"
                       >
                         Maximum characters
-                        <input
-                          id="field-max-length"
-                          className="builder-control"
-                          type="number"
-                          min={1}
-                          max={5000}
-                          value={currentField.maxLength ?? ""}
-                          onChange={(event) =>
-                            updateField({
-                              maxLength:
-                                event.target.value === ""
-                                  ? undefined
-                                  : Number(event.target.value),
-                            })
-                          }
-                        />
+                        <ScrubNumber id="field-max-length" min={1} max={5000}
+                          value={currentField.maxLength} onChange={(maxLength) => updateField({ maxLength })} />
                       </label>
                     </div>
                   )}
@@ -1529,40 +1503,16 @@ export default function EventBuilderWorkspace({
                         htmlFor="field-min-value"
                       >
                         Minimum value
-                        <input
-                          id="field-min-value"
-                          className="builder-control"
-                          type="number"
-                          value={currentField.minValue ?? ""}
-                          onChange={(event) =>
-                            updateField({
-                              minValue:
-                                event.target.value === ""
-                                  ? undefined
-                                  : Number(event.target.value),
-                            })
-                          }
-                        />
+                        <ScrubNumber id="field-min-value" value={currentField.minValue}
+                          onChange={(minValue) => updateField({ minValue })} />
                       </label>
                       <label
                         className="builder-label"
                         htmlFor="field-max-value"
                       >
                         Maximum value
-                        <input
-                          id="field-max-value"
-                          className="builder-control"
-                          type="number"
-                          value={currentField.maxValue ?? ""}
-                          onChange={(event) =>
-                            updateField({
-                              maxValue:
-                                event.target.value === ""
-                                  ? undefined
-                                  : Number(event.target.value),
-                            })
-                          }
-                        />
+                        <ScrubNumber id="field-max-value" value={currentField.maxValue}
+                          onChange={(maxValue) => updateField({ maxValue })} />
                       </label>
                     </div>
                   )}
@@ -1605,44 +1555,16 @@ export default function EventBuilderWorkspace({
                         htmlFor="field-min-selections"
                       >
                         Minimum selections
-                        <input
-                          id="field-min-selections"
-                          className="builder-control"
-                          type="number"
-                          min={0}
-                          max={30}
-                          value={currentField.minSelections ?? ""}
-                          onChange={(event) =>
-                            updateField({
-                              minSelections:
-                                event.target.value === ""
-                                  ? undefined
-                                  : Number(event.target.value),
-                            })
-                          }
-                        />
+                        <ScrubNumber id="field-min-selections" min={0} max={30}
+                          value={currentField.minSelections} onChange={(minSelections) => updateField({ minSelections })} />
                       </label>
                       <label
                         className="builder-label"
                         htmlFor="field-max-selections"
                       >
                         Maximum selections
-                        <input
-                          id="field-max-selections"
-                          className="builder-control"
-                          type="number"
-                          min={1}
-                          max={30}
-                          value={currentField.maxSelections ?? ""}
-                          onChange={(event) =>
-                            updateField({
-                              maxSelections:
-                                event.target.value === ""
-                                  ? undefined
-                                  : Number(event.target.value),
-                            })
-                          }
-                        />
+                        <ScrubNumber id="field-max-selections" min={1} max={30}
+                          value={currentField.maxSelections} onChange={(maxSelections) => updateField({ maxSelections })} />
                       </label>
                     </div>
                   )}
