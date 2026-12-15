@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import CreativeRouteTransition from "@/components/CreativeRouteTransition";
+import SurfaceLight from "@/components/SurfaceLight";
+import "./selective-motion.css";
 
 export const metadata: Metadata = {
   title: "Eventra — Experiences Start Here",
@@ -14,6 +16,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
         <Monitoring />
+        <SurfaceLight />
         <CreativeRouteTransition>{children}</CreativeRouteTransition>
       </body>
     </html>

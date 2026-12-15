@@ -113,7 +113,7 @@ export default function EventGallery({
               touchStart.current = null;
             }}
           >
-            <Image unoptimized fill sizes="100vw" src={entries[activeIndex].imageUrl!} alt={entries[activeIndex].altText ?? "Event photo"} priority />
+            <Image key={entries[activeIndex].id} unoptimized fill sizes="100vw" src={entries[activeIndex].imageUrl!} alt={entries[activeIndex].altText ?? "Event photo"} priority />
           </div>
           <div className="event-gallery-lightbox-footer">
             <p>{entries[activeIndex].caption || entries[activeIndex].altText || "Event photograph"}</p>

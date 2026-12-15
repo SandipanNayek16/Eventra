@@ -176,7 +176,8 @@ export default async function Confirmation({
         </p>
         <div className="registration-id">{registration.publicId}</div>
         <p className="help">Keep this registration ID for your records.</p>
-        <section className="confirmation-ticket-preview" aria-labelledby="ticket-heading">
+        <section className="confirmation-ticket-preview ticket-foil" data-surface-light aria-labelledby="ticket-heading">
+          <span className="surface-light" aria-hidden="true" />
           <div className="ticket-preview-copy">
             <span className="mono">EVENTRA / ADMISSION PASS</span>
             <h2 id="ticket-heading">

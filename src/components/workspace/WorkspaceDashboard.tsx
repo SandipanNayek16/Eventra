@@ -145,7 +145,8 @@ export default function WorkspaceDashboard({ initial, chart }: {
         </section>
         <section className="dash-kpis">
           {metrics.map(([label, value, Icon, href, caption]) => (
-            <Link className="dash-kpi ws-kpi-link" href={href} key={label}>
+            <Link className="dash-kpi ws-kpi-link" data-surface-light href={href} key={label}>
+              <span className="surface-light" aria-hidden="true" />
               <div className="dash-kpi-head">
                 {label}
                 <Icon size={19} />

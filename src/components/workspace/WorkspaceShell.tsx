@@ -148,7 +148,7 @@ export default function WorkspaceShell({
           <Link
             key={href}
             href={href}
-            title={collapsed ? label : undefined}
+            data-tooltip={collapsed ? label : undefined}
             aria-label={label}
             aria-current={active ? "page" : undefined}
             onClick={() => mobile.current?.close()}

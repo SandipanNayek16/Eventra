@@ -13,6 +13,7 @@ export default function TicketActions({
   unavailableReason: string | null;
 }) {
   const [copied, setCopied] = useState(false);
+  const [downloadRequested, setDownloadRequested] = useState(false);
   async function copy() {
     try {
       await navigator.clipboard.writeText(reference);
@@ -28,6 +29,7 @@ export default function TicketActions({
         <a
           className="button-primary"
           href={"/api/tickets/download/" + encodeURIComponent(downloadToken)}
+          onClick={() => setDownloadRequested(true)}
         >
           <Download size={15} /> Download ticket
         </a>
@@ -43,7 +45,7 @@ export default function TicketActions({
         {copied ? <Check size={14} /> : <Copy size={14} />}
         {copied ? "Copied" : "Copy reference"}
       </button>
-      <span className="sr-only" role="status" aria-live="polite">{copied ? "Registration reference copied." : ""}</span>
+      <span className="sr-only" role="status" aria-live="polite">{copied ? "Registration reference copied." : downloadRequested ? "Ticket download requested." : ""}</span>
       {unavailableReason && (
         <p className="help" role="status">
           Ticket download is unavailable: {unavailableReason}

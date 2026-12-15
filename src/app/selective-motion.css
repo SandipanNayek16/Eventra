@@ -1,0 +1,177 @@
+/* Spotlight and clipped shine techniques adapted from React Bits.
+   See docs/licenses/react-bits.txt for the upstream notice. */
+[data-surface-light] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.surface-light {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(240px circle at var(--light-x, 50%) var(--light-y, 50%),
+    color-mix(in srgb, var(--metric-color, #c4ff70) 13%, transparent), transparent 72%);
+  transition: opacity 180ms ease;
+}
+[data-light-active] > .surface-light { opacity: 1; }
+.ws-event-card > .surface-light {
+  background: radial-gradient(280px circle at var(--light-x, 50%) var(--light-y, 50%),
+    #c4ff701c, transparent 72%);
+}
+.ticket-foil > .surface-light {
+  background: radial-gradient(220px ellipse at var(--light-x, 50%) var(--light-y, 50%),
+    #ffffff65, #a6c3ef24 40%, transparent 75%);
+}
+
+/* Shiny Text uses a clipped gradient. Preserve the loader's existing timeline. */
+.opening-letter {
+  background: linear-gradient(155deg, #f2f6e9 8%, #b6d89b 38%, #f6ffe9 51%, #81a369 77%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero-line-inner em {
+  text-shadow: 0 0 28px #c4ff7022;
+}
+
+/* Specular highlights stay inside the control and never change its hit area. */
+.auth-panel .button-primary,
+.builder-topbar .button-primary,
+.public-form .button-primary,
+.ticket-actions .button-primary {
+  background-image: linear-gradient(115deg, transparent 36%, #ffffff00 43%, #ffffff45 50%, #ffffff00 57%, transparent 64%);
+  background-size: 240% 100%;
+  background-position: 100% 0;
+  transition: background-position 340ms ease, opacity 160ms ease;
+}
+.auth-panel .button-primary:hover,
+.builder-topbar .button-primary:hover,
+.public-form .button-primary:hover,
+.ticket-actions .button-primary:hover { background-position: 0 0; }
+.auth-panel .button-primary[aria-busy="true"] { opacity: .72; cursor: progress; }
+.auth-visual h2 { animation: auth-heading-reveal 540ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes auth-heading-reveal {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+
+/* Compact controls retain native semantics and focus behavior. */
+.dash-segment button,
+.builder-device-switch button,
+.builder-mode-switch button,
+.ws-filters button,
+.builder-section-row,
+.ws-sidebar nav a svg {
+  transition: color 160ms ease, background-color 160ms ease, transform 180ms cubic-bezier(.2,.75,.25,1);
+}
+.dash-segment button:active,
+.builder-device-switch button:active,
+.builder-mode-switch button:active { transform: scale(.96); }
+.ws-sidebar nav a:hover svg { transform: translateX(2px); }
+.ws-collapsed .ws-sidebar nav a[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  translate: -4px -50%;
+  padding: 6px 9px;
+  border: 1px solid var(--ws-line);
+  border-radius: 6px;
+  background: var(--ws-panel);
+  color: var(--ws-text);
+  white-space: nowrap;
+  font-size: 12px;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 5;
+  transition: opacity 140ms ease, translate 140ms ease;
+}
+.ws-collapsed .ws-sidebar nav a:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  translate: 0 -50%;
+}
+.builder-section-row.is-selected,
+.builder-field-preview.is-selected {
+  outline: 1px solid color-mix(in srgb, var(--ws-accent, #c4ff70) 38%, transparent);
+  outline-offset: -1px;
+}
+.builder-save-state.is-saved { animation: save-feedback 260ms ease-out; }
+@keyframes save-feedback {
+  from { transform: translateY(3px); opacity: .65; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.ws-chart-tooltip { animation: chart-feedback 140ms ease-out; }
+@keyframes chart-feedback {
+  from { transform: translateY(3px); opacity: .65; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.event-gallery-lightbox-media img {
+  animation: gallery-image-in 220ms ease-out both;
+}
+@keyframes gallery-image-in {
+  from { opacity: .65; scale: .985; }
+  to { opacity: 1; scale: 1; }
+}
+
+/* Template-specific scroll entrances remain visible without timeline support. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-template-editorial .public-section,
+    .landing-template-minimal .public-section {
+      animation: section-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+    .landing-template-poster .public-section,
+    .landing-template-pulse .public-section {
+      animation: section-mask linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 32%;
+    }
+    .landing-template-obsidian .public-section {
+      animation: section-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+@keyframes section-rise {
+  from { opacity: .8; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes section-mask {
+  from { clip-path: inset(0 0 8% 0); opacity: .9; }
+  to { clip-path: inset(0); opacity: 1; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .event-edition:hover .event-edition-title { text-shadow: 0 0 24px #ffffff35; }
+}
+@media (prefers-reduced-motion: reduce), print {
+  .surface-light { display: none !important; }
+  .auth-visual h2, .builder-save-state.is-saved, .ws-chart-tooltip { animation: none; }
+  .event-gallery-lightbox-media img { animation: none; }
+  .ws-collapsed .ws-sidebar nav a[data-tooltip]::after,
+  .auth-panel .button-primary, .builder-topbar .button-primary,
+  .public-form .button-primary, .ticket-actions .button-primary { transition: none; }
+  .dash-segment button:active, .builder-device-switch button:active,
+  .builder-mode-switch button:active, .ws-sidebar nav a:hover svg { transform: none; }
+}
+[data-motion="reduced"] .surface-light,
+html[data-graphics="reduced"] .surface-light { display: none !important; }
+html[data-graphics="reduced"] :is(.auth-visual h2, .event-gallery-lightbox-media img,
+  .public-section, .builder-save-state.is-saved, .ws-chart-tooltip) { animation: none; }
+[data-motion="reduced"] :is(.dash-segment button, .builder-device-switch button,
+  .builder-mode-switch button, .builder-section-row, .ws-sidebar nav a svg) {
+  transition: none;
+  transform: none;
+}
+@media print {
+  .confirmation-ticket-preview.ticket-foil { position: absolute; overflow: visible; isolation: auto; }
+}
+@media (forced-colors: active), print {
+  .opening-letter { -webkit-text-fill-color: currentColor; background: none; }
+}

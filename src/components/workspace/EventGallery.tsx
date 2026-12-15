@@ -185,8 +185,10 @@ export default function EventGallery({
             layout={preferences.motion !== "reduced"}
             transition={{ type: "spring", stiffness: 380, damping: 35 }}
             className="ws-event-card"
+            data-surface-light
             key={event.id}
           >
+            <span className="surface-light" aria-hidden="true" />
             <div
               className="ws-event-cover"
               data-card-art
