@@ -54,11 +54,17 @@ export default function WorkspaceShell({
   const [motionPreference, setMotionPreference] = useState(initialMotion);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [query, setQuery] = useState("");
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [results, setResults] = useState<EventResult[]>([]);
   const [searchError, setSearchError] = useState("");
   const [notice, setNotice] = useState("");
   const palette = useRef<HTMLDialogElement>(null);
   const mobile = useRef<HTMLDialogElement>(null);
+  function openPalette() {
+    if (!palette.current?.open) palette.current?.showModal();
+    setPaletteOpen(true);
+    palette.current?.querySelector("input")?.focus();
+  }
   useEffect(() => {
     const preferences = (event: Event) => {
       const detail = (
@@ -93,7 +99,8 @@ export default function WorkspaceShell({
     const key = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        palette.current?.showModal();
+        if (!palette.current?.open) palette.current?.showModal();
+        setPaletteOpen(true);
         palette.current?.querySelector("input")?.focus();
       }
     };
@@ -101,6 +108,7 @@ export default function WorkspaceShell({
     return () => window.removeEventListener("keydown", key);
   }, []);
   useEffect(() => {
+    if (!paletteOpen) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       void fetch(
@@ -112,8 +120,10 @@ export default function WorkspaceShell({
           return response.json();
         })
         .then((data) => {
-          setResults(data.events);
-          setSearchError("");
+          if (!controller.signal.aborted) {
+            setResults(data.events);
+            setSearchError("");
+          }
         })
         .catch(() => {
           if (!controller.signal.aborted)
@@ -124,7 +134,7 @@ export default function WorkspaceShell({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, paletteOpen]);
   const remember = (key: string, value: string) => {
     document.cookie = `${key}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
   };
@@ -226,16 +236,13 @@ export default function WorkspaceShell({
               >
                 <Menu size={20} />
               </button>
-              <span>
-                {destinations.find((item) => item.href === pathname)?.label ??
-                  "Event workspace"}
+              <span className="ws-breadcrumb">
+                {pathname.startsWith("/events/") ? <><Link href="/events">My events</Link> / {pathname.endsWith("/analytics") ? "Analytics" : pathname.endsWith("/participants") ? "Participants" : pathname.endsWith("/new") ? "Create event" : "Event workspace"}</> :
+                  destinations.find((item) => item.href === pathname)?.label ?? "Workspace"}
               </span>
               <button
                 aria-label="Search workspace"
-                onClick={() => {
-                  palette.current?.showModal();
-                  palette.current?.querySelector("input")?.focus();
-                }}
+                onClick={openPalette}
               >
                 <Search size={17} />
                 <span>Search</span>
@@ -301,6 +308,7 @@ export default function WorkspaceShell({
             ref={palette}
             className="ws-palette"
             aria-label="Command palette"
+            onClose={() => { setPaletteOpen(false); setQuery(""); setResults([]); setSearchError(""); }}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 const items = Array.from(
@@ -326,7 +334,7 @@ export default function WorkspaceShell({
               Search your workspace
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => { setResults([]); setSearchError(""); setQuery(event.target.value); }}
                 placeholder="Search events or pages…"
               />
             </label>

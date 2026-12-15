@@ -919,6 +919,8 @@ export default function EventEditor({
                   formConfig={d.formConfig}
                   themeColor={d.themeColor}
                   autosaveStatus={draftStatus}
+                  saving={busy || statusBusy}
+                  onPublish={eventId && !eventStatus.cancelled ? () => void status({ published: true }) : undefined}
                   previewHref={
                     eventId ? `/events/${eventId}/preview` : undefined
                   }

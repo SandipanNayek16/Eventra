@@ -118,6 +118,15 @@ test("workspace data, tenant boundaries, persistent shell and responsive interac
   expect(dashboard.metrics.activeEvents).toBe(0);
   expect(dashboard.metrics.registrations).toBe(1);
   expect(dashboard.recent[0]).not.toHaveProperty("confirmationToken");
+  const draftChange = await page.request.patch(`/api/events/${event.id}`, {
+    data: { ...payload(`Unpublished edit ${suffix}`, -5), expectedRevision: editable.revision,
+      tickets: editable.tickets.map(({ id, name, capacity }: { id: string; name: string; capacity: number }) => ({ id, name, capacity })) },
+  });
+  expect(draftChange.status()).toBe(200);
+  const publishedSearch = await (await page.request.get(`/api/workspace/events?q=${encodeURIComponent(`future gathering ${suffix}`.toUpperCase())}&status=upcoming`)).json();
+  expect(publishedSearch.events.map((item: { id: string }) => item.id)).toContain(event.id);
+  const draftSearch = await (await page.request.get(`/api/workspace/events?q=${encodeURIComponent(`Unpublished edit ${suffix}`)}`)).json();
+  expect(draftSearch.events).toHaveLength(0);
   const liveResponse = await page.request.post("/api/events", {
     data: payload(`Live Gathering ${suffix}`, -0.01),
   });

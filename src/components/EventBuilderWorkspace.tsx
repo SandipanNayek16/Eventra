@@ -79,6 +79,8 @@ type Props = {
   previewHref?: string;
   autosaveStatus: "saving" | "saved" | "restored";
   onValidationChange: (errors: string[]) => void;
+  onPublish?: () => void;
+  saving?: boolean;
 };
 
 const sections = [
@@ -230,6 +232,8 @@ export default function EventBuilderWorkspace({
   previewHref,
   autosaveStatus,
   onValidationChange,
+  onPublish,
+  saving = false,
 }: Props) {
   const [state, setState] = useState<BuilderState>(() =>
     reduced(pageConfig, formConfig),
@@ -682,6 +686,10 @@ export default function EventBuilderWorkspace({
               <span>Open preview</span>
             </a>
           )}
+          <button type="submit" className="button-secondary" disabled={saving || validation.length > 0}>
+            {saving ? "Saving…" : "Save draft"}
+          </button>
+          {onPublish && <button type="button" className="button-primary" disabled={saving || validation.length > 0} onClick={onPublish}>Publish</button>}
           {validation.length > 0 && (
             <span className="builder-warning-count" role="status">
               {validation.length} {validation.length === 1 ? "item" : "items"}{" "}

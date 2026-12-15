@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrganization } from "@/lib/session";
-import { db } from "@/lib/db";
+import { db, usesPostgres } from "@/lib/db";
 const schema = z.object({
   q: z.string().max(160).default(""),
   page: z.coerce.number().int().min(1).max(10000).default(1),
@@ -18,13 +18,16 @@ export async function GET(request: Request) {
       { error: "Invalid attendee search." },
       { status: 400 },
     );
-  const { q, page } = parsed.data;
+  const { page } = parsed.data;
+  const q = parsed.data.q.trim();
+  const search = { contains: q, ...(usesPostgres ? { mode: "insensitive" as const } : {}) };
   const where = {
     event: { organizationId: organization.id },
     OR: [
-      { fullName: { contains: q } },
-      { email: { contains: q } },
-      { event: { name: { contains: q } } },
+      { fullName: search },
+      { email: search },
+      { phone: search },
+      { event: { name: search } },
     ],
   };
   const [total, attendees] = await Promise.all([

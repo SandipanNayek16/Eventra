@@ -358,6 +358,55 @@ export async function profile({
       await page.getByRole("button", { name: mode + " viewport" }).click();
     return page.evaluate(summary);
   });
+  async function sampleAction(name, action) {
+    await trace(page, output, name, async () => {
+      await page.evaluate(() => { window.perfSample.frames = []; window.perfSample.long = []; });
+      const start = Date.now();
+      await action();
+      await page.waitForTimeout(500);
+      return { elapsedMs: Date.now() - start, ...await page.evaluate(summary) };
+    });
+  }
+  await sampleAction("workspace-dashboard", async () => {
+    await page.goto(origin + "/dashboard", { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "Make it a moment." }).waitFor();
+  });
+  await sampleAction("workspace-palette", async () => {
+    await page.keyboard.press("Control+k");
+    await page.getByPlaceholder("Search events or pages…").fill("Test");
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Escape");
+  });
+  await sampleAction("workspace-chart", async () => {
+    await page.getByRole("button", { name: "7D", exact: true }).click();
+    await page.waitForTimeout(350);
+  });
+  await sampleAction("workspace-calendar", async () => {
+    await page.goto(origin + "/calendar");
+    await page.getByRole("button", { name: "Next month" }).click();
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+    await page.getByRole("button", { name: "Next week" }).click();
+  });
+  await sampleAction("workspace-builder", async () => {
+    await page.goto(origin + "/events/" + eventId);
+    await page.getByRole("tab", { name: "Page design" }).click();
+    await page.getByRole("button", { name: "Mobile viewport" }).click();
+    await page.getByRole("button", { name: "Desktop viewport" }).click();
+  });
+  const mobileContext = await browser.newContext({
+    viewport: { width: 390, height: 844 }, storageState: await context.storageState(),
+  });
+  const mobilePage = await mobileContext.newPage();
+  await mobilePage.addInitScript(measure);
+  await trace(mobilePage, output, "workspace-mobile", async () => {
+    await mobilePage.goto(origin + "/dashboard");
+    await mobilePage.getByRole("heading", { name: "Make it a moment." }).waitFor();
+    await mobilePage.getByRole("button", { name: "Open workspace menu" }).click();
+    await mobilePage.getByRole("button", { name: "Close workspace menu" }).click();
+    await mobilePage.waitForTimeout(500);
+    return mobilePage.evaluate(summary);
+  });
+  await mobileContext.close();
   await context.close();
   await page.video().saveAs(output + "/workspace.webm");
   await page.video().delete();

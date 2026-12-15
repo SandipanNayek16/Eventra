@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "@/components/AppLink";
-import { Ticket } from "lucide-react";
+import WorkspaceIllustration from "./WorkspaceIllustration";
+import EventPoster from "./EventPoster";
 import { motion } from "motion/react";
 import { useWorkspacePreferences } from "./preferences";
 type Event = {
@@ -22,12 +23,14 @@ type Event = {
 };
 export default function EventGallery({
   calendar = false,
+  initialStatus,
 }: {
   calendar?: boolean;
+  initialStatus?: string;
 }) {
   const [events, setEvents] = useState<Event[]>([]);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useState(initialStatus && ["draft", "published", "upcoming", "completed", "cancelled", "closed", "live"].includes(initialStatus) ? initialStatus : "all");
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
@@ -100,6 +103,7 @@ export default function EventGallery({
             "draft",
             "published",
             "upcoming",
+            "live",
             "completed",
             "cancelled",
             "closed",
@@ -146,7 +150,7 @@ export default function EventGallery({
       {loading && <p role="status">Loading events…</p>}
       {!loading && !error && !events.length && (
         <div className="ws-empty">
-          <Ticket size={44} />
+          <WorkspaceIllustration kind={query || category ? "search" : "calendar"} />
           <h2>
             {query || category || status !== "all"
               ? "No matching events."
@@ -192,7 +196,7 @@ export default function EventGallery({
                   : undefined
               }
             >
-              <Ticket aria-hidden="true" />
+              {event.bannerUrl ? null : <EventPoster id={event.id} category={event.category} name={event.name} />}
             </div>
             <div>
               <small>

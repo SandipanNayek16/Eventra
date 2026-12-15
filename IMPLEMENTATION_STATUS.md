@@ -1,5 +1,9 @@
 # Implementation status
 
+## Command Centre V2 · 15 December 2026
+
+Workspace schedule queries, database-level analytics, initial server rendering, calendar navigation, visual components and builder controls have been refined. See [V2 verification and evidence](docs/WORKSPACE_REDESIGN_V2.md) for results and limitations.
+
 Updated 14 December 2026
 
 | Area | Status | Evidence / limitation |

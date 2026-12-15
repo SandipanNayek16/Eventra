@@ -1,0 +1,324 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Link from "@/components/AppLink";
+import MetricValue from "@/components/MetricValue";
+import type { getWorkspaceDashboard } from "@/lib/workspace-dashboard";
+import { Activity, CalendarDays, Globe, Plus, Ticket, Users } from "lucide-react";
+import WorkspaceIllustration from "./WorkspaceIllustration";
+type EventRow = {
+  id: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  registrationAvailability: string;
+  isPublished: boolean;
+  isClosed: boolean;
+  isCancelled: boolean;
+  publicBanner?: string | null;
+  _count: { registrations: number };
+};
+type DashboardData = {
+  asOf: string;
+  trends: { created: number[]; registrations: number[] };
+  metrics: {
+    totalEvents: number;
+    publishedEvents: number;
+    drafts: number;
+    activeEvents: number;
+    liveName: string | null;
+    registrations: number;
+    capacity: number;
+    capacityUsed: number;
+  };
+  organization: { id: string; name: string; profileComplete: boolean };
+  upcoming: EventRow[];
+  past: EventRow[];
+  recent: Array<{
+    id: string;
+    fullName: string;
+    createdAt: string;
+    ticket: { name: string };
+    event: { id: string; name: string };
+  }>;
+};
+function Sparkline({ values }: { values: number[] }) {
+  const max = Math.max(...values, 1);
+  const points = values.map((value, index) => `${index * 100 / Math.max(1, values.length - 1)},${26 - value / max * 22}`).join(" ");
+  return <svg className="ws-sparkline" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
+}
+function relativeTime(value: string, reference: string) {
+  const minutes = Math.max(0, Math.floor((Date.parse(reference) - Date.parse(value)) / 60000));
+  if (minutes < 1) return "Just now";
+  const [amount, unit] = minutes < 60 ? [minutes, "minute"] as const : minutes < 1440 ? [Math.floor(minutes / 60), "hour"] as const : [Math.floor(minutes / 1440), "day"] as const;
+  return new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(-amount, unit);
+}
+export default function WorkspaceDashboard({ initial, chart }: {
+  initial: Awaited<ReturnType<typeof getWorkspaceDashboard>>;
+  chart: React.ReactNode;
+}) {
+  const [data, setData] = useState<DashboardData>(initial);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const welcome = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setOnboardingDismissed(sessionStorage.getItem(`eventra-onboarding:${initial.organization.id}`) === "hidden"), 0);
+    return () => clearTimeout(timer);
+  }, [initial.organization.id]);
+  useEffect(() => {
+    if (!retry) return;
+    const controller = new AbortController();
+    void fetch("/api/dashboard", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok)
+          throw new Error("Your workspace could not be loaded.");
+        return response.json();
+      })
+      .then((value) => {
+        setData(value);
+        setError("");
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted) setError(reason.message);
+      });
+    return () => controller.abort();
+  }, [retry]);
+  if (error)
+    return (
+      <main className="ws-page">
+        <p role="alert">{error}</p>
+        <button
+          onClick={() => {
+            setError("");
+            setRetry(retry + 1);
+          }}
+        >
+          Try again
+        </button>
+      </main>
+    );
+  const currentWeek = data.trends.registrations.slice(7).reduce((a, b) => a + b, 0);
+  const previousWeek = data.trends.registrations.slice(0, 7).reduce((a, b) => a + b, 0);
+  const difference = currentWeek - previousWeek;
+  const capacityPercent = data.metrics.capacity ? data.metrics.capacityUsed / data.metrics.capacity * 100 : 0;
+  const capacityLabel = Number(capacityPercent.toFixed(1)).toLocaleString("en");
+  const metrics = [
+    ["Total events", data.metrics.totalEvents, CalendarDays, "/events", "Created in the last 14 days"],
+    ["Published events", data.metrics.publishedEvents, Globe, "/events?status=published", `${data.metrics.drafts} drafts · ${data.metrics.publishedEvents} published`],
+    ["Live right now", data.metrics.activeEvents, Activity, "/events?status=live", data.metrics.liveName ?? "No events happening now"],
+    ["Registrations", data.metrics.registrations, Users, "/attendees", `${difference > 0 ? "+" : ""}${difference} vs previous 7 days`],
+  ] as const;
+  return (
+    <div className="dashboard-workspace">
+      <main className="dash-content">
+        <section className="dash-welcome" ref={welcome}
+          onPointerMove={(event) => {
+            if (event.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            welcome.current?.style.setProperty("--ticket-x", `${((event.clientX - rect.left) / rect.width - .5) * 12}px`);
+            welcome.current?.style.setProperty("--ticket-y", `${((event.clientY - rect.top) / rect.height - .5) * 8}px`);
+          }}
+          onPointerLeave={() => { welcome.current?.style.removeProperty("--ticket-x"); welcome.current?.style.removeProperty("--ticket-y"); }}>
+          <div>
+            <p className="dash-kicker">
+              {new Date().toLocaleDateString("en", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                timeZone: "UTC",
+              })}
+            </p>
+            <h1>Make it a moment.</h1>
+            <p>
+              {data.metrics.totalEvents
+                ? `${data.metrics.totalEvents} events. One extraordinary workspace.`
+                : "Your next extraordinary event starts here."}
+            </p>
+            <small>Welcome, {data.organization.name}</small>
+            <div className="ws-welcome-actions">
+              <Link className="dash-welcome-action" href="/events/new"><Plus size={16} /> Create event</Link>
+              <Link className="ws-welcome-secondary" href="/events">View events ↗</Link>
+            </div>
+          </div>
+          <div className="ws-welcome-art" aria-hidden="true" />
+        </section>
+        <section className="dash-kpis">
+          {metrics.map(([label, value, Icon, href, caption]) => (
+            <Link className="dash-kpi ws-kpi-link" href={href} key={label}>
+              <div className="dash-kpi-head">
+                {label}
+                <Icon size={19} />
+              </div>
+              <MetricValue value={value} label={label} />
+              {label === "Total events" && <Sparkline values={data.trends.created} />}
+              {label === "Registrations" && <Sparkline values={data.trends.registrations} />}
+              {label === "Published events" && <span className="ws-kpi-distribution" aria-hidden="true"><i style={{ width: `${data.metrics.publishedEvents / Math.max(1, data.metrics.publishedEvents + data.metrics.drafts) * 100}%` }} /></span>}
+              {label === "Live right now" && <span className="ws-kpi-live" aria-hidden="true"><i /> {value ? "Live" : "Idle"}</span>}
+              <small>{caption} ↗</small>
+            </Link>
+          ))}
+        </section>
+        {!onboardingDismissed &&
+          (!data.organization.profileComplete ||
+            !data.metrics.publishedEvents) && (
+            <section className="dash-panel ws-onboarding">
+              <h2>{data.metrics.totalEvents ? "Complete your workspace." : "Your stage is waiting."}</h2>
+              <p>{data.metrics.totalEvents ? "Finish your organization profile to complete setup." : "Build your first event in a few simple steps."}</p>
+              <ol>
+                <li>
+                  <Link href="/organization/settings">
+                    {data.organization.profileComplete
+                      ? "✓ Organization profile complete"
+                      : "Complete your organization profile"}
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/events/new">
+                    {data.metrics.totalEvents
+                      ? "✓ First event created"
+                      : "Create an event and select a page design"}
+                  </Link>
+                </li>
+                <li>Customize registration fields and ticket capacity</li>
+                <li>
+                  {data.metrics.publishedEvents
+                    ? "✓ First event published"
+                    : "Review and publish your event"}
+                </li>
+              </ol>
+              {!data.metrics.totalEvents && <Link className="dash-welcome-action" href="/events/new">Create your first event →</Link>}
+              <Link href="/templates">Explore page templates</Link>
+              <button
+                className="text-button"
+                onClick={() => {
+                  sessionStorage.setItem(
+                    `eventra-onboarding:${data.organization.id}`,
+                    "hidden",
+                  );
+                  setOnboardingDismissed(true);
+                }}
+              >
+                Dismiss onboarding
+              </button>
+            </section>
+          )}
+        <div className="ws-insights">
+        {chart}
+        <section className="dash-panel ws-capacity">
+          <div>
+            <p className="dash-kicker">ROOM TO GROW</p>
+            <h2>
+              {capacityLabel}% capacity used
+            </h2>
+            <p>
+              {data.metrics.capacityUsed.toLocaleString()} registrations across{" "}
+              {data.metrics.capacity.toLocaleString()} places in non-cancelled
+              events.
+            </p>
+          </div>
+          <div className="ws-capacity-ring" role="meter" aria-label="Organization capacity used"
+            aria-valuemin={0} aria-valuemax={data.metrics.capacity || 1}
+            aria-valuenow={Math.min(data.metrics.capacityUsed, data.metrics.capacity || 1)}
+            style={{ background: `conic-gradient(var(--ws-accent) ${Math.min(100, data.metrics.capacity ? data.metrics.capacityUsed / data.metrics.capacity * 100 : 0)}%, var(--ws-line) 0)` }}>
+            <span>{capacityLabel}%</span>
+          </div>
+        </section>
+        </div>
+        <div className="dash-grid dash-grid-bottom">
+          <section className="dash-panel">
+            <div className="dash-panel-head">
+              <h2>Upcoming & happening</h2>
+              <Link href="/calendar">
+                <CalendarDays size={16} />
+                Open calendar
+              </Link>
+            </div>
+            {data.upcoming.length ? (
+              data.upcoming.map((event) => (
+                <Link
+                  className="dash-event-row"
+                  href={`/events/${event.id}`}
+                  key={event.id}
+                >
+                  <span
+                    className="dash-event-image dash-event-fallback"
+                    style={
+                      event.publicBanner
+                        ? {
+                            backgroundImage: `url("${event.publicBanner}")`,
+                            backgroundSize: "cover",
+                          }
+                        : undefined
+                    }
+                  >
+                    <Ticket size={20} />
+                  </span>
+                  <span className="dash-event-copy">
+                    <b>{event.name}</b>
+                    <small>
+                      {new Date(event.startsAt).toLocaleDateString("en", {
+                        timeZone: event.timeZone,
+                      })}{" "}
+                      · {event._count.registrations} registered
+                    </small>
+                  </span>
+                  <span className="dash-status">
+                    {event.registrationAvailability}
+                  </span>
+                </Link>
+              ))
+            ) : (
+              <div className="dash-empty">
+                <WorkspaceIllustration kind="calendar" />
+                No upcoming events. <Link href="/events/new">Create one →</Link>
+              </div>
+            )}
+            <Link href="/events">View all events →</Link>
+          </section>
+          <section className="dash-panel">
+            <h2>Latest sign-ups</h2>
+            {data.recent.length ? (
+              data.recent.map((item) => (
+                <article className="dash-recent-row" key={item.id}>
+                  <span className="dash-person">
+                    {item.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
+                  </span>
+                  <span>
+                    <b>{item.fullName}</b>
+                    <small>
+                      {item.event.name} · {item.ticket.name}
+                    </small>
+                  </span>
+                  <time
+                    dateTime={item.createdAt}
+                    title={new Date(item.createdAt).toLocaleString()}
+                  >
+                    {relativeTime(item.createdAt, data.asOf)}
+                  </time>
+                  <Link className="ws-activity-action" href={`/events/${item.event.id}/participants`} aria-label={`View registrations for ${item.event.name}`}>↗</Link>
+                </article>
+              ))
+            ) : (
+              <div className="dash-empty">
+                <WorkspaceIllustration kind="people" />
+                Your activity will appear here when people register.
+              </div>
+            )}
+            <Link href="/attendees">View all attendees →</Link>
+          </section>
+        </div>
+        <section className="dash-panel ws-history">
+          <div className="dash-panel-head"><h2>Recently completed events</h2><Link href="/events?status=completed">Event history →</Link></div>
+          {data.past.length ? data.past.map((event) => (
+            <Link className="dash-event-row" key={event.id} href={`/events/${event.id}`}>
+              <span className="dash-event-image"><CalendarDays size={20} /></span>
+              <span className="dash-event-copy"><b>{event.name}</b><small>{new Date(event.endsAt).toLocaleDateString("en", { timeZone: event.timeZone })} · {event._count.registrations} registered</small></span>
+              <span className="dash-status">{event.isCancelled ? "Cancelled" : "Completed"}</span>
+            </Link>
+          )) : <div className="dash-empty"><WorkspaceIllustration kind="history" />Completed events will appear here. <Link href="/events?status=completed">View history →</Link></div>}
+        </section>
+      </main>
+    </div>
+  );
+}

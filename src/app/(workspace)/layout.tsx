@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getOrganization } from "@/lib/session";
 import WorkspaceShell from "@/components/workspace/WorkspaceShell";
 import "@/styles/workspace.css";
+import "@/styles/workspace-v2.css";
 
 export default async function WorkspaceLayout({
   children,

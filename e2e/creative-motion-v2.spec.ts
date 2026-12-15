@@ -3,7 +3,9 @@ import { mkdir } from "node:fs/promises";
 
 test("records the opening, scroll story, motion lab, auth, organizer, and attendee motion", async ({ browser }) => {
   test.setTimeout(120_000);
-  const recordingDirectory = "docs/creative-frontend/recordings";
+  const evidenceDirectory = process.env.EVENTRA_CAPTURE_LEGACY_EVIDENCE === "1"
+    ? "docs/creative-frontend" : "test-results/creative-motion-v2";
+  const recordingDirectory = `${evidenceDirectory}/recordings`;
   await mkdir(recordingDirectory, { recursive: true });
   const context = await browser.newContext({
     baseURL: "http://127.0.0.1:3100",
@@ -59,7 +61,7 @@ test("records the opening, scroll story, motion lab, auth, organizer, and attend
       canvas.dataset.webglState === "fallback" ||
       canvas.dataset.webglState === "unavailable";
   })).toBe(true);
-  await page.screenshot({ path: "docs/creative-frontend/motion-lab-desktop.png", fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: `${evidenceDirectory}/motion-lab-desktop.png`, fullPage: true, animations: "disabled" });
 
   // Visit auth routes directly so the homepage's first-visit intro cannot
   // hide its navigation links during a video recording.

@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
-const testDatabaseUrl = `file:./eventra-e2e-${randomUUID()}.db`;
+// Playwright evaluates this configuration in worker processes as well.
+const testDatabaseUrl = process.env.EVENTRA_E2E_DATABASE_URL ?? `file:./eventra-e2e-${randomUUID()}.db`;
 process.env.EVENTRA_E2E_DATABASE_URL = testDatabaseUrl;
 
 const testEnv = {

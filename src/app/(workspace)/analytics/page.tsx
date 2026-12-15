@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import Link from "@/components/AppLink";
 import RegistrationChart from "@/components/workspace/RegistrationChart";
+import DistributionRing from "@/components/workspace/DistributionRing";
 export default async function AnalyticsPage() {
   const org = await getOrganization();
   if (!org) redirect("/login");
@@ -81,6 +82,11 @@ export default async function AnalyticsPage() {
           max={totalEvents || 1}
           value={published}
         />
+        <DistributionRing label="Event publishing status" items={[
+          { label: "Published", value: published },
+          { label: "Drafts", value: drafts },
+          { label: "Cancelled", value: totalEvents - published - drafts },
+        ]} />
       </section>
       <RegistrationChart />
       <h2>Registration distribution</h2>

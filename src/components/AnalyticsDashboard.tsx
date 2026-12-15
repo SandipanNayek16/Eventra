@@ -8,6 +8,7 @@ import AppNav from "@/components/AppNav";
 import MetricValue from "@/components/MetricValue";
 import { motionEase } from "@/lib/motion";
 import { useWorkspacePreferences } from "@/components/workspace/preferences";
+import DistributionRing from "@/components/workspace/DistributionRing";
 
 type Range = "7d" | "30d" | "all" | "custom";
 type Payload = {
@@ -465,6 +466,7 @@ export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
                   </div>
                   {data.ticketDistribution.length ? (
                     <div className="analytics-ticket-list">
+                      <DistributionRing label="Ticket registrations in selected period" items={data.ticketDistribution.map((item) => ({ label: item.name, value: item.count }))} />
                       {data.ticketDistribution.map((item) => (
                         <motion.div
                           className="analytics-ticket-row"

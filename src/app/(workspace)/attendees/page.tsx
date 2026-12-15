@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/AppLink";
-import { Users } from "lucide-react";
+import WorkspaceIllustration from "@/components/workspace/WorkspaceIllustration";
 type Attendee = {
   id: string;
   publicId: string;
@@ -128,7 +128,7 @@ export default function Attendees() {
       </div>
       {!loading && !error && !rows.length && (
         <div className="ws-empty">
-          <Users size={40} />
+          <WorkspaceIllustration kind={query ? "search" : "people"} />
           <h2>
             {query ? "No matching attendees." : "Your people will be here."}
           </h2>

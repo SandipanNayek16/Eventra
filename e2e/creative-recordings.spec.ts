@@ -3,7 +3,9 @@ import { mkdir, stat, unlink } from "node:fs/promises";
 import { basename, resolve, sep } from "node:path";
 import type { BrowserContextOptions } from "playwright-core";
 
-const recordingDirectory = "docs/creative-frontend/recordings";
+const recordingDirectory = process.env.EVENTRA_CAPTURE_LEGACY_EVIDENCE === "1"
+  ? "docs/creative-frontend/recordings"
+  : "test-results/creative-recordings";
 const viewport = { width: 1440, height: 900 };
 const appBaseUrl = "http://127.0.0.1:3100";
 

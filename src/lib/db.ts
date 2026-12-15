@@ -3,7 +3,7 @@ import { PrismaClient as PostgresPrismaClient } from "../../node_modules/.prisma
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 const databaseUrl = process.env.DATABASE_URL ?? "";
-const usesPostgres = /^postgres(?:ql)?:\/\//i.test(databaseUrl);
+export const usesPostgres = /^postgres(?:ql)?:\/\//i.test(databaseUrl);
 const createPrismaClient = () =>
   usesPostgres
     ? (new PostgresPrismaClient() as unknown as PrismaClient)

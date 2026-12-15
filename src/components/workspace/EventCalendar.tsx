@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/AppLink";
+import { dateFromKey, localDayKey as dayKey, shiftDay, shiftMonth, zonedDayKey } from "@/lib/calendar-dates";
+import WorkspaceIllustration from "./WorkspaceIllustration";
 type CalendarEvent = {
   id: string;
   name: string;
@@ -8,14 +10,8 @@ type CalendarEvent = {
   endsAt: string;
   timeZone: string;
   isCancelled: boolean;
+  category: string;
 };
-const dayKey = (value: Date, zone?: string) =>
-  new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    ...(zone ? { timeZone: zone } : {}),
-  }).format(value);
 export default function EventCalendar() {
   const [month, setMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -67,9 +63,12 @@ export default function EventCalendar() {
       controller.abort();
     };
   }, [month, page]);
-  const onDay = (event: CalendarEvent, key: string) =>
-    dayKey(new Date(event.startsAt), event.timeZone) <= key &&
-    dayKey(new Date(event.endsAt), event.timeZone) >= key;
+  const datedEvents = useMemo(() => events.map((event) => ({
+    ...event,
+    startDay: zonedDayKey(new Date(event.startsAt), event.timeZone),
+    endDay: zonedDayKey(new Date(event.endsAt), event.timeZone),
+  })), [events]);
+  const onDay = (event: (typeof datedEvents)[number], key: string) => event.startDay <= key && event.endDay >= key;
   const days = Array.from(
     { length: 42 },
     (_, index) =>
@@ -80,13 +79,13 @@ export default function EventCalendar() {
       ),
   );
   const visible = agenda
-    ? events.filter(
+    ? datedEvents.filter(
         (event) =>
           onDay(event, dayKey(month)) ||
-          dayKey(new Date(event.startsAt), event.timeZone).slice(0, 7) ===
+          event.startDay.slice(0, 7) ===
             dayKey(month).slice(0, 7),
       )
-    : events.filter((event) => onDay(event, selected));
+    : datedEvents.filter((event) => onDay(event, selected));
   const selectedIndex = days.findIndex((day) => dayKey(day) === selected);
   const visibleDays = week
     ? days.slice(
@@ -94,6 +93,18 @@ export default function EventCalendar() {
         Math.max(0, Math.floor(selectedIndex / 7) * 7) + 7,
       )
     : days;
+  function selectDate(key: string) {
+    setSelected(key);
+    const date = dateFromKey(key);
+    if (date.getMonth() !== month.getMonth() || date.getFullYear() !== month.getFullYear()) {
+      setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+      setPage(1);
+    }
+  }
+  function navigate(direction: number) {
+    selectDate(week && !agenda ? shiftDay(selected, direction * 7) : shiftMonth(selected, direction));
+    setPage(1);
+  }
   return (
     <main className="ws-page">
       <header>
@@ -106,11 +117,8 @@ export default function EventCalendar() {
       </header>
       <div className="ws-filters">
         <button
-          aria-label="Previous month"
-          onClick={() => {
-            setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
-            setPage(1);
-          }}
+          aria-label={week && !agenda ? "Previous week" : "Previous month"}
+          onClick={() => navigate(-1)}
         >
           ←
         </button>
@@ -118,11 +126,8 @@ export default function EventCalendar() {
           {month.toLocaleDateString("en", { month: "long", year: "numeric" })}
         </h2>
         <button
-          aria-label="Next month"
-          onClick={() => {
-            setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1));
-            setPage(1);
-          }}
+          aria-label={week && !agenda ? "Next week" : "Next month"}
+          onClick={() => navigate(1)}
         >
           →
         </button>
@@ -173,17 +178,12 @@ export default function EventCalendar() {
               ArrowUp: -7,
             };
             if (!(event.key in directions)) return;
-            const buttons = Array.from(
-              event.currentTarget.querySelectorAll("button"),
-            );
-            const index = buttons.indexOf(
-              document.activeElement as HTMLButtonElement,
-            );
-            const next = buttons[index + directions[event.key]];
-            if (next) {
-              next.focus();
-              event.preventDefault();
-            }
+            const focused = (document.activeElement as HTMLElement).dataset.day;
+            if (!focused) return;
+            const next = shiftDay(focused, directions[event.key]);
+            selectDate(next);
+            requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus());
+            event.preventDefault();
           }}
         >
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
@@ -191,23 +191,25 @@ export default function EventCalendar() {
           ))}
           {visibleDays.map((day) => {
             const key = dayKey(day);
-            const count = events.filter((event) => onDay(event, key)).length;
+            const dayEvents = datedEvents.filter((event) => onDay(event, key));
+            const count = dayEvents.length;
             return (
               <button
                 key={key}
+                data-day={key}
                 aria-label={`${key}, ${count} events`}
                 aria-pressed={selected === key}
                 className={
                   day.getMonth() !== month.getMonth() ? "ws-other-month" : ""
                 }
-                onClick={() => setSelected(key)}
+                aria-current={key === dayKey(new Date()) ? "date" : undefined}
+                onClick={() => selectDate(key)}
               >
                 <span>{day.getDate()}</span>
-                {count > 0 && (
-                  <small>
-                    {count} event{count > 1 ? "s" : ""}
-                  </small>
-                )}
+                {dayEvents.slice(0, week ? 4 : 2).map((item) => (
+                  <small key={item.id} className={item.isCancelled ? "is-cancelled" : ""} data-category={item.category.toLowerCase()} title={item.name}>{item.name}</small>
+                ))}
+                {count > (week ? 4 : 2) && <small>+{count - (week ? 4 : 2)} more</small>}
               </button>
             );
           })}
@@ -233,12 +235,13 @@ export default function EventCalendar() {
                 timeZone: event.timeZone,
               }).format(new Date(event.startsAt))}{" "}
               · {event.timeZone}
-              {event.isCancelled ? " · Cancelled" : ""}
+              · {event.category}{event.isCancelled ? " · Cancelled" : ""}
             </p>
           </article>
         ))
       ) : !loading && !error ? (
         <div className="ws-empty">
+          <WorkspaceIllustration kind="calendar" />
           No events on this date.{" "}
           <Link href="/events/new">Create an event →</Link>
         </div>
@@ -281,7 +284,7 @@ export default function EventCalendar() {
       {pages > 1 && (
         <div className="ws-filters">
           <p>
-            Showing event page {page} of {pages} for this month.
+            Showing event page {page} of {pages}. Calendar counts and labels reflect this page only.
           </p>
           <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous events
