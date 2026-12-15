@@ -5,12 +5,13 @@ import { useRouteNavigation } from "@/components/CreativeRouteTransition";
 import EventraMark from "@/components/EventraMark";
 import { AuthAtmosphere } from "@/components/CreativeEffects";
 import { motion } from "motion/react";
-import { useCreativeMotion } from "@/components/CreativeEffects";
+import { useCreativeMotion, useHydrated } from "@/components/CreativeEffects";
 export default function Signup() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const navigate = useRouteNavigation();
   const reduceMotion = !useCreativeMotion();
+  const hydrated = useHydrated();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -125,7 +126,7 @@ export default function Signup() {
               {error}
             </motion.div>
           )}
-          <motion.button className="button-primary" disabled={busy} aria-busy={busy} whileTap={reduceMotion || busy ? undefined : { scale: 0.985 }}>
+          <motion.button className="button-primary" disabled={busy || !hydrated} aria-busy={busy} whileTap={reduceMotion || busy ? undefined : { scale: 0.985 }}>
             {busy ? "Creating workspace…" : "Create workspace"}
           </motion.button>
         </form>

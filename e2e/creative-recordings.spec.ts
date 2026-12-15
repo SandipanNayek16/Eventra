@@ -195,7 +195,7 @@ test("captures twelve separate creative flow recordings", async ({ browser }) =>
   await authPage.getByLabel("Phone").fill("+1 415 555 0166");
   await authPage.getByLabel("Password").fill("eventra-recording-test-2026");
   await authPage.getByRole("button", { name: "Create workspace" }).click();
-  await expect(authPage).toHaveURL(/\/organization\/settings\?welcome=1/);
+  await expect(authPage).toHaveURL(/\/organization\/settings\?welcome=1/, { timeout: 30_000 });
   const storageState = await authContext.storageState();
   const { event, confirmationToken } = await createDemoEvent(authPage, suffix, organizerEmail);
   await saveRecording(authContext, authPage, "08-authentication");

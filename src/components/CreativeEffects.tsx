@@ -30,6 +30,11 @@ export function useCreativeMotion() {
     document.documentElement.dataset.graphics !== "reduced", () => false);
 }
 
+const subscribeToHydration = () => () => {};
+export function useHydrated() {
+  return useSyncExternalStore(subscribeToHydration, () => true, () => false);
+}
+
 let webglAvailable: boolean | undefined;
 export function useCreativeWebGL(active = true) {
   const motion = useCreativeMotion();
@@ -40,7 +45,10 @@ export function useCreativeWebGL(active = true) {
       if (webglAvailable === undefined) {
         try {
           const context = document.createElement("canvas").getContext("webgl2");
-          webglAvailable = !!context;
+          const debug = context?.getExtension("WEBGL_debug_renderer_info");
+          const renderer = debug && context?.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+          // Software rendering can block interaction while compiling the shaders.
+          webglAvailable = !!context && !(typeof renderer === "string" && /swiftshader|llvmpipe|software/i.test(renderer));
           context?.getExtension("WEBGL_lose_context")?.loseContext();
         } catch {
           webglAvailable = false;
