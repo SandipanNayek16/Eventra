@@ -32,6 +32,18 @@ body {
   font-family: var(--font-geist-sans);
   margin: 0;
 }
+.eventra-initial-loading {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  background: #090d0b;
+  color: #a6b4a8;
+  font-size: 14px;
+}
+.eventra-loading-mark { color: #c4ff70; font-size: 36px; font-weight: 700; }
 a {
   color: inherit;
   text-decoration: none;

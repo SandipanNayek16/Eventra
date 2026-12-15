@@ -197,6 +197,7 @@ export default function CreativeRouteTransition({
     node.classList.remove("is-live");
     node.dataset.phase = "idle";
     delete node.dataset.style;
+    node.style.removeProperty("--route-workspace-bg");
   }, []);
   const navigate = useCallback<Navigate>(
     (url, options = {}) => {
@@ -226,6 +227,10 @@ export default function CreativeRouteTransition({
         return;
       }
       node.dataset.phase = "preparing";
+      const workspace = document.querySelector(".ws-shell");
+      if (workspace) {
+        node.style.setProperty("--route-workspace-bg", getComputedStyle(workspace).getPropertyValue("--ws-bg").trim());
+      }
       document.documentElement.dataset.transitioning = "true";
       try {
         const play = createSurface(

@@ -42,10 +42,7 @@
 .route-dashboard,
 .route-editorial {
   top: clamp(64px, 8vh, 90px);
-  background: #eeede6;
-}
-.route-editorial {
-  background: #d9dfcb;
+  background: var(--route-workspace-bg, #090d0b);
 }
 @media (prefers-reduced-motion: reduce) {
   .route-curtain.is-live {

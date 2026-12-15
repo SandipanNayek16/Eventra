@@ -22,7 +22,7 @@
 }
 .ws-shell .ws-route-content {
   min-width: 0;
-  animation: ws-enter 0.22s ease both;
+  background: var(--ws-bg);
 }
 .ws-shell .dash-content {
   max-width: 1600px;

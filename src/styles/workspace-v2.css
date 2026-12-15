@@ -102,3 +102,14 @@
 @media (prefers-reduced-motion: reduce) {
   .ws-shell *, .ws-shell *::before, .ws-shell *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.ws-dashboard-loading { padding: clamp(16px, 3vw, 40px); background: var(--ws-bg); min-height: 65vh; }
+.ws-loading-banner, .ws-loading-metrics > div, .ws-loading-chart {
+  border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-panel); padding: 22px;
+}
+.ws-loading-banner { min-height: 200px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.ws-dashboard-loading i { display: block; height: 13px; width: 42%; border-radius: 6px; background: var(--ws-line); }
+.ws-loading-banner i:first-child { height: 32px; width: 55%; }
+.ws-loading-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.ws-loading-metrics > div { min-height: 115px; display: grid; gap: 14px; align-content: center; }
+.ws-loading-chart { min-height: 220px; display: grid; align-content: start; gap: 16px; }
+@media (max-width: 700px) { .ws-loading-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

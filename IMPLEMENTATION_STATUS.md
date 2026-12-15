@@ -1,5 +1,7 @@
 # Implementation status
 
+Dashboard navigation uses the workspace theme during transitions and displays a responsive loading skeleton while dashboard data streams.
+
 ## Command Centre V2 · 15 December 2026
 
 Workspace schedule queries, database-level analytics, initial server rendering, calendar navigation, visual components and builder controls have been refined. See [V2 verification and evidence](docs/WORKSPACE_REDESIGN_V2.md) for results and limitations.
