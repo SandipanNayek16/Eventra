@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import WorkspaceIllustration from "./WorkspaceIllustration";
+import { chartPath } from "@/lib/chart-path";
 
 type Trend = { trend: Array<{ date: string; count: number }>; total: number; interval: string; truncated: boolean };
 const formatDay = (value: string) => new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(value + "T00:00:00Z"));
@@ -46,7 +47,7 @@ export default function RegistrationChart({ initial }: { initial?: Trend }) {
   const tickCount = Math.min(4, max);
   const x = (i: number) => 48 + (i / Math.max(1, trend.length - 1)) * 626;
   const y = (count: number) => 174 - (count / max) * 148;
-  const line = trend.map((p, i) => `${i ? "L" : "M"} ${x(i)} ${y(p.count)}`).join(" ");
+  const line = chartPath(trend.map((p, i) => ({ x: x(i), y: y(p.count) })));
   const active = point === null ? null : trend[point];
   return <section className="dash-panel dash-chart ws-trend">
     <div className="dash-panel-head">
@@ -90,7 +91,7 @@ export default function RegistrationChart({ initial }: { initial?: Trend }) {
               <text x="40" y={y(max * fraction) + 4} textAnchor="end">{Math.round(max * fraction)}</text>
             </g>)}
             {style === "area" && trend.length > 0 && <path d={`${line} L ${x(trend.length - 1)} 174 L 48 174 Z`} fill={`url(#${fillId})`} />}
-            <path d={line} pathLength="1" className="ws-chart-line" fill="none" stroke="var(--ws-accent)" strokeWidth="3" />
+            <path key={`${days}:${interval}:${from}:${to}`} d={line} pathLength="1" className="ws-chart-line" fill="none" stroke="var(--ws-accent)" strokeWidth="3" />
             <g aria-hidden="true">
               {trend.map((entry, i) => {
                 const width = 626 / Math.max(1, trend.length);

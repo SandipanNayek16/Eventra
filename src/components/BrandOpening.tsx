@@ -15,7 +15,11 @@ function particles(canvas: HTMLCanvasElement, compact: boolean) {
   const scale = Math.min(devicePixelRatio, compact ? 1 : 1.5);
   canvas.width = canvas.height = Math.round(scale * size);
   const mask = document.createElement("canvas");
-  mask.width = mask.height = Math.round(size);
+  // Read only the wordmark bounds. The particle canvas also covers the symbol.
+  const maskWidth = Math.max(1, Math.ceil(wordBounds.width));
+  const maskHeight = Math.max(1, Math.ceil(wordBounds.height));
+  mask.width = maskWidth;
+  mask.height = maskHeight;
   const ink = mask.getContext("2d", { willReadFrequently: true });
   if (!ink) return () => {};
   const style = getComputedStyle(word);
@@ -23,15 +27,18 @@ function particles(canvas: HTMLCanvasElement, compact: boolean) {
   ink.textAlign = "center";
   ink.textBaseline = "alphabetic";
   const metrics = ink.measureText("EVENTRA");
-  const centerX = wordBounds.left - bounds.left + wordBounds.width / 2;
-  const centerY = wordBounds.top - bounds.top + wordBounds.height / 2;
+  const centerX = wordBounds.width / 2;
+  const centerY = wordBounds.height / 2;
   ink.fillText("EVENTRA", centerX, centerY + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2, wordBounds.width * .92);
   const pixels = ink.getImageData(0, 0, mask.width, mask.height).data;
   const candidates: Array<{ x: number; y: number }> = [];
   const step = compact ? 4 : 5;
   for (let y = 0; y < mask.height; y += step) {
     for (let x = 0; x < mask.width; x += step) {
-      if (pixels[(y * mask.width + x) * 4 + 3] > 150) candidates.push({ x, y });
+      if (pixels[(y * mask.width + x) * 4 + 3] > 150) candidates.push({
+        x: x + wordBounds.left - bounds.left,
+        y: y + wordBounds.top - bounds.top,
+      });
     }
   }
   const stride = Math.max(1, Math.ceil(candidates.length / (compact ? 110 : 300)));

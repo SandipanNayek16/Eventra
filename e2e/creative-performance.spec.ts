@@ -135,6 +135,12 @@ test("WebGL required — first frame, visible pixels, reverse scroll, interactio
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
     sessionStorage.setItem("eventra:opening-seen", "1");
+    if (typeof WebGL2RenderingContext !== "undefined") {
+      const parameter = WebGL2RenderingContext.prototype.getParameter;
+      WebGL2RenderingContext.prototype.getParameter = function (name: number) {
+        return name === 37446 ? "Test GPU" : parameter.call(this, name);
+      };
+    }
     const original = HTMLCanvasElement.prototype.getContext;
     Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
       value: function (type: string, options?: object) {
@@ -206,7 +212,7 @@ test("WebGL required — first frame, visible pixels, reverse scroll, interactio
       .getExtension("WEBGL_lose_context")!
       .loseContext(),
   );
-  await expect(canvas).toHaveCount(0);
+  await expect(page.locator(".hero-scene")).toHaveAttribute("data-scene-ready", "false");
   await expect(page.locator(".hero-object-fallback")).toBeVisible();
 });
 
@@ -215,6 +221,10 @@ test("shader failure never replaces the poster", async ({ page }) => {
     sessionStorage.setItem("eventra:opening-seen", "1");
     const gl = WebGL2RenderingContext.prototype,
       source = gl.shaderSource;
+    const parameter = gl.getParameter;
+    gl.getParameter = function (name: number) {
+      return name === 37446 ? "Test GPU" : parameter.call(this, name);
+    };
     gl.shaderSource = function (shader, code) {
       source.call(
         this,
@@ -241,7 +251,7 @@ test("failed sign-in returns control to the form", async ({ page }) => {
   await page.route("**/api/auth/login", (route) => route.abort());
   await page.goto("/login");
   await page.getByLabel("Work email").fill("offline@example.test");
-  await page.getByLabel("Password").fill("test-only-password");
+  await page.getByLabel("Password", { exact: true }).fill("test-only-password");
   const submit = page.getByRole("button", { name: "Sign in to Eventra" });
   await submit.click();
   await expect(page.locator("form").getByRole("alert")).toContainText(
@@ -254,6 +264,13 @@ test("failed sign-in returns control to the form", async ({ page }) => {
 test("early scroll uses the current pose and graphics preferences persist", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    if (typeof WebGL2RenderingContext === "undefined") return;
+    const parameter = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (name: number) {
+      return name === 37446 ? "Test GPU" : parameter.call(this, name);
+    };
+  });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.locator(".brand-opening:not([hidden])").waitFor();

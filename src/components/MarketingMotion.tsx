@@ -101,17 +101,6 @@ export default function MarketingMotion() {
           destroySmoothScroll?.();
         });
         const context = gsap.context(() => {
-          gsap.to(".hero-line:first-child .hero-line-inner", {
-            scaleX: 0.91,
-            skewX: -4,
-            ease: "none",
-            scrollTrigger: {
-              trigger: ".hero-reel",
-              start: "top top",
-              end: "bottom bottom",
-              scrub: true,
-            },
-          });
           gsap.utils
             .toArray<HTMLElement>("[data-reveal]")
             .forEach((element) => {
@@ -590,8 +579,8 @@ export default function MarketingMotion() {
       marketingRoot.querySelectorAll(".hero-line-inner").forEach((line, i) => {
         const anim = line.animate(
           [
-            { translate: "0 85%", opacity: 0.25 },
-            { translate: "0 0", opacity: 1 },
+              { clipPath: "inset(0 0 12% 0)", opacity: 0.85 },
+              { clipPath: "inset(0)", opacity: 1 },
           ],
           {
             duration: 440,

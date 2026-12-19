@@ -193,7 +193,7 @@ test("captures twelve separate creative flow recordings", async ({ browser }) =>
   await authPage.getByLabel("Organization name").fill(`Motion Recording Studio ${suffix}`);
   await authPage.getByLabel("Work email").fill(organizerEmail);
   await authPage.getByLabel("Phone").fill("+1 415 555 0166");
-  await authPage.getByLabel("Password").fill("eventra-recording-test-2026");
+  await authPage.getByLabel("Password", { exact: true }).fill("eventra-recording-test-2026");
   await authPage.getByRole("button", { name: "Create workspace" }).click();
   await expect(authPage).toHaveURL(/\/organization\/settings\?welcome=1/, { timeout: 30_000 });
   const storageState = await authContext.storageState();

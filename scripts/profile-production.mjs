@@ -209,6 +209,7 @@ function summary() {
       .filter((e) => e.name.startsWith("eventra:"))
       .map((e) => [e.name, e.startTime]),
     quality: document.querySelector(".hero-scene-canvas")?.dataset.quality,
+    heroState: document.documentElement.dataset.eventraHeroSceneState,
   };
 }
 
@@ -254,7 +255,7 @@ export async function profile({
       await page.goto(origin, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(
         () =>
-          document.documentElement.dataset.eventraHeroSceneState === "ready" &&
+          ["ready", "fallback"].includes(document.documentElement.dataset.eventraHeroSceneState) &&
           !document.querySelector(".brand-opening"),
       );
       await page.waitForTimeout(600);
@@ -289,8 +290,7 @@ export async function profile({
           await page.goBack();
           await page.waitForFunction(
             () =>
-              document.documentElement.dataset.eventraHeroSceneState ===
-              "ready",
+              ["ready", "fallback"].includes(document.documentElement.dataset.eventraHeroSceneState),
           );
         }
         return page.evaluate(summary);

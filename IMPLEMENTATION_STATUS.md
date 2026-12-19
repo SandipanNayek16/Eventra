@@ -1,5 +1,9 @@
 # Implementation status
 
+## Creative refinement · 19 December 2026
+
+The hero and optional graphics now share a cached WebGL capability probe. The hero restores its scene after context recovery, with artwork visible during loss. Headline clipping, wordmark sampling, studio reflections, dashboard capacity states, chart paths and password visibility have been refined. See [creative refinement](docs/CREATIVE_REFINEMENT.md) for the motion audit and verification.
+
 ## Release verification · 15 December 2026
 
 Added isolated backup/restore verification, PostgreSQL registration and capacity verification, a concurrent registration burst test and automated accessibility checks. Corrected contrast, control labels and reduced-motion hydration behavior. See [release verification](docs/RELEASE_AUDIT_2026-12-15.md) for scope and external verification limits.

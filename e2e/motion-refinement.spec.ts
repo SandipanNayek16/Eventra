@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
-async function signUp(page: Page) {
+async function signUp(page: Page, withCapacity = true) {
   const response = await page.request.post("/api/auth/register", {
     data: {
       name: "Motion test studio",
@@ -11,7 +11,28 @@ async function signUp(page: Page) {
     },
   });
   expect(response.status()).toBe(201);
+  if (!withCapacity) return;
+  const event = await page.request.post("/api/events", { data: {
+    name: "Capacity example", description: "Isolated capacity fixture.",
+    category: "Community", venue: "Test hall", mode: "In person",
+    organizerName: "Motion test studio", organizerEmail: "host@example.test", organizerPhone: "+1 415 555 0100",
+    startsAt: new Date(Date.now() + 86400000).toISOString(),
+    endsAt: new Date(Date.now() + 90000000).toISOString(), timeZone: "UTC", capacity: 4,
+    pageConfig: { headline: "Capacity example", highlights: [], sections: ["About the event"], content: { "About the event": "Fixture" } },
+    formConfig: [
+      { id: "name", label: "Name", type: "text", required: true, options: [], identityRole: "name" },
+      { id: "email", label: "Email", type: "email", required: true, options: [], identityRole: "email" },
+    ], tickets: [{ name: "General", capacity: 4 }],
+  } });
+  expect(event.status()).toBe(201);
 }
+
+test("unconfigured capacity has an explanatory empty state", async ({ page }) => {
+  await signUp(page, false);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Capacity not configured" })).toBeVisible();
+  await expect(page.getByRole("meter", { name: "Organization capacity used" })).toHaveCount(0);
+});
 
 test("workspace motion and graphics preferences update mounted effects", async ({ page }) => {
   await signUp(page);

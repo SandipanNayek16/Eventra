@@ -160,8 +160,10 @@ export default function WorkspaceDashboard({ initial, chart }: {
             const rect = event.currentTarget.getBoundingClientRect();
             welcome.current?.style.setProperty("--ticket-x", `${((event.clientX - rect.left) / rect.width - .5) * 12}px`);
             welcome.current?.style.setProperty("--ticket-y", `${((event.clientY - rect.top) / rect.height - .5) * 8}px`);
+            welcome.current?.style.setProperty("--ticket-light-x", `${(event.clientX - rect.left) / rect.width * 100}%`);
+            welcome.current?.style.setProperty("--ticket-light-y", `${(event.clientY - rect.top) / rect.height * 100}%`);
           }}
-          onPointerLeave={() => { welcome.current?.style.removeProperty("--ticket-x"); welcome.current?.style.removeProperty("--ticket-y"); }}>
+          onPointerLeave={() => { for (const name of ["--ticket-x", "--ticket-y", "--ticket-light-x", "--ticket-light-y"]) welcome.current?.style.removeProperty(name); }}>
           <div>
             <p className="dash-kicker">
               {new Date().toLocaleDateString("en", {
@@ -253,12 +255,12 @@ export default function WorkspaceDashboard({ initial, chart }: {
           <div>
             <p className="dash-kicker">ROOM TO GROW</p>
             <h2>
-              {capacityLabel}% capacity used
+              {data.metrics.capacity > 0 ? `${capacityLabel}% capacity used` : "Capacity not configured"}
             </h2>
             <p>
-              {data.metrics.capacityUsed.toLocaleString()} registrations across{" "}
+              {data.metrics.capacity > 0 ? <>{data.metrics.capacityUsed.toLocaleString()} registrations across{" "}
               {data.metrics.capacity.toLocaleString()} places in non-cancelled
-              events.
+              events.</> : "Set a capacity on your events to track available places."}
             </p>
           </div>
           <CapacityGauge used={data.metrics.capacityUsed} capacity={data.metrics.capacity} />

@@ -3,6 +3,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { afterOpening, heroProgress } from "@/lib/marketing-clock";
 import HeroSceneBoundary from "@/components/HeroSceneBoundary";
+import { graphicsCapability } from "@/lib/graphics-capabilities";
 
 const HeroScene = lazy(() => import("@/components/HeroScene"));
 
@@ -91,6 +92,12 @@ export default function HeroSceneLoader() {
       }
       if (node.dataset.sceneReady !== "true") report("loading");
       if (!stageReady) return;
+      if (graphicsCapability() !== "hardware") {
+        setEnabled(false);
+        setReady(false);
+        report("fallback");
+        return;
+      }
       if (!observer && "IntersectionObserver" in window) {
         observer = new IntersectionObserver(
           ([entry]) => {
@@ -136,6 +143,12 @@ export default function HeroSceneLoader() {
     window.dispatchEvent(new Event("eventra:hero-scene"));
   };
 
+  const markContextLost = () => {
+    setReady(false);
+    document.documentElement.dataset.eventraHeroSceneState = "fallback";
+    window.dispatchEvent(new Event("eventra:hero-scene"));
+  };
+
   const markFailed = () => {
     setReady(false);
     setFailed(true);
@@ -166,6 +179,7 @@ export default function HeroSceneLoader() {
               reducedMotion={reducedMotion}
               onReady={markReady}
               onFailure={markFailed}
+              onContextLost={markContextLost}
             />
           </Suspense>
         </HeroSceneBoundary>

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Component, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useWorkspacePreferences } from "@/components/workspace/preferences";
 import { pageAllowsGraphics, systemAllowsMotion } from "@/lib/creative-motion";
+import { graphicsCapability } from "@/lib/graphics-capabilities";
 
 const FluidGlass = dynamic(() => import("./react-bits/FluidGlass"), { ssr: false });
 const Ferrofluid = dynamic(() => import("./react-bits/Ferrofluid"), { ssr: false });
@@ -38,7 +39,6 @@ export function useHydrated() {
   return useSyncExternalStore(subscribeToHydration, () => true, () => false);
 }
 
-let webglAvailable: boolean | undefined;
 export function useCreativeWebGL(active = true) {
   const motion = useCreativeMotion();
   const workspace = useWorkspacePreferences();
@@ -47,19 +47,7 @@ export function useCreativeWebGL(active = true) {
   useEffect(() => {
     if (!motion || !graphics || workspace.motion === "subtle" || !active) return;
     const frame = requestAnimationFrame(() => {
-      if (webglAvailable === undefined) {
-        try {
-          const context = document.createElement("canvas").getContext("webgl2");
-          const debug = context?.getExtension("WEBGL_debug_renderer_info");
-          const renderer = debug && context?.getParameter(debug.UNMASKED_RENDERER_WEBGL);
-          // Software rendering can block interaction while compiling the shaders.
-          webglAvailable = !!context && !(typeof renderer === "string" && /swiftshader|llvmpipe|software/i.test(renderer));
-          context?.getExtension("WEBGL_lose_context")?.loseContext();
-        } catch {
-          webglAvailable = false;
-        }
-      }
-      setSupported(webglAvailable);
+      setSupported(graphicsCapability() === "hardware");
     });
     return () => cancelAnimationFrame(frame);
   }, [motion, graphics, workspace.motion, active]);
@@ -158,10 +146,14 @@ export function PressureHeading() {
 }
 
 export function CapacityGauge({ used, capacity }: { used: number; capacity: number }) {
-  const enabled = useCreativeWebGL();
+  const enabled = useCreativeWebGL(capacity > 0);
   const clipId = useId();
   const percent = capacity > 0 ? Math.max(0, Math.min(100, used / capacity * 100)) : 0;
   const level = 88 - percent * .76;
+  if (capacity <= 0) return <div className="capacity-gauge ws-capacity-unset" aria-label="Capacity not configured">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--ws-line)" strokeWidth="3" strokeDasharray="3 5" /></svg>
+    <span>—</span>
+  </div>;
   const fallback = <div className="ws-capacity-liquid">
     <svg viewBox="0 0 100 100" aria-hidden="true">
       <defs><clipPath id={clipId}><circle cx="50" cy="50" r="38" /></clipPath></defs>

@@ -78,6 +78,9 @@ vec3 studio(vec3 r){
   col+=vec3(1.5,1.43,1.3)*strip(r.x+r.z*.48-.43,.028,.11);
   col+=vec3(.38,.56,.67)*strip(r.x-r.z*.32+.76,.002,.05);
   col+=vec3(.88,1.16,.85)*strip(horizon+.88,.028,.20);
+  // Broad softboxes retain detail between the narrow reflected strips.
+  col+=vec3(.23,.29,.36)*strip(r.x*.72-r.y*.28+.16,.18,.31);
+  col+=vec3(.35,.27,.19)*strip(r.z*.45+r.y*.8-.23,.012,.09);
   return col;
 }
 void main(){
@@ -99,8 +102,9 @@ void main(){
   vec3 env=studio(reflection);
   // The studio reflection follows the unfolding timeline in both directions.
   float sweep=dot(q,vec2(1.,.68))+.44*reflection.x+.3*sin(uTime*.64+uProgress*1.4);
-  vec3 spectral=.5+.5*cos(6.28*(sweep+vec3(.09,.42,.73)));
-  vec3 chrome=env*(.84+.19*spectral)+.5*fresnel;
+  float film=dot(n,eye);
+  vec3 spectral=.5+.5*cos(6.28*(sweep*.48+film*.7+vec3(.09,.42,.73)));
+  vec3 chrome=env*mix(vec3(.94),vec3(.74)+.35*spectral,.35+.45*fresnel)+.28*fresnel;
   vec3 col=chrome;
   if(vSeal>0.){
   float fine=0.;

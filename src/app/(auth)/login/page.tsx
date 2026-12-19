@@ -1,4 +1,5 @@
 "use client";
+import PasswordField from "@/components/PasswordField";
 import Link from "@/components/AppLink";
 import { FormEvent, useState } from "react";
 import { useRouteNavigation } from "@/components/CreativeRouteTransition";
@@ -69,16 +70,7 @@ export default function Login() {
               placeholder="you@organization.com"
             />
           </div>
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
+          <PasswordField />
           {error && (
             <motion.div className="error" role="alert" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
               {error}

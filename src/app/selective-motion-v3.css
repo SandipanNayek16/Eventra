@@ -244,6 +244,44 @@ html[data-graphics="reduced"] :is(.ws-welcome-fibers, .ws-welcome-art, .ticket-p
   .ws-ribbon-tooltip { transform: none; }
 }
 
+.password-control { position: relative; }
+.auth-panel .password-control input { padding-right: 48px; }
+.password-control button {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: #405044;
+  border-radius: 4px;
+}
+.auth-panel .field small { color: #596458; font-size: 12px; }
+.ws-capacity-unset { position: relative; display: grid; place-items: center; }
+.ws-capacity-unset svg { width: 100%; }
+.ws-capacity-unset span { position: absolute; color: var(--ws-muted); }
+.ws-shell .ws-welcome-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mask: url("/workspace-ticket.svg") center / contain no-repeat;
+  background: radial-gradient(ellipse at var(--ticket-light-x, 70%) var(--ticket-light-y, 30%), #ffffff65, transparent 48%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-graphics="reduced"]) .ws-shell:not([data-motion="reduced"]) .ws-chart-line {
+    stroke-dasharray: 1;
+    animation: chart-draw 360ms ease-out both;
+  }
+  @keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+}
+html[data-graphics="reduced"] .ws-welcome-art::before,
+.ws-shell[data-motion="reduced"] .ws-welcome-art::before { display: none; }
+
 /* Feedback follows the native control and operation state. */
 .organization-logo-row[data-dragging="true"] {
   outline: 2px dashed #779581;

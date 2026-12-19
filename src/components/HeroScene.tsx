@@ -2,7 +2,7 @@
 import { report as recordMetric } from "@/lib/metrics";
 
 import * as THREE from "three";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { heroProgress, subscribeFrame } from "@/lib/marketing-clock";
 import {
   profiles,
@@ -18,6 +18,7 @@ type Props = {
   reducedMotion: boolean;
   onReady: () => void;
   onFailure: () => void;
+  onContextLost: () => void;
 };
 
 export default function HeroScene({
@@ -25,13 +26,15 @@ export default function HeroScene({
   reducedMotion,
   onReady,
   onFailure,
+  onContextLost,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const callbacks = useRef({ onReady, onFailure });
+  const [generation, setGeneration] = useState(0);
+  const callbacks = useRef({ onReady, onFailure, onContextLost });
   const visibility = useRef<(visible: boolean) => void>(() => {});
   useEffect(() => {
-    callbacks.current = { onReady, onFailure };
-  }, [onReady, onFailure]);
+    callbacks.current = { onReady, onFailure, onContextLost };
+  }, [onReady, onFailure, onContextLost]);
   useEffect(() => {
     const node = host.current;
     if (!node || reducedMotion) return;
@@ -65,8 +68,15 @@ export default function HeroScene({
       });
     async function prepare() {
       performance.mark("eventra:webgl:start");
+      const context = canvas.getContext("webgl2", {
+        alpha: true,
+        antialias: preference() === "ultra",
+        powerPreference: "default",
+      });
+      if (!context) throw new Error("WebGL2 context unavailable");
       renderer = new THREE.WebGLRenderer({
         canvas,
+        context,
         alpha: true,
         antialias: preference() === "ultra",
         powerPreference: "default",
@@ -76,7 +86,15 @@ export default function HeroScene({
         recordMetric("shader");
         fail();
       };
-      canvas.addEventListener("webglcontextlost", fail, { signal });
+      canvas.addEventListener("webglcontextlost", (event) => {
+        event.preventDefault();
+        failed = true;
+        unsubscribe?.();
+        callbacks.current.onContextLost();
+      }, { signal });
+      canvas.addEventListener("webglcontextrestored", () => {
+        setGeneration((value) => value + 1);
+      }, { signal });
       gpu.toneMapping = THREE.ACESFilmicToneMapping;
       gpu.toneMappingExposure = 1.08;
       element.appendChild(canvas);
@@ -243,6 +261,7 @@ export default function HeroScene({
         frames = 0;
       let samples = 0,
         missed = 0;
+      let liteSamples = 0, liteMisses = 0;
       function render(time: number, _dt: number, progress: number) {
         if (!activeNow || signal.aborted || failed) return;
         try {
@@ -254,6 +273,7 @@ export default function HeroScene({
             progress !== lastProgress;
           if (shown && !dirty && !busy) {
             wasBusy = false;
+            liteSamples = liteMisses = 0;
             if (progress >= 0.85 || quality.tier === 0 || interval < 80) return;
           }
           dirty = false;
@@ -262,6 +282,16 @@ export default function HeroScene({
           // Sample the active cadence only, never penalize the idle frame cap.
           if (wasBusy && busy && interval > 0 && quality.sample(interval))
             resize();
+          if (wasBusy && busy && quality.tier === 0 && interval > 0 && interval < 250) {
+            liteSamples++;
+            if (interval > 32) liteMisses++;
+            if (liteSamples >= 48) {
+              if (liteMisses >= 24) { fail(); return; }
+              liteSamples = liteMisses = 0;
+            }
+          } else if (quality.tier !== 0) {
+            liteSamples = liteMisses = 0;
+          }
           if (wasBusy && busy && interval > 0 && samples < 180) {
             if (interval > 25) missed++;
             if (++samples === 180) recordMetric("frameMiss", missed / samples);
@@ -370,11 +400,12 @@ export default function HeroScene({
       observer?.disconnect();
       resources.forEach((resource) => resource.dispose());
       renderer?.dispose();
+      if (renderer && !renderer.getContext().isContextLost()) renderer.forceContextLoss();
       canvas.remove();
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, generation]);
   useEffect(() => {
     visibility.current(active);
-  }, [active, reducedMotion]);
+  }, [active, reducedMotion, generation]);
   return <div ref={host} className="hero-scene-canvas" aria-hidden="true" />;
 }

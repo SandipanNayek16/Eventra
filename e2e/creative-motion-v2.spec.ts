@@ -74,7 +74,7 @@ test("records the opening, scroll story, motion lab, auth, organizer, and attend
   await page.getByLabel("Organization name").fill(`Motion Studio ${suffix}`);
   await page.getByLabel("Work email").fill(organizerEmail);
   await page.getByLabel("Phone").fill("+1 415 555 0166");
-  await page.getByLabel("Password").fill("eventra-motion-test-2026");
+  await page.getByLabel("Password", { exact: true }).fill("eventra-motion-test-2026");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page).toHaveURL(/\/organization\/settings\?welcome=1/, { timeout: 30_000 });
 
