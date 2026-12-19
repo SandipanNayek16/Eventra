@@ -9,6 +9,7 @@ import type { StructuredLandingSection } from "@/lib/landing-sections";
 import { parseVideoUrl, structuredSectionSchema } from "@/lib/landing-sections";
 import EventGallery from "@/components/EventGallery";
 import VideoEmbed from "@/components/VideoEmbed";
+import { eventTemplatePresets } from "@/lib/event-template-presets";
 
 export type LandingTemplate =
   "editorial" | "poster" | "minimal" | "obsidian" | "pulse";
@@ -76,9 +77,23 @@ function HeroArtwork({ template, banner, startsAt, timeZone }: {
   timeZone?: string;
 }) {
   const image = safeImage(banner ?? undefined);
+  const defaultImage = eventTemplatePresets[template].banner;
+  if (template === "obsidian" || template === "pulse") {
+    return <div className={`template-hero-art ${template}-art`} aria-hidden="true"
+      style={image || defaultImage ? { backgroundImage: `url("${image ?? defaultImage}")` } : undefined}>
+      {template === "obsidian" ? <span>EVENT / OVERVIEW</span> :
+        <svg viewBox="0 0 320 90" preserveAspectRatio="none" focusable="false">
+          <path d={Array.from({ length: 161 }, (_, i) => {
+            const x = i * 2;
+            const y = 45 + Math.sin(i * .38) * Math.sin(i * .06) * 32;
+            return `${i ? "L" : "M"}${x},${y.toFixed(2)}`;
+          }).join(" ")} fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>}
+    </div>;
+  }
   if (template === "editorial") {
     return <div className="template-hero-art editorial-art" aria-hidden="true"
-      style={{ backgroundImage: `url("${image ?? "/art/story.webp"}")` }}>
+      style={{ backgroundImage: `url("${image ?? defaultImage}")` }}>
       <span>EVENT JOURNAL</span>
     </div>;
   }
@@ -90,6 +105,14 @@ function HeroArtwork({ template, banner, startsAt, timeZone }: {
           {Array.from({ length: 15 }, (_, index) =>
             <ellipse key={index} cx="170" cy="180" rx={22 + index * 10}
               ry={12 + index * 11} transform={`rotate(-32 170 180)`} />)}
+        </g>
+        <g stroke="currentColor" strokeWidth="1.5" opacity=".8">
+          {Array.from({ length: 36 }, (_, index) => {
+            const angle = index * Math.PI / 18;
+            return <line key={index} x1={(170 + Math.cos(angle) * 150).toFixed(2)} y1={(180 + Math.sin(angle) * 150).toFixed(2)}
+              x2={(170 + Math.cos(angle) * (index % 3 === 0 ? 174 : 160)).toFixed(2)}
+              y2={(180 + Math.sin(angle) * (index % 3 === 0 ? 174 : 160)).toFixed(2)} />;
+          })}
         </g>
         <circle cx="170" cy="180" r="12" fill="currentColor" />
       </svg>}
@@ -380,6 +403,8 @@ export default function EventLandingRenderer({
   backHref?: string;
 }) {
   const template = event.pageConfig.template ?? "editorial";
+  const preset = eventTemplatePresets[template];
+  const matchesCategory = event.category.trim().toLowerCase() === preset.category.toLowerCase();
   const status = registrationClosed
     ? "REGISTRATION CLOSED"
     : "REGISTRATION OPEN";
@@ -427,8 +452,6 @@ export default function EventLandingRenderer({
         data-event-transition-image
         style={
           {
-            backgroundImage: template === "obsidian" || template === "pulse"
-              ? `url("${safeImage(event.bannerUrl ?? undefined) ?? "/art/story.webp"}")` : undefined,
             "--event-accent": event.themeColor,
           } as React.CSSProperties
         }
@@ -436,7 +459,7 @@ export default function EventLandingRenderer({
         <HeroArtwork template={template} banner={event.bannerUrl} startsAt={event.startsAt} timeZone={event.timeZone} />
         <div className="public-hero-content">
           <span className="mono">
-            {event.category.toUpperCase()} · {event.mode.toUpperCase()}
+            {matchesCategory ? preset.editionLabel.toUpperCase() : event.category.toUpperCase()} · {event.mode.toUpperCase()}
           </span>
           {event.logoUrl && (
             <span
@@ -458,15 +481,19 @@ export default function EventLandingRenderer({
           >
             {registrationClosed ? status : `${seats} SEATS LEFT`}
           </span>
+          <div className="landing-hero-actions">
+            {!registrationClosed && <a href="#event-registration">Registration <span aria-hidden="true">↗</span></a>}
+            <a href="#event-details">Explore details <span aria-hidden="true">↓</span></a>
+          </div>
         </div>
       </header>
       <div className="public-body">
-        <article className="public-main">
+        <article className="public-main" id="event-details">
           <span className="mono">
             A GATHERING BY{" "}
             {event.organizerName || event.organization.name.toUpperCase()}
           </span>
-          <h2>Be part of it.</h2>
+          <h2>{event.pageConfig.template && matchesCategory ? preset.introduction : "About the event"}</h2>
           <p>
             {event.description ||
               "Join us for a thoughtful gathering of people, ideas, and experiences."}
@@ -480,6 +507,7 @@ export default function EventLandingRenderer({
                 ? parsedSection.data
                 : null;
               if (structured && !structured.visible) return null;
+              if (!preview && structured && !structured.items.length && !event.pageConfig.content?.[section]?.trim()) return null;
               return (
                 <section
                   className={`public-section${structured ? ` landing-align-${structured.alignment} landing-bg-${structured.background} landing-space-${structured.spacing}` : ""}`}
@@ -500,7 +528,7 @@ export default function EventLandingRenderer({
             })(),
           )}
         </article>
-        <aside>
+        <aside id="event-registration" aria-label="Event registration">
           <div className="public-ticket">{sidePanel}</div>
         </aside>
       </div>

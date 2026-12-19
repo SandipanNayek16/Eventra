@@ -3,24 +3,27 @@ import { z } from "zod";
 import Link from "@/components/AppLink";
 import EventLandingRenderer from "@/components/EventLandingRenderer";
 import Image from "next/image";
+import { createTemplatePageConfig, eventTemplateIds, eventTemplatePresets } from "@/lib/event-template-presets";
 export default async function TemplatePreview({
   params,
 }: {
   params: Promise<{ template: string }>;
 }) {
   const parsed = z
-    .enum(["editorial", "poster", "minimal", "obsidian", "pulse"])
+    .enum(eventTemplateIds)
     .safeParse((await params).template);
   if (!parsed.success) notFound();
   const template = parsed.data;
+  const preset = eventTemplatePresets[template];
   return (
     <div className="ws-template-preview">
       <header className="ws-preferences">
         <div className="ws-template-preview-art" data-template-preview-art={template} aria-hidden="true">
-          <Image src={`/templates/${template}.webp`} alt="" width={720} height={405} sizes="200px" />
+          <Image src={`/templates/${template}.webp`} alt="" width={720} height={405} sizes="200px" loading="eager" />
         </div>
         <p>TEMPLATE PREVIEW · SAMPLE CONTENT</p>
-        <h1>{template[0].toUpperCase() + template.slice(1)}</h1>
+        <h1>{preset.name}</h1>
+        <p>{preset.audience}</p>
         <p>
           This is a design demonstration, not an actual event. Registration is
           disabled.
@@ -32,10 +35,9 @@ export default async function TemplatePreview({
       </header>
       <EventLandingRenderer
         event={{
-          name: "The Creative Assembly",
-          description:
-            "A day of conversation, fresh perspectives and shared inspiration.",
-          category: "Design & Community",
+          name: preset.sampleName,
+          description: preset.sampleDescription,
+          category: preset.category,
           mode: "In person",
           venue: "Your venue, your city",
           organizerName: "Your organization",
@@ -45,19 +47,10 @@ export default async function TemplatePreview({
           timeZone: "UTC",
           bannerUrl: null,
           logoUrl: null,
-          themeColor: "#c4ff70",
+          themeColor: preset.color,
           capacity: 100,
           registrationsCount: 0,
-          pageConfig: {
-            template,
-            headline: "Meet. Make. Remember.",
-            highlights: ["New ideas", "Shared experiences"],
-            sections: ["About the event"],
-            content: {
-              "About the event":
-                "Replace this sample with your own story. Every section, type style and registration field can be edited in the event builder.",
-            },
-          },
+          pageConfig: createTemplatePageConfig(template, true),
           formConfig: [],
           organization: { name: "Your organization" },
           tickets: [],

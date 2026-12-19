@@ -26,6 +26,7 @@ import EventBuilderWorkspace from "@/components/EventBuilderWorkspace";
 import type { LandingEvent } from "@/components/EventLandingRenderer";
 import { migrateLegacyFormConfig } from "@/lib/validation";
 import type { StructuredLandingSection } from "@/lib/landing-sections";
+import { createTemplatePageConfig, eventTemplatePresets } from "@/lib/event-template-presets";
 type Field = {
   id: string;
   label: string;
@@ -270,11 +271,14 @@ export default function EventEditor({
 }) {
   const navigate = useRouteNavigation();
   const router = useRouter();
+  const draftId = eventId ?? `new:${initialTemplate}`;
   const [d, setD] = useState<Data>(() => {
     const initial = defaultData();
     return {
       ...initial,
-      pageConfig: { ...initial.pageConfig, template: initialTemplate },
+      category: eventTemplatePresets[initialTemplate].category,
+      themeColor: eventTemplatePresets[initialTemplate].color,
+      pageConfig: createTemplatePageConfig(initialTemplate),
     };
   });
   const [loaded, setLoaded] = useState(!eventId);
@@ -379,9 +383,16 @@ export default function EventEditor({
 
   useEffect(() => {
     if (!orgId || !loaded || draftReady) return;
-    const key = `eventra:builder-draft:v1:${orgId}:${eventId ?? "new"}`;
+    const key = `eventra:builder-draft:v1:${orgId}:${draftId}`;
     try {
-      const saved = sessionStorage.getItem(key);
+      const legacyKey = `eventra:builder-draft:v1:${orgId}:new`;
+      const legacy = !eventId && !sessionStorage.getItem(key) ? sessionStorage.getItem(legacyKey) : null;
+      const legacyTemplate = legacy ? (JSON.parse(legacy) as { data?: Data }).data?.pageConfig?.template : null;
+      const saved = sessionStorage.getItem(key) ?? (legacyTemplate === initialTemplate ? legacy : null);
+      if (saved && legacy && legacyTemplate === initialTemplate) {
+        sessionStorage.setItem(key, saved);
+        sessionStorage.removeItem(legacyKey);
+      }
       if (saved) {
         const parsed = JSON.parse(saved) as { savedAt: number; data: Data };
         if (
@@ -413,11 +424,11 @@ export default function EventEditor({
       sessionStorage.removeItem(key);
     }
     setDraftReady(true);
-  }, [orgId, loaded, draftReady, eventId]);
+  }, [orgId, loaded, draftReady, eventId, draftId, initialTemplate]);
 
   useEffect(() => {
     if (!orgId || !draftReady || !loaded) return;
-    const key = `eventra:builder-draft:v1:${orgId}:${eventId ?? "new"}`;
+    const key = `eventra:builder-draft:v1:${orgId}:${draftId}`;
     const timer = window.setTimeout(() => {
       try {
         sessionStorage.setItem(
@@ -433,7 +444,7 @@ export default function EventEditor({
       }
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [d, orgId, draftReady, loaded, eventId]);
+  }, [d, orgId, draftReady, loaded, draftId]);
   const set = <K extends keyof Data>(k: K, v: Data[K]) => {
     setDraftStatus("saving");
     setD((prev) => ({ ...prev, [k]: v }));
@@ -491,7 +502,7 @@ export default function EventEditor({
       setD((current) => ({ ...current, revision: x.event.revision }));
       if (orgId)
         sessionStorage.removeItem(
-          `eventra:builder-draft:v1:${orgId}:${eventId ?? "new"}`,
+          `eventra:builder-draft:v1:${orgId}:${draftId}`,
         );
       navigate(`/events/${x.event.id}`, { refresh: true });
     } catch (caught) {

@@ -1,5 +1,9 @@
 # Implementation status
 
+## Event template art direction · 19 December 2026
+
+The five editable event presets now have distinct compositions, event-specific programs and visual treatments. Public pages include direct links to event details and registration. The design references and their application are recorded in [event template design notes](docs/EVENT_TEMPLATE_DESIGN.md).
+
 ## Product motion refinement · 19 December 2026
 
 The organizer dashboard now uses layered spring-driven ticket artwork, animated metrics and lightweight chart graphics. Dashboard refreshes retain committed chart data, capacity labels share a validated calculation, and workspace feedback and template previews have been refined. See [verification and measurements](docs/MOTION_PRODUCT_REFINEMENT.md).
@@ -84,3 +88,7 @@ The GPU-enabled browser suite passed 41 tests with 3 opt-in evidence captures sk
 ## Distinct event templates
 
 Editorial uses a split photographic spread, Poster uses bold typography and graphic artwork, and Minimal uses a white layout with a date display. The template gallery and builder use previews captured from the actual layouts. Uploaded banners remain supported.
+
+## Event-specific template plans
+
+The five templates now offer distinct conference, live music, arts and culture, festival, and workshop starting points. Preview pages use representative events and programs. New events receive editable section plans and category defaults. The builder can add suggested sections without replacing existing content, and new drafts are isolated by selected template.

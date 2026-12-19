@@ -1,5 +1,6 @@
 import EventEditor from "@/components/EventEditor";
 import { z } from "zod";
+import { eventTemplateIds } from "@/lib/event-template-presets";
 export default async function NewEvent({
   searchParams,
 }: {
@@ -7,8 +8,8 @@ export default async function NewEvent({
 }) {
   const { template } = await searchParams;
   const choice = z
-    .enum(["editorial", "poster", "minimal", "obsidian", "pulse"])
+    .enum(eventTemplateIds)
     .catch("editorial")
     .parse(template);
-  return <EventEditor initialTemplate={choice} />;
+  return <EventEditor key={choice} initialTemplate={choice} />;
 }

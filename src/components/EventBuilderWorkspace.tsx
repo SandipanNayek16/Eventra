@@ -34,6 +34,7 @@ import ScrubNumber from "@/components/ScrubNumber";
 import StatusMark from "@/components/StatusMark";
 import { fieldSchema } from "@/lib/validation";
 import { validateRegistrationField } from "@/lib/registration-validation";
+import { createTemplatePageConfig, eventTemplateIds, eventTemplatePresets } from "@/lib/event-template-presets";
 
 export type BuilderPageConfig = {
   template: LandingTemplate;
@@ -111,37 +112,9 @@ const fieldTypes: Array<{
   { type: "checkbox", label: "Multiple choice", icon: "☑" },
   { type: "date", label: "Date", icon: "▦" },
 ];
-const templates: Array<{
-  id: LandingTemplate;
-  name: string;
-  description: string;
-}> = [
-  {
-    id: "obsidian",
-    name: "Obsidian",
-    description: "Dark stage, chrome lines, acid lime",
-  },
-  {
-    id: "pulse",
-    name: "Pulse",
-    description: "Electric color, bold festival rhythm",
-  },
-  {
-    id: "editorial",
-    name: "Editorial",
-    description: "Photo spread, warm paper, serif type",
-  },
-  {
-    id: "poster",
-    name: "Poster",
-    description: "Bold uppercase, yellow and blue graphics",
-  },
-  {
-    id: "minimal",
-    name: "Minimal",
-    description: "White space, clean type, date display",
-  },
-];
+const templates = eventTemplateIds.map((id) => ({
+  id, name: eventTemplatePresets[id].name, description: eventTemplatePresets[id].audience,
+}));
 const fontChoices = [
   "Space Grotesk Variable",
   "Manrope Variable",
@@ -375,6 +348,25 @@ export default function EventBuilderWorkspace({
   }
   function changePage(patch: Partial<BuilderPageConfig>) {
     commit({ ...state, page: { ...state.page, ...patch } });
+  }
+  function addSuggestedSections() {
+    const suggested = createTemplatePageConfig(template);
+    const missing = suggested.sections.filter((name) => !state.page.sections.includes(name));
+    const additions = missing.slice(0, Math.max(0, 12 - state.page.sections.length));
+    if (!additions.length) {
+      setNotice(missing.length ? "Section limit reached" : "Suggested sections already added");
+      return;
+    }
+    const structuredSections = { ...state.page.structuredSections };
+    for (const name of additions) {
+      if (suggested.structuredSections[name]) structuredSections[name] = suggested.structuredSections[name];
+    }
+    changePage({
+      sections: [...state.page.sections, ...additions],
+      content: { ...state.page.content, ...Object.fromEntries(additions.map((name) => [name, ""])) },
+      structuredSections,
+    });
+    setNotice("Suggested sections added");
   }
   function changeForm(nextForm: BuilderField[]) {
     commit({ ...state, form: nextForm });
@@ -1086,6 +1078,9 @@ export default function EventBuilderWorkspace({
                   </button>
                 ))}
               </div>
+              <button type="button" className="builder-quiet-action" onClick={addSuggestedSections}>
+                Add suggested sections
+              </button>
               <div className="builder-inspector-divider" />
               {sectionIndex >= 0 ? (
                 <>
@@ -1122,7 +1117,8 @@ export default function EventBuilderWorkspace({
                         },
                       })
                     }
-                    placeholder="Add detail your guests will remember."
+                    placeholder={eventTemplatePresets[template].sections.find((section) => section.title === selectedSection)?.prompt
+                      ?? "Add detail your guests will remember."}
                   />
                   <span className="builder-char-count">
                     {(state.page.content[selectedSection] ?? "").length} / 5000

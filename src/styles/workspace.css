@@ -1166,7 +1166,7 @@
   border-radius: 14px;
   background: var(--ws-panel);
 }
-.ws-template-preview header a {
+.ws-template-preview > header a {
   display: inline-flex;
   align-items: center;
   min-height: 42px;
@@ -1177,7 +1177,7 @@
   color: var(--ws-text);
   background: var(--ws-panel);
 }
-.ws-template-preview header a.ws-create {
+.ws-template-preview > header a.ws-create {
   background: var(--ws-accent);
   border-color: var(--ws-accent);
   color: var(--ws-bg);
