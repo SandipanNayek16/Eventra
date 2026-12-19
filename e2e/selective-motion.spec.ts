@@ -38,11 +38,19 @@ test("dashboard refreshes real activity on focus and ignores another workspace",
   const activity = { id: "test-registration", fullName: "Alex Activity",
     createdAt: snapshot.asOf, ticket: { name: "General" }, event: { id: "test-event", name: "Test event" } };
   let otherWorkspace = false;
-  await page.route("**/api/dashboard", (route) => route.fulfill({ json: {
-    ...snapshot, organization: otherWorkspace ? { ...snapshot.organization, id: "other" } : snapshot.organization,
-    recent: [otherWorkspace ? { ...activity, fullName: "Other workspace" } : activity],
-  } }));
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  let requests = 0;
+  await page.route("**/api/dashboard", (route) => {
+    requests++;
+    return route.fulfill({ json: {
+      ...snapshot, organization: otherWorkspace ? { ...snapshot.organization, id: "other" } : snapshot.organization,
+      recent: [otherWorkspace ? { ...activity, fullName: "Other workspace" } : activity],
+    } });
+  });
+  // Server-rendered content can appear before the focus listener is hydrated.
+  await expect.poll(async () => {
+    if (!requests) await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    return requests;
+  }).toBeGreaterThan(0);
   await expect(page.getByText("Alex Activity")).toBeVisible();
   otherWorkspace = true;
   const refreshed = page.waitForResponse("**/api/dashboard");
