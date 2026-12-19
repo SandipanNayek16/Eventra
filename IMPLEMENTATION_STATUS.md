@@ -2,7 +2,7 @@
 
 ## Creative refinement · 19 December 2026
 
-The hero and optional graphics now share a cached WebGL capability probe. The hero restores its scene after context recovery, with artwork visible during loss. Headline clipping, wordmark sampling, studio reflections, dashboard capacity states, chart paths and password visibility have been refined. See [creative refinement](docs/CREATIVE_REFINEMENT.md) for the motion audit and verification.
+The hero and optional graphics now share a cached WebGL capability probe. The hero restores its scene after context recovery, with artwork visible during loss. Headline clipping, wordmark sampling, studio reflections, dashboard capacity states, chart paths and password visibility have been refined. See [creative refinement](docs/CREATIVE_REFINEMENT.md) for the motion audit and [verification](docs/CREATIVE_REFINEMENT_VERIFICATION.md) for test results and measurements.
 
 ## Release verification · 15 December 2026
 
