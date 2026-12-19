@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
+import Image from "next/image";
 import {
   ArrowDown,
   ArrowUp,
@@ -128,17 +129,17 @@ const templates: Array<{
   {
     id: "editorial",
     name: "Editorial",
-    description: "Immersive image, refined type",
+    description: "Photo spread, warm paper, serif type",
   },
   {
     id: "poster",
     name: "Poster",
-    description: "Centered, expressive, high impact",
+    description: "Bold uppercase, yellow and blue graphics",
   },
   {
     id: "minimal",
     name: "Minimal",
-    description: "Quiet, spacious, content first",
+    description: "White space, clean type, date display",
   },
 ];
 const fontChoices = [
@@ -1073,9 +1074,7 @@ export default function EventBuilderWorkspace({
                     onClick={() => changePage({ template: item.id })}
                   >
                     <span className="builder-template-art">
-                      <i />
-                      <i />
-                      <i />
+                      <Image src={`/templates/${item.id}.webp`} alt="" width={76} height={45} sizes="76px" />
                     </span>
                     <span>
                       <strong>{item.name}</strong>

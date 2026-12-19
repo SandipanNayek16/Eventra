@@ -128,3 +128,198 @@
     min-height: 420px;
   }
 }
+
+/* Each layout has its own composition, including when rendered in the builder. */
+.event-public { container-type: inline-size; }
+.event-public .template-hero-art { min-width: 0; }
+.event-public:is(.landing-template-editorial, .landing-template-poster, .landing-template-minimal) .public-hero::before {
+  content: none;
+}
+.event-public.landing-template-editorial {
+  background: #f2eee5;
+  color: #25231e;
+}
+.event-public.landing-template-editorial .public-nav {
+  background: #f2eee5;
+  border-bottom-color: #bcb3a3;
+}
+.event-public.landing-template-editorial .public-hero {
+  display: grid;
+  grid-template-columns: 52% 48%;
+  align-items: stretch;
+  min-height: 520px;
+  padding: 0;
+  background: #e9e1d2;
+  color: #29241d;
+  text-align: left;
+}
+.editorial-art {
+  position: relative;
+  min-height: 420px;
+  background-position: center;
+  background-size: cover;
+}
+.editorial-art span {
+  position: absolute;
+  bottom: 18px;
+  left: 20px;
+  padding: 7px 10px;
+  background: #f2eee5;
+  color: #29241d;
+  font: 10px/1.2 Georgia, serif;
+  letter-spacing: .18em;
+}
+.event-public.landing-template-editorial .public-hero-content {
+  align-self: center;
+  width: 100%;
+  padding: clamp(26px, 5cqw, 76px);
+}
+.event-public.landing-template-editorial .public-hero h1 {
+  font-family: var(--display, Georgia, serif);
+  font-size: clamp(38px, 6.5cqw, 100px);
+  font-weight: 500;
+  line-height: .94;
+  letter-spacing: -.065em;
+  text-align: left;
+}
+.event-public.landing-template-editorial .public-hero p { color: #554a3c; }
+.event-public.landing-template-editorial .public-hero-content > .mono {
+  color: #655335 !important;
+}
+.event-public.landing-template-editorial .landing-status {
+  display: inline-block;
+  padding-top: 12px;
+  border-top: 1px solid #a69880;
+}
+
+.event-public.landing-template-poster {
+  background: #f4c84b;
+  color: #16245b;
+}
+.event-public.landing-template-poster .public-nav {
+  background: #f4c84b;
+  border-color: #16245b55;
+}
+.event-public.landing-template-poster .public-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 520px;
+  padding: 0;
+  background: #f4c84b;
+  color: #16245b;
+  text-align: left;
+  border-block: 3px solid #16245b;
+}
+.poster-art {
+  grid-column: 2;
+  grid-row: 1;
+  overflow: hidden;
+  background: #273daf;
+  color: #f4c84b;
+  background-position: center;
+  background-size: cover;
+}
+.poster-art svg { display: block; width: 100%; height: 100%; min-height: 350px; }
+.event-public.landing-template-poster .public-hero-content {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  width: 100%;
+  margin: 0;
+  padding: clamp(26px, 5cqw, 76px);
+}
+.event-public.landing-template-poster .public-hero h1 {
+  margin: 24px 0;
+  font-family: var(--ui, Arial, sans-serif);
+  font-size: clamp(42px, 7.8cqw, 118px);
+  font-weight: 800;
+  line-height: .87;
+  letter-spacing: -.075em;
+  text-transform: uppercase;
+  text-align: left;
+}
+.event-public.landing-template-poster .public-hero p { color: #263469; margin-inline: 0; }
+.event-public.landing-template-poster .public-hero-content > .mono {
+  color: #16245b !important;
+  letter-spacing: .12em;
+}
+.event-public.landing-template-poster .landing-status { border-color: #16245b; }
+.event-public.landing-template-poster .public-body { background: #fff8e7; }
+.event-public.landing-template-poster .public-ticket {
+  border: 2px solid #16245b;
+  border-radius: 0;
+  box-shadow: 6px 6px 0 #273daf;
+}
+
+.event-public.landing-template-minimal {
+  background: #fff;
+  color: #202421;
+}
+.event-public.landing-template-minimal .public-nav {
+  background: #fff;
+  border-color: #d7ded8;
+}
+.event-public.landing-template-minimal .public-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, .28fr);
+  align-items: center;
+  gap: clamp(20px, 5cqw, 70px);
+  min-height: 390px;
+  padding: clamp(28px, 7cqw, 100px);
+  background: #fff;
+  color: #202421;
+  text-align: left;
+  border-bottom: 1px solid #d7ded8;
+}
+.event-public.landing-template-minimal .public-hero-content {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+}
+.event-public.landing-template-minimal .public-hero h1 {
+  font-family: var(--ui, Arial, sans-serif);
+  font-size: clamp(38px, 6cqw, 88px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -.06em;
+  text-align: left;
+}
+.event-public.landing-template-minimal .public-hero p { color: #505950; }
+.event-public.landing-template-minimal .public-hero-content > .mono { color: #48634d !important; }
+.minimal-art {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 160px;
+  padding-left: clamp(16px, 3cqw, 42px);
+  border-left: 1px solid #b9c7bc;
+  color: #395640;
+}
+.minimal-date-label, .minimal-date-month { font: 11px/1.5 monospace; letter-spacing: .08em; }
+.minimal-date-day { font: 500 clamp(54px, 8cqw, 110px)/1 var(--ui, Arial, sans-serif); letter-spacing: -.08em; }
+.minimal-banner { width: 100%; min-height: 150px; background-size: cover; background-position: center; }
+.event-public.landing-template-minimal .public-ticket { border-radius: 0; box-shadow: none; }
+.builder-template-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+@container (max-width: 680px) {
+  .event-public.landing-template-editorial .public-hero,
+  .event-public.landing-template-poster .public-hero,
+  .event-public.landing-template-minimal .public-hero { grid-template-columns: 1fr; }
+  .event-public.landing-template-editorial .editorial-art { min-height: 240px; }
+  .event-public.landing-template-poster .poster-art { grid-column: 1; grid-row: 2; height: 190px; }
+  .event-public.landing-template-poster .public-hero-content { grid-row: 1; }
+  .event-public.landing-template-poster .poster-art svg { min-height: 0; }
+  .event-public.landing-template-minimal .minimal-art {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 1px solid #b9c7bc;
+  }
+  .minimal-date-day { font-size: 42px; }
+}

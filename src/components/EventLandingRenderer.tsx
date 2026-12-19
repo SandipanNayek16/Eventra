@@ -69,6 +69,47 @@ const fmt = (value: string, timeZone = "UTC") =>
     timeZone,
   }).format(new Date(value));
 
+function HeroArtwork({ template, banner, startsAt, timeZone }: {
+  template: LandingTemplate;
+  banner: string | null;
+  startsAt: string;
+  timeZone?: string;
+}) {
+  const image = safeImage(banner ?? undefined);
+  if (template === "editorial") {
+    return <div className="template-hero-art editorial-art" aria-hidden="true"
+      style={{ backgroundImage: `url("${image ?? "/art/story.webp"}")` }}>
+      <span>EVENT JOURNAL</span>
+    </div>;
+  }
+  if (template === "poster") {
+    return <div className={`template-hero-art poster-art${image ? " has-banner" : ""}`} aria-hidden="true"
+      style={image ? { backgroundImage: `url("${image}")` } : undefined}>
+      {!image && <svg viewBox="0 0 320 360" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <g fill="none" stroke="currentColor" strokeWidth="2">
+          {Array.from({ length: 15 }, (_, index) =>
+            <ellipse key={index} cx="170" cy="180" rx={22 + index * 10}
+              ry={12 + index * 11} transform={`rotate(-32 170 180)`} />)}
+        </g>
+        <circle cx="170" cy="180" r="12" fill="currentColor" />
+      </svg>}
+    </div>;
+  }
+  if (template === "minimal") {
+    const date = new Date(startsAt);
+    const parts = new Intl.DateTimeFormat("en", {
+      day: "2-digit", month: "short", year: "numeric", timeZone: timeZone ?? "UTC",
+    }).formatToParts(date);
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value;
+    return <div className="template-hero-art minimal-art" aria-hidden="true">
+      {image ? <div className="minimal-banner" style={{ backgroundImage: `url("${image}")` }} /> :
+        <><span className="minimal-date-label">EVENT DATE</span><span className="minimal-date-day">{part("day")}</span>
+          <span className="minimal-date-month">{part("month")} / {part("year")}</span></>}
+    </div>;
+  }
+  return null;
+}
+
 function safeLink(value?: string) {
   if (!value) return null;
   try {
@@ -386,11 +427,13 @@ export default function EventLandingRenderer({
         data-event-transition-image
         style={
           {
-            backgroundImage: `url("${event.bannerUrl || "/art/story.webp"}")`,
+            backgroundImage: template === "obsidian" || template === "pulse"
+              ? `url("${safeImage(event.bannerUrl ?? undefined) ?? "/art/story.webp"}")` : undefined,
             "--event-accent": event.themeColor,
           } as React.CSSProperties
         }
       >
+        <HeroArtwork template={template} banner={event.bannerUrl} startsAt={event.startsAt} timeZone={event.timeZone} />
         <div className="public-hero-content">
           <span className="mono">
             {event.category.toUpperCase()} · {event.mode.toUpperCase()}

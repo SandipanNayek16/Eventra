@@ -13,9 +13,9 @@ const ScrollStackItem = dynamic(() => import("@/components/react-bits/ScrollStac
 const templates = [
   ["obsidian", "Obsidian", "A cinematic dark stage with lime accents for conferences and creative communities."],
   ["pulse", "Pulse", "Electric coral and oversized typography for music, festivals and live experiences."],
-  ["editorial", "Editorial", "Immersive photography and refined typography for talks, culture and community."],
-  ["poster", "Poster", "An expressive centered composition for festivals, launches and celebrations."],
-  ["minimal", "Minimal", "Quiet spacing and focused content for workshops and professional gatherings."],
+  ["editorial", "Editorial", "A magazine-style photo spread with warm paper tones and refined serif typography."],
+  ["poster", "Poster", "Oversized uppercase type and a vivid graphic for festivals, launches and celebrations."],
+  ["minimal", "Minimal", "A clean white layout with generous space and a compact date display."],
 ] as const;
 
 function TemplateCard({ template }: { template: typeof templates[number] }) {

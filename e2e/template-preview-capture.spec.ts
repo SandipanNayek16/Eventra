@@ -12,9 +12,12 @@ test("capture the existing template hero previews", async ({ page }) => {
   } });
   expect(signup.status()).toBe(201);
   await mkdir("public/templates", { recursive: true });
-  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.setViewportSize({ width: 960, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const template of ["obsidian", "pulse", "editorial", "poster", "minimal"]) {
+  const templates = process.env.EVENTRA_CAPTURE_DISTINCT_TEMPLATES === "1"
+    ? ["editorial", "poster", "minimal"]
+    : ["obsidian", "pulse", "editorial", "poster", "minimal"];
+  for (const template of templates) {
     await page.goto(`/templates/${template}`);
     const hero = page.locator(".public-hero");
     await expect(hero).toBeVisible();

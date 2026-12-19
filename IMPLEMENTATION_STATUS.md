@@ -80,3 +80,7 @@ Dashboard activity refreshes on window focus with organization-bound responses. 
 ## GPU verification and production release
 
 The GPU-enabled browser suite passed 41 tests with 3 opt-in evidence captures skipped. The RTX 4060 WebGL2 context-loss test passed. Lint, type checking, 95 unit tests and the production build passed. Vercel serves the release at https://eventra-event-techfest-2027.vercel.app/ . See [release verification](docs/MOTION_PRODUCT_REFINEMENT.md) for deployment details.
+
+## Distinct event templates
+
+Editorial uses a split photographic spread, Poster uses bold typography and graphic artwork, and Minimal uses a white layout with a date display. The template gallery and builder use previews captured from the actual layouts. Uploaded banners remain supported.
