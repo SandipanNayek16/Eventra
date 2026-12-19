@@ -13,6 +13,16 @@ async function checkAccessibility(page: Page, route: string) {
   })), route).toEqual([]);
 }
 
+test("marketing homepage passes automated accessibility checks", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await checkAccessibility(page, "/");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(":focus-visible")).toHaveCount(1);
+});
+
 test("authentication and workspace pages pass automated accessibility checks", async ({ page }) => {
   test.setTimeout(180_000);
   await page.emulateMedia({ reducedMotion: "reduce" });

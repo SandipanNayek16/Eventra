@@ -193,19 +193,19 @@ export default function Home() {
         <div className="event-collection-story" data-horizontal-story>
           <div className="event-collection-window" data-horizontal-window>
           <div className="event-collection-grid" data-horizontal-track>
-          <Link className="event-edition event-edition-main" href="/signup" data-cursor="view" aria-label="Create a live music event">
+          <Link className="event-edition event-edition-main" href="/signup" data-cursor="view">
             <Image src="/art/stage.webp" alt="A live music crowd in dramatic stage light" width={1600} height={1200} loading="lazy" decoding="async" sizes="(max-width:680px) 90vw, 54vw" />
             <span className="event-edition-index">01 / LIVE CULTURE</span>
             <span className="event-edition-title">Sound<br /><em>in the open.</em></span>
             <span className="event-edition-link">MAKE A NIGHT OF IT <ArrowUpRight size={14} /></span>
           </Link>
-          <Link className="event-edition event-edition-small event-edition-talk" href="/signup" data-cursor="view" aria-label="Create a gathering for ideas">
+          <Link className="event-edition event-edition-small event-edition-talk" href="/signup" data-cursor="view">
             <Image src="/art/conference.webp" alt="A contemporary conference space prepared for a gathering" width={1200} height={900} loading="lazy" decoding="async" sizes="(max-width:680px) 90vw, 54vw" />
             <span className="event-edition-index">02 / IDEAS IN PERSON</span>
             <span className="event-edition-title">A room<br />for what’s next.</span>
             <span className="event-edition-link">BRING PEOPLE TOGETHER <ArrowUpRight size={14} /></span>
           </Link>
-          <Link className="event-edition event-edition-small event-edition-arts" href="/signup" data-cursor="view" aria-label="Create a cultural event">
+          <Link className="event-edition event-edition-small event-edition-arts" href="/signup" data-cursor="view">
             <Image src="/art/festival.webp" alt="A festival audience gathered beneath an open sky" width={1200} height={900} loading="lazy" decoding="async" sizes="(max-width:680px) 90vw, 54vw" />
             <span className="event-edition-index">03 / CULTURE IN MOTION</span>
             <span className="event-edition-title">Make space<br />for wonder.</span>

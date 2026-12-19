@@ -3587,6 +3587,18 @@ body {
   border-top-color: #aaa99f;
 }
 
+.intro .section-kicker,
+.intro-grid p,
+.feature-strip .strip-head,
+.features article > span {
+  color: #55594e;
+}
+
+.story-heading .section-kicker,
+.story-number {
+  color: #515d40;
+}
+
 .features article svg {
   color: #677d4b;
 }
