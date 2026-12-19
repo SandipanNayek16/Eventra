@@ -352,6 +352,9 @@
   background: #e6e9df;
   color: #24352b;
 }
+.ws-template-minimal .ws-template-art small { color: #344437; }
+.ws-shell .page-head .eyebrow,
+.ws-shell .page-head > div > p { color: var(--ws-muted); }
 .ws-template-minimal .ws-template-art b {
   font-family: var(--ui);
   font-size: 40px;

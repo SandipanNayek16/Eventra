@@ -34,7 +34,9 @@
     "db:seed": "node scripts/seed-demo.mjs",
     "db:studio": "prisma studio",
     "email:sandbox": "node scripts/email-sandbox.mjs",
-    "screenshots:docs": "node scripts/prepare-readme-screenshots.mjs"
+    "screenshots:docs": "node scripts/prepare-readme-screenshots.mjs",
+    "db:verify:restore": "node scripts/verify-backup-restore.mjs",
+    "db:verify:postgres-local": "node scripts/verify-postgres-local.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
@@ -68,6 +70,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",

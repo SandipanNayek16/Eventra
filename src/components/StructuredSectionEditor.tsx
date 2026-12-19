@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Image from "next/image";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, Upload } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { usePrefersReducedMotion as useReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import VideoEmbed from "@/components/VideoEmbed";
 import {
   inferSectionKind,

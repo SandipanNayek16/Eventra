@@ -4,10 +4,10 @@ import {
   animate,
   motion,
   useMotionValue,
-  useReducedMotion,
   useTransform,
 } from "motion/react";
 import { useEffect } from "react";
+import { usePrefersReducedMotion as useReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { motionEase, motionTiming } from "@/lib/motion";
 import { useWorkspacePreferences } from "@/components/workspace/preferences";
 
@@ -41,7 +41,7 @@ export default function MetricValue({
 
   return (
     <motion.strong
-      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
       transition={{
         duration: reducedMotion ? 0 : motionTiming.base,

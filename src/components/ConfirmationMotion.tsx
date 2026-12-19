@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { usePrefersReducedMotion as useReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { motionEase, motionTiming } from "@/lib/motion";
 
 export default function ConfirmationMotion({ children }: { children: ReactNode }) {

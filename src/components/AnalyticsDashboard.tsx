@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "@/components/AppLink";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { usePrefersReducedMotion as useReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import AppNav from "@/components/AppNav";
 import MetricValue from "@/components/MetricValue";
 import { motionEase } from "@/lib/motion";

@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import { useRouteNavigation } from "@/components/CreativeRouteTransition";
 import Link from "@/components/AppLink";
 import AppNav from "@/components/AppNav";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { usePrefersReducedMotion as useReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { motionEase, motionTiming } from "@/lib/motion";
 import {
   eventLocalToInstant,

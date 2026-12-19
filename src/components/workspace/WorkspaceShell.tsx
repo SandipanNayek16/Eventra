@@ -19,7 +19,8 @@ import {
   Layers,
   CircleHelp,
 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { WorkspacePreferences, WorkspaceOrganization } from "./preferences";
 
 const destinations = [
@@ -49,7 +50,7 @@ export default function WorkspaceShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const reduced = useReducedMotion();
+  const reduced = usePrefersReducedMotion();
   const [theme, setTheme] = useState(initialTheme);
   const [motionPreference, setMotionPreference] = useState(initialMotion);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -242,11 +243,11 @@ export default function WorkspaceShell({
               </span>
               <button
                 aria-label="Search workspace"
+                title="Search workspace (Ctrl+K)"
                 onClick={openPalette}
               >
                 <Search size={17} />
-                <span>Search</span>
-                <kbd>Ctrl K</kbd>
+                <span>Search workspace</span>
               </button>
               <Link
                 href="/events/new"

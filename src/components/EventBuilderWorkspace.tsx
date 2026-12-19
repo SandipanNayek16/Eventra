@@ -21,7 +21,8 @@ import EventLandingRenderer, {
   type LandingTemplate,
 } from "@/components/EventLandingRenderer";
 import EventRegistrationFields from "@/components/EventRegistrationFields";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { usePrefersReducedMotion as useReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { motionEase, motionTiming } from "@/lib/motion";
 import type {
   LandingSectionKind,

@@ -197,7 +197,7 @@ export default function EventCalendar() {
               <button
                 key={key}
                 data-day={key}
-                aria-label={`${key}, ${count} events`}
+                aria-label={`${day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, ${count} events`}
                 aria-pressed={selected === key}
                 className={
                   day.getMonth() !== month.getMonth() ? "ws-other-month" : ""

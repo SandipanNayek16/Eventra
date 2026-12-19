@@ -1,5 +1,9 @@
 # Implementation status
 
+## Release verification · 15 December 2026
+
+Added isolated backup/restore verification, PostgreSQL registration and capacity verification, a concurrent registration burst test and automated accessibility checks. Corrected contrast, control labels and reduced-motion hydration behavior. See [release verification](docs/RELEASE_AUDIT_2026-12-15.md) for scope and external verification limits.
+
 ## Selective motion V3
 
 The opening, sculpture reflections, route masks, dashboard artwork, registration chart, builder numeric controls and contextual feedback have been refined. See [V3 integration and verification notes](docs/MOTION_V3.md).

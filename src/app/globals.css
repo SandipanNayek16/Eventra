@@ -4200,3 +4200,9 @@ body {
 }
 html[data-graphics="reduced"] .auth-visual,
 html[data-graphics="reduced"] .auth-panel { animation: none; }
+
+.auth-panel > p,
+.auth-foot { color: #53584f; }
+.auth-panel .field label { color: #454941; }
+.auth-foot a { color: #385327; }
+.auth-panel .help { color: #53584f; }

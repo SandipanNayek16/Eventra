@@ -5,6 +5,7 @@ import {
   type APIRequestContext,
 } from "@playwright/test";
 import sharp from "sharp";
+import { randomUUID } from "node:crypto";
 
 const baseURL = "http://127.0.0.1:3100";
 const future = new Date(Date.now() + 14 * 86400000);
@@ -150,6 +151,42 @@ async function createOrganization(
   expect(JSON.stringify(organization)).not.toContain("passwordHash");
   return { id: organization.organization.id as string, email };
 }
+
+test("a registration burst never oversells the event or ticket capacity", async () => {
+  test.setTimeout(120_000);
+  const owner = await request.newContext({ baseURL });
+  const guest = await request.newContext({ baseURL });
+  try {
+    await createOrganization(owner, `Burst Studio ${randomUUID()}`, "198.51.100.20");
+    const payload = {
+      ...eventBody("Registration burst", "host@example.test"),
+      capacity: 5,
+      tickets: [{ name: "General", capacity: 5 }],
+    };
+    const created = await owner.post("/api/events", { data: payload });
+    expect(created.status()).toBe(201);
+    const { event } = await created.json();
+    const owned = await (await owner.get(`/api/events/${event.id}`)).json();
+    expect((await owner.post(`/api/events/${event.id}/publish`, { data: { published: true } })).status()).toBe(200);
+    const start = performance.now();
+    const responses = await Promise.all(Array.from({ length: 24 }, (_, index) =>
+      guest.post(`/api/public/events/${event.slug}/register`, {
+        headers: { "x-real-ip": "198.51.100.21" },
+        data: { ticketId: owned.event.tickets[0].id, answers: validAnswers(`burst-${index}@example.test`) },
+      }),
+    ));
+    const statuses = responses.map((response) => response.status());
+    expect(statuses.filter((status) => status === 201)).toHaveLength(5);
+    expect(statuses.filter((status) => status === 409)).toHaveLength(19);
+    const after = await (await owner.get(`/api/events/${event.id}`)).json();
+    expect(after.event.registrationsCount).toBe(5);
+    expect(after.event.tickets[0].sold).toBe(5);
+    console.info(`24-request registration burst completed in ${Math.round(performance.now() - start)}ms.`);
+  } finally {
+    await owner.dispose();
+    await guest.dispose();
+  }
+});
 
 test("tenant boundaries, invalid public submissions, event states, and concurrent final-seat reservation", async () => {
   test.setTimeout(90000);
