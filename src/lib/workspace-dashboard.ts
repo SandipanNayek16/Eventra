@@ -11,7 +11,7 @@ export const getWorkspaceDashboard = cache(async (organizationId: string) => {
   const start = new Date(now);
   start.setUTCHours(0, 0, 0, 0);
   start.setUTCDate(start.getUTCDate() - 13);
-  const [totalEvents, publishedEvents, drafts, live, registrations, upcoming, past, recent, capacity, profile, created, registrationTrend] = await Promise.all([
+  const [totalEvents, publishedEvents, drafts, live, registrations, upcoming, past, recent, capacity, profile, created, registrationTrend, customized] = await Promise.all([
     db.event.count({ where: { organizationId } }),
     db.event.count({ where: { organizationId, isPublished: true, isCancelled: false } }),
     db.event.count({ where: { organizationId, isPublished: false, isCancelled: false } }),
@@ -28,6 +28,7 @@ export const getWorkspaceDashboard = cache(async (organizationId: string) => {
     db.organization.findUnique({ where: { id: organizationId }, select: { id: true, name: true, description: true, logoUrl: true, phone: true } }),
     workspaceCreationTrend(organizationId, start, now),
     defaultWorkspaceTrend(organizationId),
+    db.event.count({ where: { organizationId, isCancelled: false, formVersion: { gt: 1 }, capacity: { not: 100 } } }),
   ]);
   const creationCounts = new Map(created.map((item) => [item.date, item.count]));
   const recentTrend = registrationTrend.trend.slice(-14);
@@ -52,10 +53,11 @@ export const getWorkspaceDashboard = cache(async (organizationId: string) => {
   };
   return {
     asOf: now.toISOString(),
+    registrationTrend,
     metrics: { totalEvents, publishedEvents, drafts, activeEvents: live.total, liveName: live.events[0]?.name ?? null, registrations,
       capacity: capacity._sum.capacity ?? 0, capacityUsed: capacity._sum.registrationsCount ?? 0 },
     trends: { created: createdSeries, registrations: registrationSeries },
-    organization: { id: organizationId, name: profile?.name ?? "", profileComplete: Boolean(profile?.description && profile?.logoUrl && profile?.phone) },
+    organization: { id: organizationId, name: profile?.name ?? "", profileComplete: Boolean(profile?.description && profile?.logoUrl && profile?.phone), customizationComplete: customized > 0 },
     upcoming: upcoming.events.map(format), past: past.events.map(format),
     recent: recent.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
   };

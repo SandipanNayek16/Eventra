@@ -80,7 +80,7 @@ type Props = {
   onChange: (page: BuilderPageConfig, form: BuilderField[]) => void;
   onThemeChange: (value: string) => void;
   previewHref?: string;
-  autosaveStatus: "saving" | "saved" | "restored";
+  autosaveStatus: "saving" | "saved" | "restored" | "error";
   onValidationChange: (errors: string[]) => void;
   onPublish?: () => void;
   saving?: boolean;
@@ -618,9 +618,10 @@ export default function EventBuilderWorkspace({
             className={`builder-save-state is-${autosaveStatus}`}
             role="status"
           >
-            <StatusMark state={autosaveStatus === "saving" ? "pending" : "success"} />{" "}
+            <StatusMark state={autosaveStatus === "saving" ? "pending" : autosaveStatus === "error" ? "error" : "success"} />{" "}
             {autosaveStatus === "saving"
               ? "Saving local draft…"
+              : autosaveStatus === "error" ? "Local draft could not be saved"
               : autosaveStatus === "restored"
                 ? "Draft restored"
                 : "Local draft saved"}

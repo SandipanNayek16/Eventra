@@ -1,0 +1,33 @@
+{
+  "cls": 0,
+  "gl": {},
+  "worstInteraction": 32,
+  "render": {
+    "calls": 0,
+    "triangles": 0,
+    "peakPixels": 0,
+    "draws": 0,
+    "gpuMs": []
+  },
+  "lcp": 392,
+  "frames": 71,
+  "median": 16.69999999999999,
+  "p90": 16.700000000000045,
+  "p99": 33.39999999999998,
+  "p95": 16.700000000000045,
+  "over25": 1,
+  "longCount": 0,
+  "longMs": 0,
+  "fcp": 56,
+  "js": 267281,
+  "decodedRGBA": 0,
+  "marks": [],
+  "metrics": {
+    "Nodes": 1154,
+    "LayoutDuration": 0.029916,
+    "RecalcStyleDuration": 0.018097,
+    "ScriptDuration": 0.069515,
+    "TaskDuration": 0.245441,
+    "JSHeapUsedSize": 7751652
+  }
+}

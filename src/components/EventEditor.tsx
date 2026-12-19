@@ -4,7 +4,9 @@ import {
   useWorkspaceOrganization,
   useWorkspacePreferences,
 } from "@/components/workspace/preferences";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import UploadProgress from "@/components/UploadProgress";
+import { uploadImageFile } from "@/lib/upload-image";
 import { useRouter } from "next/navigation";
 import { useRouteNavigation } from "@/components/CreativeRouteTransition";
 import Link from "@/components/AppLink";
@@ -289,10 +291,13 @@ export default function EventEditor({
   const [uploading, setUploading] = useState<"bannerUrl" | "logoUrl" | null>(
     null,
   );
+  const uploadController = useRef<AbortController | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  useEffect(() => () => uploadController.current?.abort(), []);
   const [draftReady, setDraftReady] = useState(false);
   const [builderRevision, setBuilderRevision] = useState(0);
   const [draftStatus, setDraftStatus] = useState<
-    "saving" | "saved" | "restored"
+    "saving" | "saved" | "restored" | "error"
   >("saved");
   const [builderValidation, setBuilderValidation] = useState<string[]>([]);
   const [dateTimeChoices, setDateTimeChoices] = useState<DateTimeChoices>({});
@@ -421,6 +426,7 @@ export default function EventEditor({
         );
         setDraftStatus("saved");
       } catch {
+        setDraftStatus("error");
         setError(
           "Draft storage is unavailable in this browser. Save your event to keep these changes.",
         );
@@ -443,23 +449,20 @@ export default function EventEditor({
     if (!file) return;
     setError("");
     setUploading(target);
-    const form = new FormData();
-    form.set("file", file);
+    setUploadProgress(0);
+    const controller = new AbortController();
+    uploadController.current = controller;
     try {
-      const response = await fetch("/api/uploads", {
-        method: "POST",
-        body: form,
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setError(result.error ?? "Image upload failed.");
-        return;
-      }
-      set(target, result.url);
-    } catch {
-      setError("Image upload could not reach the server. Try again.");
+      const url = await uploadImageFile(file, setUploadProgress, controller.signal);
+      set(target, url);
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setError(error instanceof Error ? error.message : "Image upload failed.");
     } finally {
-      setUploading(null);
+      if (uploadController.current === controller) {
+        uploadController.current = null;
+        setUploading(null);
+      }
     }
   }
   async function save(e: FormEvent) {
@@ -881,12 +884,12 @@ export default function EventEditor({
                         uploadImage(e.target.files?.[0], "bannerUrl")
                       }
                     />
-                    <span className="help">
+                    <div className="help">
                       JPEG, PNG or WebP. Maximum 4 MB.{" "}
                       {uploading === "bannerUrl" && (
-                        <span role="status">Uploading banner…</span>
+                        <UploadProgress percent={uploadProgress} label="Banner upload progress" />
                       )}
-                    </span>
+                    </div>
                   </div>
                   <div className="field">
                     <label htmlFor="event-logo-url">Event logo URL</label>
@@ -908,10 +911,11 @@ export default function EventEditor({
                       }
                     />
                     {uploading === "logoUrl" && (
-                      <span className="help" role="status">
-                        Uploading logo…
-                      </span>
+                      <UploadProgress percent={uploadProgress} label="Logo upload progress" />
                     )}
+                    {uploading && <button type="button" className="text-button" onClick={() => uploadController.current?.abort()}>
+                      Cancel upload
+                    </button>}
                   </div>
                 </section>
                 <EventBuilderWorkspace

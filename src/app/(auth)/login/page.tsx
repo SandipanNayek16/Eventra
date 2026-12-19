@@ -1,5 +1,6 @@
 "use client";
 import PasswordField from "@/components/PasswordField";
+import ActionFeedback from "@/components/ActionFeedback";
 import Link from "@/components/AppLink";
 import { FormEvent, useState } from "react";
 import { useRouteNavigation } from "@/components/CreativeRouteTransition";
@@ -10,6 +11,7 @@ import { useCreativeMotion, useHydrated } from "@/components/CreativeEffects";
 export default function Login() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState(false);
   const navigate = useRouteNavigation();
   const reduceMotion = !useCreativeMotion();
   const hydrated = useHydrated();
@@ -33,6 +35,7 @@ export default function Login() {
         setError(data.error || "Please check your details and try again.");
         return;
       }
+      setSuccess(true);
       navigate("/dashboard", { refresh: true });
     } catch {
       setError("Could not reach Eventra. Check your connection and try again.");
@@ -76,8 +79,10 @@ export default function Login() {
               {error}
             </motion.div>
           )}
-          <motion.button className="button-primary" disabled={busy || !hydrated} aria-busy={busy} whileTap={reduceMotion || busy ? undefined : { scale: 0.985 }}>
-            {busy ? "Signing in…" : "Sign in to Eventra"}
+          <motion.button className="button-primary" disabled={busy || success || !hydrated} aria-busy={busy} whileTap={reduceMotion || busy ? undefined : { scale: 0.985 }}>
+            <ActionFeedback state={success ? "success" : busy ? "pending" : "idle"}>
+              {success ? "Signed in" : busy ? "Signing in…" : "Sign in to Eventra"}
+            </ActionFeedback>
           </motion.button>
         </form>
         <div className="auth-foot">

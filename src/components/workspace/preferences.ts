@@ -23,8 +23,9 @@ export function saveWorkspacePreference(
     }),
   );
 }
-export function workspaceNotice(message: string) {
+export type NoticeKind = "success" | "error" | "info";
+export function workspaceNotice(message: string, kind: NoticeKind = "success") {
   window.dispatchEvent(
-    new CustomEvent("eventra-workspace-notice", { detail: message }),
+    new CustomEvent("eventra-workspace-notice", { detail: { message, kind } }),
   );
 }

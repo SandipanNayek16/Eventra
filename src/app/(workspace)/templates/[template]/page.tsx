@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import Link from "@/components/AppLink";
 import EventLandingRenderer from "@/components/EventLandingRenderer";
+import Image from "next/image";
 export default async function TemplatePreview({
   params,
 }: {
@@ -15,6 +16,9 @@ export default async function TemplatePreview({
   return (
     <div className="ws-template-preview">
       <header className="ws-preferences">
+        <div className="ws-template-preview-art" data-template-preview-art={template} aria-hidden="true">
+          <Image src={`/templates/${template}.webp`} alt="" width={720} height={405} sizes="200px" />
+        </div>
         <p>TEMPLATE PREVIEW · SAMPLE CONTENT</p>
         <h1>{template[0].toUpperCase() + template.slice(1)}</h1>
         <p>

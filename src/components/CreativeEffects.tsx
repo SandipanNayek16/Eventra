@@ -6,6 +6,7 @@ import { Component, useEffect, useId, useLayoutEffect, useRef, useState, useSync
 import { useWorkspacePreferences } from "@/components/workspace/preferences";
 import { pageAllowsGraphics, systemAllowsMotion } from "@/lib/creative-motion";
 import { graphicsCapability } from "@/lib/graphics-capabilities";
+import { capacityUtilization } from "@/lib/capacity-utilization";
 
 const FluidGlass = dynamic(() => import("./react-bits/FluidGlass"), { ssr: false });
 const Ferrofluid = dynamic(() => import("./react-bits/Ferrofluid"), { ssr: false });
@@ -148,13 +149,14 @@ export function PressureHeading() {
 export function CapacityGauge({ used, capacity }: { used: number; capacity: number }) {
   const enabled = useCreativeWebGL(capacity > 0);
   const clipId = useId();
-  const percent = capacity > 0 ? Math.max(0, Math.min(100, used / capacity * 100)) : 0;
+  const utilization = capacityUtilization(used, capacity);
+  const percent = utilization.percent;
   const level = 88 - percent * .76;
-  if (capacity <= 0) return <div className="capacity-gauge ws-capacity-unset" aria-label="Capacity not configured">
+  if (utilization.state !== "configured") return <div className="capacity-gauge ws-capacity-unset" aria-label={utilization.label}>
     <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--ws-line)" strokeWidth="3" strokeDasharray="3 5" /></svg>
     <span>—</span>
   </div>;
-  const fallback = <div className="ws-capacity-liquid">
+  const gauge = <div className="ws-capacity-liquid">
     <svg viewBox="0 0 100 100" aria-hidden="true">
       <defs><clipPath id={clipId}><circle cx="50" cy="50" r="38" /></clipPath></defs>
       <circle cx="50" cy="50" r="44" fill="var(--ws-panel)" stroke="var(--ws-line)" strokeWidth="3" />
@@ -164,14 +166,19 @@ export function CapacityGauge({ used, capacity }: { used: number; capacity: numb
           fill="#a6d865" />}
       </g>
     </svg>
-    <span>{Math.round(percent)}%</span>
+    <span>{utilization.label}</span>
   </div>;
   return <div className="capacity-gauge" role="meter" aria-label="Organization capacity used"
-    aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
+    aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={utilization.label}>
     <div aria-hidden="true">{enabled
-      ? <GraphicsSurface fallback={fallback}><SloshGauge value={percent} width={92} height={100}
-          radius={22} liquidColor="#a6d865" glassColor="#1a221d" interactive={false} /></GraphicsSurface>
-      : fallback}</div>
+      ? <GraphicsSurface fallback={gauge}>
+          <div className="ws-capacity-liquid">
+            <SloshGauge value={percent} width={92} height={100} radius={22}
+              liquidColor="#a6d865" glassColor="#1a221d" interactive={false} showValue={false} />
+            <span>{utilization.label}</span>
+          </div>
+        </GraphicsSurface>
+      : gauge}</div>
   </div>;
 }
 

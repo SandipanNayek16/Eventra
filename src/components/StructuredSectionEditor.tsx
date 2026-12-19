@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import UploadProgress from "@/components/UploadProgress";
+import { uploadImageFile } from "@/lib/upload-image";
 import Image from "next/image";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, Upload } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -27,6 +29,9 @@ export default function StructuredSectionEditor({
   const prefersReducedMotion = useReducedMotion();
   const kind = value?.kind ?? inferredKind;
   const [uploading, setUploading] = useState("");
+  const [progress, setProgress] = useState(0);
+  const uploadController = useRef<AbortController | null>(null);
+  useEffect(() => () => uploadController.current?.abort(), []);
   const [error, setError] = useState("");
   if (!kind) return null;
   const section: StructuredLandingSection = value ?? {
@@ -67,17 +72,17 @@ export default function StructuredSectionEditor({
     if (!file) return;
     const uploadKey = `${item.id}:${String(key)}`;
     setUploading(uploadKey);
+    setProgress(0);
     setError("");
+    const controller = new AbortController();
+    uploadController.current = controller;
     try {
-      const form = new FormData();
-      form.set("file", file);
-      const response = await fetch("/api/uploads", { method: "POST", body: form });
-      const result = await response.json();
-      if (!response.ok || typeof result.url !== "string") throw new Error(result.error ?? "Image upload failed.");
-      updateItem(item.id, key, result.url);
+      const url = await uploadImageFile(file, setProgress, controller.signal);
+      updateItem(item.id, key, url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Image upload failed.");
+      if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Image upload failed.");
     } finally {
+      uploadController.current = null;
       setUploading("");
     }
   }
@@ -134,6 +139,7 @@ export default function StructuredSectionEditor({
       ))}
       </AnimatePresence>
       {!section.items.length && <p className="builder-empty">Add structured details; they’ll update in the preview as you edit.</p>}
+      {uploading && <UploadProgress percent={progress} label="Section image upload progress" />}
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   );

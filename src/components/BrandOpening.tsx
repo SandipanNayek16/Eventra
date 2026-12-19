@@ -16,12 +16,14 @@ function particles(canvas: HTMLCanvasElement, compact: boolean) {
   canvas.width = canvas.height = Math.round(scale * size);
   const mask = document.createElement("canvas");
   // Read only the wordmark bounds. The particle canvas also covers the symbol.
-  const maskWidth = Math.max(1, Math.ceil(wordBounds.width));
-  const maskHeight = Math.max(1, Math.ceil(wordBounds.height));
+  const maskScale = Math.min(1, 360 / Math.max(1, wordBounds.width));
+  const maskWidth = Math.max(1, Math.ceil(wordBounds.width * maskScale));
+  const maskHeight = Math.max(1, Math.ceil(wordBounds.height * maskScale));
   mask.width = maskWidth;
   mask.height = maskHeight;
   const ink = mask.getContext("2d", { willReadFrequently: true });
   if (!ink) return () => {};
+  ink.scale(maskScale, maskScale);
   const style = getComputedStyle(word);
   ink.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   ink.textAlign = "center";
@@ -36,8 +38,8 @@ function particles(canvas: HTMLCanvasElement, compact: boolean) {
   for (let y = 0; y < mask.height; y += step) {
     for (let x = 0; x < mask.width; x += step) {
       if (pixels[(y * mask.width + x) * 4 + 3] > 150) candidates.push({
-        x: x + wordBounds.left - bounds.left,
-        y: y + wordBounds.top - bounds.top,
+        x: x / maskScale + wordBounds.left - bounds.left,
+        y: y / maskScale + wordBounds.top - bounds.top,
       });
     }
   }

@@ -1,5 +1,6 @@
 "use client";
 import { workspaceNotice } from "@/components/workspace/preferences";
+import ActionFeedback from "@/components/ActionFeedback";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -396,7 +397,9 @@ export default function OrganizationSettings() {
                   disabled={saving || uploading}
                   aria-busy={saving}
                 >
-                  {saving ? "Saving profile…" : "Save organization profile"}
+                  <ActionFeedback state={saving ? "pending" : notice === "Organization profile saved." ? "success" : "idle"}>
+                    {saving ? "Saving profile…" : "Save organization profile"}
+                  </ActionFeedback>
                 </button>
               </div>
             </form>

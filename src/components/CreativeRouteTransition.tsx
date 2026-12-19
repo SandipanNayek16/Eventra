@@ -29,6 +29,7 @@ export function useRouteNavigation() {
 }
 
 function styleFor(path: string) {
+  if (/^\/templates\/(editorial|poster|minimal|obsidian|pulse)$/.test(path)) return "template";
   if (/^\/(login|signup)$/.test(path)) return "liquid";
   if (path.startsWith("/event/")) return "pixel";
   if (path.startsWith("/confirmation/")) return "event";
@@ -48,6 +49,37 @@ function createSurface(
   kind: ReturnType<typeof styleFor>,
   source?: HTMLElement,
 ) {
+  if (kind === "template") {
+    const artwork = source?.closest(".ws-template")?.querySelector<HTMLElement>("[data-template-art]");
+    const image = artwork?.querySelector("img");
+    const bounds = artwork?.getBoundingClientRect();
+    if (artwork && image && bounds?.width && bounds.height) {
+      const id = artwork.dataset.templateArt;
+      const layer = document.createElement("div");
+      layer.className = "route-template-art";
+      Object.assign(layer.style, {
+        left: `${bounds.left}px`, top: `${bounds.top}px`,
+        width: `${bounds.width}px`, height: `${bounds.height}px`,
+        backgroundImage: `url("${image.currentSrc.replace(/["\\]/g, "")}")`,
+      });
+      host.dataset.style = "template";
+      host.classList.add("is-live");
+      host.replaceChildren(layer);
+      return (out: boolean) => {
+        if (out) return Promise.resolve();
+        const destination = Array.from(document.querySelectorAll<HTMLElement>("[data-template-preview-art]"))
+          .find((element) => element.dataset.templatePreviewArt === id)?.getBoundingClientRect();
+        if (!destination?.width || !destination.height) return Promise.resolve();
+        const transform = `translate(${destination.left - bounds.left}px, ${destination.top - bounds.top}px) scale(${destination.width / bounds.width}, ${destination.height / bounds.height})`;
+        return layer.animate([
+          { transform: "none", opacity: 1 },
+          { transform, opacity: 1, offset: .8 },
+          { transform, opacity: 0 },
+        ], { duration: 260, easing: "cubic-bezier(.2,.7,.2,1)", fill: "both" }).finished;
+      };
+    }
+    kind = "dashboard";
+  }
   const card =
     kind === "pixel"
       ? (source?.querySelector("[data-card-art], img") ??
@@ -162,7 +194,7 @@ function createSurface(
             },
             { opacity: 1, transform: "none" },
           ],
-        }[kind];
+        }[kind as Exclude<ReturnType<typeof styleFor>, "template">];
         const delay =
           parts === 1 ? 0 : kind === "panels" ? i * 16 : ((i * 13) % 47) * 2;
         const animation = item.animate(out ? frames : frames.reverse(), {
@@ -227,6 +259,8 @@ export default function CreativeRouteTransition({
       if (
         !node ||
         !pageAllowsMotion() ||
+        document.querySelector(".ws-shell")?.getAttribute("data-motion") === "reduced" ||
+        (styleFor(target.pathname) === "template" && document.querySelector(".ws-shell")?.getAttribute("data-motion") === "subtle") ||
         !Element.prototype.animate ||
         target.pathname === location.pathname ||
         matchMedia("(prefers-reduced-motion: reduce)").matches

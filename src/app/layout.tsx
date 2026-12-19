@@ -6,6 +6,7 @@ import CreativeRouteTransition from "@/components/CreativeRouteTransition";
 import SurfaceLight from "@/components/SurfaceLight";
 import "./selective-motion.css";
 import "./selective-motion-v3.css";
+import "./product-feedback.css";
 
 export const metadata: Metadata = {
   title: "Eventra — Experiences Start Here",

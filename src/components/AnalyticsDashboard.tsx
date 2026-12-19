@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { ChartCrosshair, chartPointerX, useChartCursor } from "@/components/ChartCursor";
 import Link from "@/components/AppLink";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { usePrefersReducedMotion as useReducedMotion } from "@/lib/use-prefers-reduced-motion";
+import { useCreativeMotion } from "@/components/CreativeEffects";
 import AppNav from "@/components/AppNav";
 import MetricValue from "@/components/MetricValue";
 import { motionEase } from "@/lib/motion";
@@ -41,10 +42,12 @@ function TrendChart({
   points,
   granularity,
   reducedMotion,
+  cursorMotion,
 }: {
   points: Payload["trend"];
   granularity: Payload["granularity"];
   reducedMotion: boolean;
+  cursorMotion: boolean;
 }) {
   const width = 960;
   const height = 250;
@@ -60,12 +63,25 @@ function TrendChart({
   const area = coords.length
     ? `M ${coords[0].x} ${height - 24} L ${coords.map(({ x, y }) => `${x} ${y}`).join(" L ")} L ${coords.at(-1)!.x} ${height - 24} Z`
     : "";
+  const [selected, setSelected] = useState<number | null>(null);
+  const index = selected !== null && selected < coords.length ? selected : null;
+  const cursor = useChartCursor(index === null ? 24 : coords[index].x,
+    index === null ? height - 24 : coords[index].y, index !== null, !cursorMotion, width);
+  function selectPoint(event: PointerEvent<SVGSVGElement>) {
+    const position = chartPointerX(event.currentTarget, event.clientX, event.clientY);
+    if (position === null || !coords.length) return;
+    const nearest = coords.length < 2 ? 0 : Math.round((position - 24) / (width - 48) * (coords.length - 1));
+    setSelected(Math.max(0, Math.min(coords.length - 1, nearest)));
+  }
   return (
     <div className="analytics-chart-frame">
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label={`${granularity === "day" ? "Daily" : "Weekly"} registrations chart`}
+        onPointerMove={selectPoint}
+        onPointerDown={selectPoint}
+        onPointerLeave={() => setSelected(null)}
       >
         <desc>
           Registrations in the selected date range, grouped by the event
@@ -115,36 +131,46 @@ function TrendChart({
             </title>
           </circle>
         ))}
+        {index !== null && <ChartCrosshair cursor={cursor} top={24} bottom={height - 24} />}
       </svg>
       <div className="analytics-chart-axis">
         <span>{points[0]?.date ?? ""}</span>
         <span>{points.at(-1)?.date ?? ""}</span>
       </div>
+      {!!points.length && <label className="chart-point-control">Explore data points
+        <input type="range" min={0} max={points.length - 1} value={index ?? 0}
+          aria-valuetext={index === null ? undefined : `${points[index].date}: ${points[index].count} registrations`}
+          onFocus={() => setSelected(0)} onChange={(event) => setSelected(Number(event.target.value))} />
+      </label>}
+      {index !== null && <output className="chart-point-readout">
+        {points[index].date} · {points[index].count} registrations
+      </output>}
     </div>
   );
 }
 
 export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
   const router = useRouter();
-  const systemReduced = useReducedMotion();
+  const motionAllowed = useCreativeMotion();
   const workspacePreferences = useWorkspacePreferences();
   const prefersReducedMotion =
-    systemReduced || workspacePreferences.motion === "reduced";
+    !motionAllowed || workspacePreferences.motion === "reduced";
   const [range, setRange] = useState<Range>("30d");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [data, setData] = useState<Payload | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const pending = useRef<AbortController | null>(null);
   const requestData = useCallback(
-    async (requestedRange: Range, customFrom: string, customTo: string) => {
+    async (requestedRange: Range, customFrom: string, customTo: string, signal: AbortSignal) => {
       const query = new URLSearchParams({ range: requestedRange });
       if (requestedRange === "custom") {
         query.set("from", customFrom);
         query.set("to", customTo);
       }
       const response = await fetch(
-        `/api/events/${encodeURIComponent(eventId)}/analytics?${query}`,
+        `/api/events/${encodeURIComponent(eventId)}/analytics?${query}`, { signal, cache: "no-store" },
       );
       const result = await response.json();
       if (response.status === 401) {
@@ -159,40 +185,37 @@ export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
   );
   const load = useCallback(
     async (requestedRange: Range, customFrom: string, customTo: string) => {
+      pending.current?.abort();
+      const controller = new AbortController();
+      pending.current = controller;
       try {
-        const result = await requestData(requestedRange, customFrom, customTo);
-        if (result) setData(result);
+        const result = await requestData(requestedRange, customFrom, customTo, controller.signal);
+        if (result && !controller.signal.aborted) setData(result);
       } catch (caught) {
+        if (controller.signal.aborted) return;
         setError(
           caught instanceof Error
             ? caught.message
             : "Analytics are unavailable.",
         );
       } finally {
-        setBusy(false);
+        if (!controller.signal.aborted) setBusy(false);
       }
     },
     [requestData],
   );
   useEffect(() => {
-    let active = true;
-    void requestData("30d", "", "")
-      .then((result) => {
-        if (active && result) setData(result);
-      })
+    const controller = new AbortController();
+    pending.current = controller;
+    void requestData("30d", "", "", controller.signal)
+      .then((result) => { if (result && !controller.signal.aborted) setData(result); })
       .catch((caught: unknown) => {
-        if (active)
-          setError(
-            caught instanceof Error
-              ? caught.message
-              : "Analytics are unavailable.",
-          );
+        if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Analytics are unavailable.");
       })
-      .finally(() => {
-        if (active) setBusy(false);
-      });
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => {
-      active = false;
+      controller.abort();
+      pending.current?.abort();
     };
   }, [requestData]);
 
@@ -292,6 +315,7 @@ export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
             {error}
           </div>
         )}
+        {busy && data && <p role="status">Updating analytics…</p>}
         {busy && !data ? (
           <div className="panel empty" aria-busy="true">
             Loading event analytics…
@@ -412,6 +436,7 @@ export default function AnalyticsDashboard({ eventId }: { eventId: string }) {
                       points={data.trend}
                       granularity={data.granularity}
                       reducedMotion={Boolean(prefersReducedMotion)}
+                      cursorMotion={Boolean(motionAllowed && workspacePreferences.motion === "full")}
                     />
                   ) : (
                     <div className="empty">

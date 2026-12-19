@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useState } from "react";
 import Link from "@/components/AppLink";
 import { useCreativeMotion } from "@/components/CreativeEffects";
@@ -20,10 +21,9 @@ const templates = [
 function TemplateCard({ template }: { template: typeof templates[number] }) {
   const [id, name, description] = template;
   return <article className={`ws-event-card ws-template ws-template-${id}`}>
-    <div className="ws-template-art" aria-hidden="true">
-      <small>EVENTRA / {name.toUpperCase()}</small>
-      <b>Make<br />a moment.</b>
-      <span>YOU’RE INVITED ↗</span>
+    <div className="ws-template-art" data-template-art={id} aria-hidden="true">
+      <Image src={`/templates/${id}.webp`} alt="" width={720} height={405}
+        sizes="(max-width: 680px) 100vw, 360px" />
     </div>
     <div>
       <h2>{name}</h2>

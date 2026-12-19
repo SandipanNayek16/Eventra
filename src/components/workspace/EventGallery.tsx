@@ -147,7 +147,12 @@ export default function EventGallery({
           {error} <button onClick={() => setRetry(retry + 1)}>Try again</button>
         </p>
       )}
-      {loading && <p role="status">Loading events…</p>}
+      {loading && <p role="status">{events.length ? "Updating events…" : "Loading events…"}</p>}
+      {loading && !events.length && <div className="ws-event-grid" aria-hidden="true">
+        {Array.from({ length: 3 }, (_, index) => <div className="ws-event-card ws-event-skeleton" key={index}>
+          <div className="ws-event-cover" /><div className="ws-skeleton-copy"><i /><i /><i /></div>
+        </div>)}
+      </div>}
       {!loading && !error && !events.length && (
         <div className="ws-empty">
           <WorkspaceIllustration kind={query || category ? "search" : "calendar"} />

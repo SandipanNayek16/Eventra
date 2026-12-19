@@ -19,9 +19,10 @@ import {
   Layers,
   CircleHelp,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
-import { WorkspacePreferences, WorkspaceOrganization } from "./preferences";
+import { WorkspacePreferences, WorkspaceOrganization, type NoticeKind } from "./preferences";
+import StatusMark from "@/components/StatusMark";
 
 const destinations = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -58,7 +59,8 @@ export default function WorkspaceShell({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [results, setResults] = useState<EventResult[]>([]);
   const [searchError, setSearchError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ message: string; kind: NoticeKind } | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
   const palette = useRef<HTMLDialogElement>(null);
   const mobile = useRef<HTMLDialogElement>(null);
   function openPalette() {
@@ -86,9 +88,11 @@ export default function WorkspaceShell({
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const notify = (event: Event) => {
-      setNotice(String((event as CustomEvent).detail));
+      const detail = (event as CustomEvent<string | { message: string; kind: NoticeKind }>).detail;
+      const next = typeof detail === "string" ? { message: detail, kind: "info" as const } : detail;
+      setNotice(next);
       clearTimeout(timer);
-      timer = setTimeout(() => setNotice(""), 5000);
+      if (next.kind !== "error") timer = setTimeout(() => setNotice(null), 5000);
     };
     window.addEventListener("eventra-workspace-notice", notify);
     return () => {
@@ -112,6 +116,7 @@ export default function WorkspaceShell({
     if (!paletteOpen) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
+      setSearchLoading(true);
       void fetch(
         `/api/workspace/events?q=${encodeURIComponent(query)}&limit=12`,
         { signal: controller.signal },
@@ -129,7 +134,7 @@ export default function WorkspaceShell({
         .catch(() => {
           if (!controller.signal.aborted)
             setSearchError("Search is unavailable. Try again.");
-        });
+        }).finally(() => { if (!controller.signal.aborted) setSearchLoading(false); });
     }, 200);
     return () => {
       clearTimeout(timer);
@@ -309,7 +314,7 @@ export default function WorkspaceShell({
             ref={palette}
             className="ws-palette"
             aria-label="Command palette"
-            onClose={() => { setPaletteOpen(false); setQuery(""); setResults([]); setSearchError(""); }}
+            onClose={() => { setPaletteOpen(false); setQuery(""); setResults([]); setSearchError(""); setSearchLoading(false); }}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 const items = Array.from(
@@ -335,7 +340,7 @@ export default function WorkspaceShell({
               Search your workspace
               <input
                 value={query}
-                onChange={(event) => { setResults([]); setSearchError(""); setQuery(event.target.value); }}
+                onChange={(event) => { setResults([]); setSearchError(""); setSearchLoading(true); setQuery(event.target.value); }}
                 placeholder="Search events or pages…"
               />
             </label>
@@ -385,21 +390,28 @@ export default function WorkspaceShell({
                 </div>
               ))}
               {searchError && <p role="alert">{searchError}</p>}
-              {query && !results.length && <p>No matching events.</p>}
+              {searchLoading && <p role="status">Searching events…</p>}
+              {query && !searchLoading && !searchError && !results.length && <p>No matching events.</p>}
             </div>
           </dialog>
-          <div className="ws-toast-region" role="status" aria-live="polite">
+          <div className="ws-toast-region" aria-live={notice?.kind === "error" ? "assertive" : "polite"}>
+            <AnimatePresence>
             {notice && (
-              <div className="ws-toast">
-                {notice}
+              <motion.div className={`ws-toast is-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}
+                initial={reduced || motionPreference === "reduced" ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }} exit={reduced || motionPreference === "reduced" ? undefined : { opacity: 0, y: 8 }}
+                transition={{ duration: reduced || motionPreference === "reduced" ? 0 : .2 }}>
+                <StatusMark state={notice.kind === "success" ? "success" : notice.kind === "error" ? "error" : "idle"} />
+                {notice.message}
                 <button
                   aria-label="Dismiss notification"
-                  onClick={() => setNotice("")}
+                  onClick={() => setNotice(null)}
                 >
                   ×
                 </button>
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
         </div>
       </WorkspacePreferences.Provider>

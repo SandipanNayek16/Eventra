@@ -1,5 +1,13 @@
 # Implementation status
 
+## Product motion refinement · 19 December 2026
+
+The organizer dashboard now uses layered spring-driven ticket artwork, animated metrics and lightweight chart graphics. Dashboard refreshes retain committed chart data, capacity labels share a validated calculation, and workspace feedback and template previews have been refined. See [verification and measurements](docs/MOTION_PRODUCT_REFINEMENT.md).
+
+The follow-up adds cancellable image-upload progress, matching template artwork handoffs and authentication/settings feedback.
+
+Dashboard and event analytics charts now share a spring-driven, keyboard-accessible crosshair with reduced-motion support.
+
 ## Public accessibility audit · 19 December 2026
 
 Production scanning identified homepage contrast and event-card naming issues. The affected text and accessible names have been corrected, with a homepage axe regression check added. See [the audit](docs/PUBLIC_ACCESSIBILITY_AUDIT.md).
@@ -68,3 +76,7 @@ The homepage starts at Balanced in Auto, adapts to frame pressure and saves grap
 ## Selective motion V3 workflow follow-up
 
 Dashboard activity refreshes on window focus with organization-bound responses. New sign-ups receive a short entrance. Public FAQs retain native disclosure semantics with progressive animation, and organization logo uploads show a drag target. Expanded isolated workflow captures and local verification details are in [Selective motion V3](docs/MOTION_V3.md).
+
+## GPU verification and production release
+
+The GPU-enabled browser suite passed 41 tests with 3 opt-in evidence captures skipped. The RTX 4060 WebGL2 context-loss test passed. Lint, type checking, 95 unit tests and the production build passed. Vercel serves the release at https://eventra-event-techfest-2027.vercel.app/ . See [release verification](docs/MOTION_PRODUCT_REFINEMENT.md) for deployment details.

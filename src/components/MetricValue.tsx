@@ -6,10 +6,12 @@ import {
   useMotionValue,
   useTransform,
 } from "motion/react";
-import { useEffect } from "react";
-import { usePrefersReducedMotion as useReducedMotion } from "@/lib/use-prefers-reduced-motion";
+import { useEffect, useRef } from "react";
+import { useCreativeMotion } from "@/components/CreativeEffects";
 import { motionEase, motionTiming } from "@/lib/motion";
 import { useWorkspacePreferences } from "@/components/workspace/preferences";
+
+const introducedMetrics = new Set<string>();
 
 export default function MetricValue({
   value,
@@ -18,26 +20,36 @@ export default function MetricValue({
   value: number;
   label: string;
 }) {
-  const systemReduced = useReducedMotion();
+  const motionAllowed = useCreativeMotion();
   const workspacePreferences = useWorkspacePreferences();
   const reducedMotion =
-    systemReduced || workspacePreferences.motion !== "full";
+    !motionAllowed || workspacePreferences.motion !== "full";
   const count = useMotionValue(value);
+  const introduced = useRef(false);
   const rounded = useTransform(count, (current) =>
     Math.round(current).toLocaleString(),
   );
 
   useEffect(() => {
     if (reducedMotion) {
+      introduced.current = true;
+      introducedMetrics.add(label);
       count.set(value);
       return;
+    }
+    if (!introduced.current) {
+      introduced.current = true;
+      if (!introducedMetrics.has(label)) {
+        introducedMetrics.add(label);
+        count.set(0);
+      }
     }
     const animation = animate(count, value, {
       duration: motionTiming.reveal,
       ease: motionEase.out,
     });
     return animation.stop;
-  }, [count, reducedMotion, value]);
+  }, [count, label, reducedMotion, value]);
 
   return (
     <motion.strong

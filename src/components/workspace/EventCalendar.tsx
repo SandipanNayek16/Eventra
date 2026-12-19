@@ -1,5 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useWorkspacePreferences } from "./preferences";
+import { useCreativeMotion } from "@/components/CreativeEffects";
 import Link from "@/components/AppLink";
 import { dateFromKey, localDayKey as dayKey, shiftDay, shiftMonth, zonedDayKey } from "@/lib/calendar-dates";
 import WorkspaceIllustration from "./WorkspaceIllustration";
@@ -13,6 +16,9 @@ type CalendarEvent = {
   category: string;
 };
 export default function EventCalendar() {
+  const preferences = useWorkspacePreferences();
+  const reduced = !useCreativeMotion() || preferences.motion === "reduced";
+  const [direction, setDirection] = useState(1);
   const [month, setMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
@@ -102,6 +108,7 @@ export default function EventCalendar() {
     }
   }
   function navigate(direction: number) {
+    setDirection(direction);
     selectDate(week && !agenda ? shiftDay(selected, direction * 7) : shiftMonth(selected, direction));
     setPage(1);
   }
@@ -122,9 +129,15 @@ export default function EventCalendar() {
         >
           ←
         </button>
-        <h2>
-          {month.toLocaleDateString("en", { month: "long", year: "numeric" })}
-        </h2>
+        <AnimatePresence mode="wait" initial={false} custom={direction}>
+          <motion.h2 key={month.toISOString()} custom={direction}
+            initial={reduced ? false : { opacity: 0, x: direction * 8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduced ? undefined : { opacity: 0, x: -direction * 8 }}
+            transition={{ duration: reduced ? 0 : .13 }}>
+            {month.toLocaleDateString("en", { month: "long", year: "numeric" })}
+          </motion.h2>
+        </AnimatePresence>
         <button
           aria-label={week && !agenda ? "Next week" : "Next month"}
           onClick={() => navigate(1)}

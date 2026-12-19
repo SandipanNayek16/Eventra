@@ -1,13 +1,16 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "@/components/AppLink";
 import MetricValue from "@/components/MetricValue";
 import type { getWorkspaceDashboard } from "@/lib/workspace-dashboard";
 import { Activity, CalendarDays, Globe, Plus, Ticket, Users } from "lucide-react";
 import WorkspaceIllustration from "./WorkspaceIllustration";
+import RegistrationChart from "./RegistrationChart";
+import { capacityUtilization } from "@/lib/capacity-utilization";
+import { chartPath } from "@/lib/chart-path";
 import { CapacityGauge, useCreativeMotion } from "@/components/CreativeEffects";
 import { useWorkspacePreferences } from "./preferences";
-import { AnimatePresence, motion as animated } from "motion/react";
+import { AnimatePresence, motion as animated, useMotionValue, useSpring, useTransform } from "motion/react";
 type EventRow = {
   id: string;
   name: string;
@@ -23,6 +26,7 @@ type EventRow = {
 };
 type DashboardData = {
   asOf: string;
+  registrationTrend: { trend: Array<{ date: string; count: number }>; total: number; interval: string; truncated: boolean };
   trends: { created: number[]; registrations: number[] };
   metrics: {
     totalEvents: number;
@@ -34,7 +38,7 @@ type DashboardData = {
     capacity: number;
     capacityUsed: number;
   };
-  organization: { id: string; name: string; profileComplete: boolean };
+  organization: { id: string; name: string; profileComplete: boolean; customizationComplete: boolean };
   upcoming: EventRow[];
   past: EventRow[];
   recent: Array<{
@@ -47,8 +51,8 @@ type DashboardData = {
 };
 function Sparkline({ values }: { values: number[] }) {
   const max = Math.max(...values, 1);
-  const points = values.map((value, index) => `${index * 100 / Math.max(1, values.length - 1)},${26 - value / max * 22}`).join(" ");
-  return <svg className="ws-sparkline" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
+  const path = chartPath(values.map((value, index) => ({ x: index * 100 / Math.max(1, values.length - 1), y: 26 - value / max * 22 })));
+  return <svg className="ws-sparkline" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path key={path} d={path} pathLength="1" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>;
 }
 function WelcomeFibers() {
   const gradient = useId();
@@ -70,23 +74,32 @@ function relativeTime(value: string, reference: string) {
   const [amount, unit] = minutes < 60 ? [minutes, "minute"] as const : minutes < 1440 ? [Math.floor(minutes / 60), "hour"] as const : [Math.floor(minutes / 1440), "day"] as const;
   return new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(-amount, unit);
 }
-export default function WorkspaceDashboard({ initial, chart }: {
+export default function WorkspaceDashboard({ initial }: {
   initial: Awaited<ReturnType<typeof getWorkspaceDashboard>>;
-  chart: React.ReactNode;
 }) {
   const [data, setData] = useState<DashboardData>(initial);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-  const welcome = useRef<HTMLElement>(null);
+  const pointerX = useMotionValue(0);
+  const pointerY = useMotionValue(0);
+  const springX = useSpring(pointerX, { stiffness: 140, damping: 24 });
+  const springY = useSpring(pointerY, { stiffness: 140, damping: 24 });
+  const rotateX = useTransform(springY, [-1, 1], [5, -5]);
+  const rotateY = useTransform(springX, [-1, 1], [-7, 7]);
+  const frontX = useTransform(springX, [-1, 1], [-7, 7]);
+  const frontY = useTransform(springY, [-1, 1], [-4, 4]);
+  const backX = useTransform(springX, [-1, 1], [-3, 3]);
+  const lightX = useTransform(springX, [-1, 1], ["20%", "80%"]);
+  const lightY = useTransform(springY, [-1, 1], ["25%", "75%"]);
   const motion = useCreativeMotion();
   const preferences = useWorkspacePreferences();
   useEffect(() => {
     if (!motion || preferences.motion !== "full") {
-      welcome.current?.style.removeProperty("--ticket-x");
-      welcome.current?.style.removeProperty("--ticket-y");
+      pointerX.set(0);
+      pointerY.set(0);
     }
-  }, [motion, preferences.motion]);
+  }, [motion, preferences.motion, pointerX, pointerY]);
   useEffect(() => {
     const timer = setTimeout(() => setOnboardingDismissed(sessionStorage.getItem(`eventra-onboarding:${initial.organization.id}`) === "hidden"), 0);
     return () => clearTimeout(timer);
@@ -143,8 +156,7 @@ export default function WorkspaceDashboard({ initial, chart }: {
   const currentWeek = data.trends.registrations.slice(7).reduce((a, b) => a + b, 0);
   const previousWeek = data.trends.registrations.slice(0, 7).reduce((a, b) => a + b, 0);
   const difference = currentWeek - previousWeek;
-  const capacityPercent = data.metrics.capacity ? data.metrics.capacityUsed / data.metrics.capacity * 100 : 0;
-  const capacityLabel = Number(capacityPercent.toFixed(1)).toLocaleString("en");
+  const capacity = capacityUtilization(data.metrics.capacityUsed, data.metrics.capacity);
   const metrics = [
     ["Total events", data.metrics.totalEvents, CalendarDays, "/events", "Created in the last 14 days"],
     ["Published events", data.metrics.publishedEvents, Globe, "/events?status=published", `${data.metrics.drafts} drafts · ${data.metrics.publishedEvents} published`],
@@ -154,16 +166,14 @@ export default function WorkspaceDashboard({ initial, chart }: {
   return (
     <div className="dashboard-workspace">
       <main className="dash-content">
-        <section className="dash-welcome" ref={welcome}
+        <section className="dash-welcome"
           onPointerMove={(event) => {
             if (event.pointerType !== "mouse" || !motion || preferences.motion !== "full") return;
             const rect = event.currentTarget.getBoundingClientRect();
-            welcome.current?.style.setProperty("--ticket-x", `${((event.clientX - rect.left) / rect.width - .5) * 12}px`);
-            welcome.current?.style.setProperty("--ticket-y", `${((event.clientY - rect.top) / rect.height - .5) * 8}px`);
-            welcome.current?.style.setProperty("--ticket-light-x", `${(event.clientX - rect.left) / rect.width * 100}%`);
-            welcome.current?.style.setProperty("--ticket-light-y", `${(event.clientY - rect.top) / rect.height * 100}%`);
+            pointerX.set(((event.clientX - rect.left) / rect.width - .5) * 2);
+            pointerY.set(((event.clientY - rect.top) / rect.height - .5) * 2);
           }}
-          onPointerLeave={() => { for (const name of ["--ticket-x", "--ticket-y", "--ticket-light-x", "--ticket-light-y"]) welcome.current?.style.removeProperty(name); }}>
+          onPointerLeave={() => { pointerX.set(0); pointerY.set(0); }}>
           <div>
             <p className="dash-kicker">
               {new Date().toLocaleDateString("en", {
@@ -176,7 +186,7 @@ export default function WorkspaceDashboard({ initial, chart }: {
             <h1>Make it a moment.</h1>
             <p>
               {data.metrics.totalEvents
-                ? `${data.metrics.totalEvents} events. One extraordinary workspace.`
+                ? `${data.metrics.totalEvents} ${data.metrics.totalEvents === 1 ? "event" : "events"}. One extraordinary workspace.`
                 : "Your next extraordinary event starts here."}
             </p>
             <small>Welcome, {data.organization.name}</small>
@@ -185,7 +195,14 @@ export default function WorkspaceDashboard({ initial, chart }: {
               <Link className="ws-welcome-secondary" href="/events">View events ↗</Link>
             </div>
           </div>
-          <div className="ws-welcome-art" aria-hidden="true" />
+          <div className="ws-ticket-stage" aria-hidden="true">
+            <animated.div className="ws-ticket-material" style={motion && preferences.motion === "full" ? { rotateX, rotateY } : undefined}>
+              <div className="ws-ticket-layer ws-ticket-ambient" />
+              <animated.div className="ws-ticket-layer ws-ticket-back" style={motion && preferences.motion === "full" ? { x: backX } : undefined} />
+              <animated.div className="ws-ticket-layer ws-ticket-front" style={motion && preferences.motion === "full" ? { x: frontX, y: frontY } : undefined} />
+              <animated.div className="ws-ticket-light" style={{ backgroundPositionX: lightX, backgroundPositionY: lightY }} />
+            </animated.div>
+          </div>
           <WelcomeFibers />
         </section>
         <section className="dash-kpis">
@@ -207,10 +224,10 @@ export default function WorkspaceDashboard({ initial, chart }: {
         </section>
         {!onboardingDismissed &&
           (!data.organization.profileComplete ||
-            !data.metrics.publishedEvents) && (
+            !data.metrics.publishedEvents || !data.organization.customizationComplete) && (
             <section className="dash-panel ws-onboarding">
               <h2>{data.metrics.totalEvents ? "Complete your workspace." : "Your stage is waiting."}</h2>
-              <p>{data.metrics.totalEvents ? "Finish your organization profile to complete setup." : "Build your first event in a few simple steps."}</p>
+              <p>{data.metrics.totalEvents ? "Finish the remaining steps to complete setup." : "Build your first event in a few simple steps."}</p>
               <ol>
                 <li>
                   <Link href="/organization/settings">
@@ -226,7 +243,7 @@ export default function WorkspaceDashboard({ initial, chart }: {
                       : "Create an event and select a page design"}
                   </Link>
                 </li>
-                <li>Customize registration fields and ticket capacity</li>
+                <li>{data.organization.customizationComplete ? "✓ Registration and capacity customized" : "Customize registration fields and ticket capacity"}</li>
                 <li>
                   {data.metrics.publishedEvents
                     ? "✓ First event published"
@@ -250,17 +267,17 @@ export default function WorkspaceDashboard({ initial, chart }: {
             </section>
           )}
         <div className="ws-insights">
-        {chart}
+        <RegistrationChart initial={data.registrationTrend} />
         <section className="dash-panel ws-capacity">
           <div>
             <p className="dash-kicker">ROOM TO GROW</p>
             <h2>
-              {data.metrics.capacity > 0 ? `${capacityLabel}% capacity used` : "Capacity not configured"}
+              {capacity.state === "configured" ? `${capacity.label} capacity used` : capacity.label}
             </h2>
             <p>
-              {data.metrics.capacity > 0 ? <>{data.metrics.capacityUsed.toLocaleString()} registrations across{" "}
+              {capacity.state === "configured" ? <>{data.metrics.capacityUsed.toLocaleString()} registrations across{" "}
               {data.metrics.capacity.toLocaleString()} places in non-cancelled
-              events.</> : "Set a capacity on your events to track available places."}
+              events.</> : capacity.state === "unset" ? "Set a capacity on your events to track available places." : "Capacity data could not be calculated."}
             </p>
           </div>
           <CapacityGauge used={data.metrics.capacityUsed} capacity={data.metrics.capacity} />
